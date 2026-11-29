@@ -3,6 +3,7 @@ import {act} from 'react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import i18n from '@/i18n';
 import type * as SharedApiModule from '@/shared/api';
+import {trackProductOutcome} from '@/shared/util/growth-analytics';
 import {renderHook, waitFor} from '@/shared/util/test-utils';
 import {createInitialDraft, DEFAULT_SHIFT_TYPE_COLORS, getScheduleInputDraft, getScheduleMonthKey} from '../draft';
 import useOnboardingWardWizard from '../use-onboarding-ward-wizard';
@@ -16,6 +17,8 @@ const mockSaveOnboardingWardDraft = vi.fn();
 const mockPreviewOnboardingScheduleInput = vi.fn();
 const mockCompleteOnboardingWardDraft = vi.fn();
 const mockParseOnboardingWardExcel = vi.fn();
+
+vi.mock('@/shared/util/growth-analytics', () => ({trackProductOutcome: vi.fn()}));
 
 vi.mock('react-hot-toast', () => ({
     default: {
@@ -89,6 +92,7 @@ const draftWardResponse = {
 
 describe('useOnboardingWardWizard upload flow', () => {
     beforeEach(() => {
+        vi.mocked(trackProductOutcome).mockClear();
         mockCreateWard.mockReset();
         mockCreateOnboardingWardDraft.mockReset();
         mockCompleteOnboardingWardDraft.mockReset();
@@ -178,6 +182,36 @@ describe('useOnboardingWardWizard upload flow', () => {
         });
         expect(result.current.draft.currentStep).toBe(2);
         expect(result.current.draftCreationStatus).toBe('created');
+        expect(trackProductOutcome).toHaveBeenCalledExactlyOnceWith('ward_first_save_succeeded');
+        await act(async () => {
+            await result.current.goNextStep();
+        });
+        expect(mockSaveOnboardingWardDraft).toHaveBeenCalled();
+        expect(trackProductOutcome).toHaveBeenCalledExactlyOnceWith('ward_first_save_succeeded');
+    });
+
+    it.each(['rejected request', 'missing ward ID'])('tracks a failed first save and a successful retry for a %s', async (failure) => {
+        if (failure === 'rejected request') {
+            mockCreateOnboardingWardDraft.mockRejectedValueOnce(new Error('request failed'));
+        } else {
+            mockCreateOnboardingWardDraft.mockResolvedValueOnce({});
+        }
+
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        act(() => result.current.updateWardIdentity({hospitalName: '듀팅병원', wardName: '중환자실'}));
+
+        await act(async () => {
+            await result.current.goNextStep();
+        });
+        expect(result.current.draft.currentStep).toBe(1);
+        expect(trackProductOutcome).toHaveBeenCalledExactlyOnceWith('ward_first_save_failed');
+
+        await act(async () => {
+            await result.current.goNextStep();
+        });
+        expect(result.current.draft.currentStep).toBe(2);
+        expect(trackProductOutcome).toHaveBeenNthCalledWith(2, 'ward_first_save_succeeded');
     });
 
     it('keeps shift type edits when returning to schedule input and saves them in the draft', async () => {

@@ -10,7 +10,14 @@ export function trackGrowthAction(action: 'web_cta_click' | 'app_store_click', d
 
 /** Outcome events contain controlled enums only; analytics must never break a successful action. */
 export function trackProductOutcome(
-    event: 'login' | 'sign_up' | 'ward_created' | 'schedule_confirmed' | 'schedule_published',
+    event:
+        | 'login'
+        | 'sign_up'
+        | 'ward_first_save_succeeded'
+        | 'ward_first_save_failed'
+        | 'ward_created'
+        | 'schedule_confirmed'
+        | 'schedule_published',
     method?: 'password' | 'social',
 ) {
     try {

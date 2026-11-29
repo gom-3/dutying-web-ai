@@ -18,7 +18,15 @@
     "sign_up": {
       "surface": "web_and_app",
       "meaning": "Account signup API success; not profile updates",
-      "web_coverage": "password signup only; social profile flow requires reliable new-account signal"
+      "web_coverage": "Password signup and successful social profile completion for new accounts"
+    },
+    "ward_first_save_succeeded": {
+      "surface": "web",
+      "meaning": "Initial onboarding draft create request returned a ward ID. Existing draft updates and final ward creation are excluded."
+    },
+    "ward_first_save_failed": {
+      "surface": "web",
+      "meaning": "Initial onboarding draft create request failed or returned no ward ID. Local validation and existing draft updates are excluded. Retrying can produce another outcome."
     },
     "ward_created": {
       "surface": "web",
@@ -45,6 +53,7 @@
   "analysis": {
     "acquisition": "GA source/medium + Search Console query/page; exact .ai hostname filter",
     "activation": "Ordered user funnel sign_up -> ward_created -> schedule_confirmed; do not divide event counts",
+    "first_ward_save": "Use an ordered GA4 funnel from sign_up to ward_first_save_succeeded, with signup method filtered at the sign_up step. Report ward_first_save_failed separately and allow overlap when a user retries.",
     "retention": "User cohort return activity after activation; requires sufficient post-release history",
     "quality_checks": [
       "source authentication and freshness",

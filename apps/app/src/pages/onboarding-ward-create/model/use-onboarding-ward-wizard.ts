@@ -15,6 +15,7 @@ import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {getDefaultDivisionName} from '@/shared/lib/division-label';
 import {HOSPITAL_NAME_MAX_LENGTH, isValidWardIdentityName} from '@/shared/lib/ward-name';
 import {captureRosterImportEvent} from '@/shared/util/abto';
+import {trackProductOutcome} from '@/shared/util/growth-analytics';
 import {
     applyParsedWardData,
     buildUploadedMonthlySchedulesFromParsedWardData,
@@ -840,6 +841,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
     const [uploadStatus, setUploadStatus] = useState<TUploadStatus>('idle');
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [draftWardId, setDraftWardId] = useState<number | null>(null);
+    const draftWardIdRef = useRef<number | null>(null);
     const [draftCreationStatus, setDraftCreationStatus] = useState<TDraftCreationStatus>('idle');
     const [draftRestoreStatus, setDraftRestoreStatus] = useState<TDraftRestoreStatus>('loading');
     const [draftRestoreAttempt, setDraftRestoreAttempt] = useState(0);
@@ -891,6 +893,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                 if (serverDraft?.ward?.wardId) {
                     const restoredDraftState = readServerOnboardingWardDraftPayload(serverDraft.draftPayload, onboardingDraftLabels);
 
+                    draftWardIdRef.current = serverDraft.ward.wardId;
                     setDraftWardId(serverDraft.ward.wardId);
                     setDraftCreationStatus('created');
 
@@ -970,16 +973,21 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
             const targetDraft = draftOverride ?? draft;
             const identityPayload = buildDraftWardIdentityPayload(targetDraft, fallbackWardName);
-            const draftPayload = buildServerOnboardingWardDraftPayload(targetDraft, draftWardId, selectedTeamId, sortMode);
 
             return enqueueDraftSave(async () => {
+                const currentDraftWardId = draftWardIdRef.current;
+
+                let firstSaveAttempted = false;
+
                 try {
                     if (isAutosave && stepTransitioningRef.current) {
                         return {success: true};
                     }
 
-                    if (draftWardId) {
-                        const savedDraft = await saveOnboardingWardDraft(draftWardId, {
+                    const draftPayload = buildServerOnboardingWardDraftPayload(targetDraft, currentDraftWardId, selectedTeamId, sortMode);
+
+                    if (currentDraftWardId) {
+                        const savedDraft = await saveOnboardingWardDraft(currentDraftWardId, {
                             ...identityPayload,
                             draftPayload,
                         });
@@ -998,6 +1006,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                     }
 
                     setDraftCreationStatus('creating');
+                    firstSaveAttempted = true;
 
                     const draftWard = await createOnboardingWardDraft({
                         ...identityPayload,
@@ -1008,14 +1017,20 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                         throw new Error('Onboarding draft ward id missing.');
                     }
 
+                    draftWardIdRef.current = draftWard.wardId;
                     setDraftWardId(draftWard.wardId);
                     setDraftCreationStatus('created');
+                    trackProductOutcome('ward_first_save_succeeded');
 
                     return {success: true};
                 } catch (error) {
+                    if (firstSaveAttempted) {
+                        trackProductOutcome('ward_first_save_failed');
+                    }
+
                     Sentry.captureException(error, {
                         tags: {feature: 'onboarding-ward-create'},
-                        extra: {step: targetDraft.currentStep, phase: draftWardId ? 'save-draft' : 'create-draft'},
+                        extra: {step: targetDraft.currentStep, phase: currentDraftWardId ? 'save-draft' : 'create-draft'},
                     });
                     setDraftCreationStatus('error');
 
@@ -1032,7 +1047,6 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
             draft,
             draftCreationStatus,
             draftRestoreStatus,
-            draftWardId,
             enqueueDraftSave,
             fallbackWardName,
             options.requireDraftRestore,
@@ -1099,6 +1113,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         return saveResult.success;
     };
     const applyRestoredServerDraft = (serverDraft: TOnboardingWardDraftResponse, fallbackDraft: TOnboardingWardDraft) => {
+        draftWardIdRef.current = serverDraft.ward.wardId;
         setDraftWardId(serverDraft.ward.wardId);
         setDraftCreationStatus('created');
 
