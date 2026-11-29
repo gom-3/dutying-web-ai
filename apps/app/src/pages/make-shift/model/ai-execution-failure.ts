@@ -83,7 +83,9 @@ function monthlyRestTargetMessage(response: TAutofillResponse): string | null {
         typeof issue.nurseName === 'string' && issue.nurseName.trim()
             ? issue.nurseName.trim().slice(0, 80)
             : i18n.t('aiAdjust.executionFailure.affectedNurse');
-    return i18n.t('aiAdjust.executionFailure.monthlyRestTargetConflict', {
+    return i18n.t(issue.scopeRestricted === true
+        ? 'aiAdjust.executionFailure.scopedMonthlyRestTargetConflict'
+        : 'aiAdjust.executionFailure.monthlyRestTargetConflict', {
         name,
         minimum: issue.minimum,
         available: issue.availableRestDays,

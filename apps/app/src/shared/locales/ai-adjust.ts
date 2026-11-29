@@ -76,6 +76,8 @@ export const aiAdjustKo = {
             '{{date}} · {{shift}}: 고정 배정을 유지하면 요청 대상에서 최대 {{maximum}}명까지 배정할 수 있어요. 요청하신 인원은 정확히 {{minimum}}명이에요. 이 날짜의 인원 조건을 어떻게 조정할까요?',
         monthlyShiftBoundsConflict:
             '같은 달에 최소 {{minimum}}회와 최대 {{maximum}}회를 동시에 맞출 수 없어요. 월 근무 횟수 조건 중 어느 쪽을 수정할까요?',
+        scopedMonthlyRestTargetConflict:
+            '{{name}}: 요청한 범위 밖의 배정을 유지하면 휴무는 최대 {{available}}일이고, 필요한 휴무는 최소 {{minimum}}일이에요. 편집 범위를 넓힐까요, 아니면 월 휴무 목표를 수정할까요?',
         monthlyRestTargetConflict:
             '{{name}}: 고정 배정을 유지하면 이번 달 휴무는 최대 {{available}}일로, 필요한 최소 {{minimum}}일을 채울 수 없어요. 월 휴무 목표와 고정 배정을 확인해 주세요.',
         monthlyRestTargetStaffingShortfall:
@@ -556,6 +558,8 @@ export const aiAdjustEn = {
             '{{date}} · {{shift}}: Keeping fixed assignments allows at most {{maximum}} people in the requested group. The request specifies exactly {{minimum}}. How should the staffing requirement for this date change?',
         monthlyShiftBoundsConflict:
             'This month cannot meet a minimum of {{minimum}} shifts and a maximum of {{maximum}} shifts at the same time. Which monthly shift limit should change?',
+        scopedMonthlyRestTargetConflict:
+            '{{name}}: Keeping assignments outside your requested scope allows at most {{available}} days off. At least {{minimum}} are required. Would you like to expand the edit scope or revise the monthly rest target?',
         monthlyRestTargetConflict:
             '{{name}}: keeping the fixed assignments allows at most {{available}} days off this month. The minimum is {{minimum}} days. Review the monthly rest target and fixed assignments.',
         monthlyRestTargetStaffingShortfall:

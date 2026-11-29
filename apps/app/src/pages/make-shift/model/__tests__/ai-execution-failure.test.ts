@@ -833,6 +833,13 @@ it('shows the verified monthly rest limit with a revise action and no draft', ()
         conditionConflict: true,
         recovery: 'revise',
     });
+    response.engineResult.conflictEvidence = [{...evidence, scopeRestricted: true}];
+    expect(aiExecutionFailure(response)).toMatchObject({
+        message: i18n.t('aiAdjust.executionFailure.scopedMonthlyRestTargetConflict', {name: 'A', minimum: 10, available: 9}),
+        conditionConflict: true,
+        recovery: 'revise',
+    });
+    response.engineResult.conflictEvidence = [evidence];
     evidence.availableRestDays = 10;
     expect(aiExecutionFailure(response)?.message).toBe(i18n.t('aiAdjust.executionFailure.infeasible'));
     evidence.availableRestDays = 9;
