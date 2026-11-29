@@ -5,7 +5,7 @@ import i18n from '@/i18n';
 import type * as SharedApiModule from '@/shared/api';
 import {trackProductOutcome} from '@/shared/util/growth-analytics';
 import {renderHook, waitFor} from '@/shared/util/test-utils';
-import {createInitialDraft, DEFAULT_SHIFT_TYPE_COLORS, getScheduleInputDraft, getScheduleMonthKey} from '../draft';
+import {createInitialDraft, DEFAULT_SHIFT_TYPE_COLORS, getScheduleInputDraft, getScheduleMonthKey, MAX_ONBOARDING_TEAMS} from '../draft';
 import useOnboardingWardWizard from '../use-onboarding-ward-wizard';
 
 const toastSuccess = vi.fn();
@@ -734,8 +734,10 @@ describe('useOnboardingWardWizard upload flow', () => {
 
     it('returns to the rejected shift step, retains entered nurses, and replaces the existing API toast', async () => {
         await i18n.changeLanguage('ja');
+
         try {
             const saved = {...createInitialDraft(), currentStep: 5 as const, hospitalName: '病院', wardName: '第１病棟'};
+
             mockGetOnboardingWardDraft.mockResolvedValueOnce({
                 ward: draftWardResponse,
                 draftPayload: {flowVersion: 2, draft: saved, selectedTeamId: saved.teams[0]!.id, sortMode: 'manual'},
@@ -744,8 +746,11 @@ describe('useOnboardingWardWizard upload flow', () => {
                 toastId: 'original-api-toast',
                 responseBody: {code: 'INVALID_TYPE_VALUE', errors: [{field: 'wardShiftTypes[0].name', messageKey: 'Size'}]},
             });
+
             const {result} = renderHook(() => useOnboardingWardWizard());
+
             await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+
             const nurses = result.current.draft.nurses;
 
             await act(async () => {
@@ -1021,6 +1026,273 @@ describe('useOnboardingWardWizard upload flow', () => {
 
         expect(roster?.rows[0]).toMatchObject({name: '홍길동', shifts: {'1': 'D', '4': 'N'}});
         expect(result.current.uploadStatus).toBe('warning');
+    });
+
+    const november = {targetYear: 2026, targetMonth: 11};
+    const photo = (name: string) => new File(['photo'], name, {type: 'image/png'});
+    const nurse = (name: string, assignments: Record<string, string>, teamName?: string) => ({name, assignments, teamName});
+
+    it('initializes from the first readable November photo and retries only the failed pages', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+        const files = [photo('timeout.png'), photo('november.png'), photo('wrong-month.png')];
+        const rows = () => {
+            const {draft} = result.current;
+
+            return draft.scheduleInputs[draft.teams[0]!.id]?.['2026-11']?.rows;
+        };
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockRejectedValueOnce(Object.assign(new Error('timeout'), {serverCode: 'ONBOARDING_IMAGE_TIMEOUT'}))
+            .mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-05': 'D', '2026-12-01': 'E'})]})
+            .mockResolvedValueOnce({nurses: [nurse('다른 달', {'2026-12-03': 'N'})]});
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles(files, november, true)).toBe(false);
+        });
+
+        expect(result.current.photoBatch).toMatchObject({
+            current: 3,
+            total: 3,
+            applied: 1,
+            failures: [{fileName: 'timeout.png'}, {fileName: 'wrong-month.png'}],
+        });
+        expect(rows()).toMatchObject([{name: '미나', shifts: {'5': 'D'}}]);
+        expect(Object.keys(result.current.draft.scheduleInputs[result.current.draft.teams[0]!.id]!)).toEqual(['2026-11']);
+
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-06': 'N'})]})
+            .mockResolvedValueOnce({nurses: [nurse('유미', {'2026-11-07': 'E'})]});
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(true);
+        });
+
+        expect(mockParseOnboardingWardExcel.mock.calls.map(([file]) => file.name)).toEqual([
+            'timeout.png',
+            'november.png',
+            'wrong-month.png',
+            'timeout.png',
+            'wrong-month.png',
+        ]);
+        expect(rows()).toMatchObject([
+            {name: '미나', shifts: {'5': 'D', '6': 'N'}},
+            {name: '유미', shifts: {'7': 'E'}},
+        ]);
+        expect(result.current.photoBatch).toBeNull();
+    });
+
+    it('keeps the original total after repeated retries and adds a distinct named team only when the rows are unambiguous', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-01': 'D'}, 'A')]})
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockResolvedValueOnce({nurses: [nurse('유미', {'2026-11-01': 'N'}, 'B')]})
+            .mockResolvedValueOnce({nurses: [nurse('유미', {'2026-11-02': 'D'}, 'C')]});
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles([photo('A.png'), photo('later.png'), photo('B.png')], november)).toBe(false);
+        });
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(false);
+        });
+
+        expect(result.current.photoBatch).toMatchObject({current: 3, total: 3, applied: 2, failures: [{fileName: 'later.png'}]});
+        expect(result.current.draft.teams.map((team) => team.name)).toEqual(['A', 'B']);
+
+        const team = result.current.draft.teams[1]!;
+
+        expect(result.current.draft.scheduleInputs[team.id]?.['2026-11']?.rows).toMatchObject([{name: '유미', shifts: {'1': 'N'}}]);
+    });
+
+    it('preserves earlier assignments, divisions and eligibility when a later team introduces the first raw symbol', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel.mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-01': 'D'}, '1팀')]}).mockResolvedValueOnce({
+            teams: [{name: '2팀', divisions: [{divisionNum: 1, name: '외래'}]}],
+            nurses: [{...nurse('유미', {'2026-11-02': 'N'}, '2팀'), memo: '메모', unmapped_assignments: {'2026-11-03': '◎'}}],
+        });
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles([photo('1.png'), photo('2.png')], november)).toBe(true);
+        });
+
+        const {draft} = result.current;
+        const original = draft.nurses.find((nurse) => nurse.name === '미나')!;
+        const added = draft.nurses.find((nurse) => nurse.name === '유미')!;
+        const types = getScheduleInputDraft(draft).shiftTypes;
+        const possible = (ids: string[]) => ids.map((id) => types.find((type) => type.id === id)?.shortName);
+
+        expect(draft.teams[1]?.divisions).toEqual([{divisionNum: 1, name: '외래'}]);
+        expect(added.memo).toBe('메모');
+        expect(added.teamId).toBe(draft.teams[1]?.id);
+        expect(original.initialShifts).toEqual([{date: '2026-11-01', shiftShortName: 'D'}]);
+        expect(added.initialShifts).toEqual([
+            {date: '2026-11-02', shiftShortName: 'N'},
+            {date: '2026-11-03', shiftShortName: '◎'},
+        ]);
+        expect(possible(original.possibleShiftTypeIds)).toContain('D');
+        expect(possible(added.possibleShiftTypeIds)).toEqual(expect.arrayContaining(['N', '◎']));
+        expect(possible(added.possibleShiftTypeIds)).not.toContain(undefined);
+        expect(draft.scheduleInputState?.replaceOnEntry).toBe(true);
+    });
+
+    it('rejects an over-limit first page without importing any of its teams', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce({
+                nurses: Array.from({length: MAX_ONBOARDING_TEAMS + 1}, (_, index) => nurse('미나', {'2026-11-01': 'D'}, String(index))),
+            })
+            .mockResolvedValueOnce({nurses: [nurse('유미', {'2026-11-02': 'N'}, 'B')]});
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles([photo('many.png'), photo('B.png')], november)).toBe(false);
+        });
+
+        expect(result.current.draft.teams.map((team) => team.name)).toEqual(['B']);
+        expect(result.current.photoBatch?.failures).toMatchObject([
+            {fileName: 'many.png', message: i18n.t('page.onboardingWardCreate.toast.maxTeams', {count: MAX_ONBOARDING_TEAMS})},
+        ]);
+    });
+
+    it('leaves the draft intact on total failure and rejects mixed file selections before uploading', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+        const files = [photo('1.png'), photo('2.png')];
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+
+        const original = result.current.draft;
+
+        mockParseOnboardingWardExcel.mockRejectedValue(new Error('timeout'));
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles(files, november, true)).toBe(false);
+        });
+
+        expect(result.current.draft).toEqual(original);
+        expect(result.current.photoBatch).toMatchObject({applied: 0, failures: [{fileName: '1.png'}, {fileName: '2.png'}]});
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles([...files, new File(['xlsx'], 'excel.xlsx')], november)).toBe(false);
+        });
+
+        expect(mockParseOnboardingWardExcel).toHaveBeenCalledTimes(2);
+        expect(result.current.draft).toEqual(original);
+        expect(result.current.photoBatch).toBeNull();
+        expect(result.current.uploadStatus).toBe('error');
+    });
+
+    it('retries an entirely failed batch and appends both photos to the selected existing team', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel.mockResolvedValueOnce({
+            nurses: [nurse('미나', {'2026-11-01': 'D'}, 'A'), nurse('유미', {'2026-11-01': 'N'}, 'B')],
+        });
+        await uploadFile(result.current.applyUploadedFile, photo('initial.png'), november);
+
+        const original = result.current.draft;
+        const team = original.teams.find((team) => team.name === 'B')!;
+
+        mockParseOnboardingWardExcel
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockResolvedValueOnce({nurses: [nurse('유미', {'2026-11-02': 'N'})]})
+            .mockResolvedValueOnce({nurses: [nurse('사라', {'2026-11-02': 'D'})]});
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles([photo('1.png'), photo('2.png')], november, false, team.id)).toBe(false);
+        });
+
+        expect(result.current.draft).toEqual(original);
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(true);
+        });
+
+        expect(result.current.draft.scheduleInputs[original.teams[0]!.id]).toEqual(original.scheduleInputs[original.teams[0]!.id]);
+        expect(result.current.draft.scheduleInputs[team.id]?.['2026-11']?.rows).toMatchObject([
+            {name: '유미', shifts: {'1': 'N', '2': 'N'}},
+            {name: '사라', shifts: {'2': 'D'}},
+        ]);
+    });
+
+    it('routes named teams independently and keeps a cancelled conflict available without re-reading its photo', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+        const files = [photo('teams.png'), photo('B.png'), photo('ambiguous.png')];
+        const roster = (teamName: string) => {
+            const {draft} = result.current;
+
+            return draft.scheduleInputs[draft.teams.find((team) => team.name === teamName)!.id]?.['2026-11']?.rows;
+        };
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-01': 'D'}, 'A'), nurse('유미', {'2026-11-01': 'D'}, 'B')]})
+            .mockResolvedValueOnce({nurses: [nurse('유미', {'2026-11-01': 'N', '2026-11-02': 'D'}, 'B')]})
+            .mockResolvedValueOnce({nurses: [nurse('신규', {'2026-11-02': 'E'})]});
+
+        let upload!: Promise<boolean>;
+
+        act(() => {
+            upload = result.current.applyUploadedFiles(files, november);
+        });
+        await waitFor(() =>
+            expect(result.current.pendingPhotoAppend?.conflicts).toMatchObject([{name: '유미', day: 1, existing: 'D', incoming: 'N'}]),
+        );
+        expect(result.current.pendingPhotoAppend?.input.month).toBe(11);
+        await act(async () => {
+            result.current.cancelPhotoAppend();
+            expect(await upload).toBe(false);
+        });
+
+        expect(roster('B')).toMatchObject([{name: '유미', shifts: {'1': 'D'}}]);
+        expect(result.current.photoBatch).toMatchObject({applied: 1, failures: [{fileName: 'B.png'}, {fileName: 'ambiguous.png'}]});
+
+        mockParseOnboardingWardExcel.mockResolvedValueOnce({nurses: [nurse('신규', {'2026-11-02': 'E'}, 'A')]});
+        act(() => {
+            upload = result.current.retryPhotoBatch();
+        });
+        await waitFor(() => expect(result.current.pendingPhotoAppend).toBeTruthy());
+        await act(async () => {
+            result.current.resolvePhotoAppend(false);
+            expect(await upload).toBe(true);
+        });
+
+        expect(mockParseOnboardingWardExcel).toHaveBeenCalledTimes(4);
+        expect(roster('A')).toMatchObject([
+            {name: '미나', shifts: {'1': 'D'}},
+            {name: '신규', shifts: {'2': 'E'}},
+        ]);
+        expect(roster('B')).toMatchObject([{name: '유미', shifts: {'1': 'D', '2': 'D'}}]);
+    });
+
+    it('releases a conflict and abandons the remaining pages when its batch is dismissed', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-01': 'D'})]})
+            .mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-01': 'N'})]});
+
+        let upload!: Promise<boolean>;
+
+        act(() => {
+            upload = result.current.applyUploadedFiles([photo('1.png'), photo('2.png'), photo('3.png')], november);
+        });
+        await waitFor(() => expect(result.current.pendingPhotoAppend).toBeTruthy());
+
+        const before = result.current.draft;
+
+        await act(async () => {
+            result.current.clearUploadFeedback();
+            expect(await upload).toBe(false);
+        });
+
+        expect(result.current.draft).toEqual(before);
+        expect(result.current.pendingPhotoAppend).toBeNull();
+        expect(result.current.photoBatch).toBeNull();
+        expect(mockParseOnboardingWardExcel).toHaveBeenCalledTimes(2);
     });
 
     it('sends a readable JPEG with the selected month for photos larger than the API limit', async () => {
@@ -1495,7 +1767,7 @@ describe('useOnboardingWardWizard upload flow', () => {
         expect(result.current.uploadError).toBe('업로드한 파일 형식이 올바르지 않습니다.');
         expect(result.current.uploadWarnings).toEqual([]);
         expect(result.current.draft).toEqual(initialDraft);
-        expect(toastError).toHaveBeenCalledWith('업로드한 파일 형식이 올바르지 않습니다.');
+        expect(toastError).not.toHaveBeenCalled();
         expect(toastSuccess).not.toHaveBeenCalled();
     });
 
@@ -1510,7 +1782,7 @@ describe('useOnboardingWardWizard upload flow', () => {
         expect(result.current.uploadError).toBe('엑셀(.xlsx, .xls)이나 JPG, PNG 이미지를 올려 주세요.');
         expect(result.current.uploadWarnings).toEqual([]);
         expect(result.current.draft).toEqual(initialDraft);
-        expect(toastError).toHaveBeenCalledWith('엑셀(.xlsx, .xls)이나 JPG, PNG 이미지를 올려 주세요.');
+        expect(toastError).not.toHaveBeenCalled();
         expect(toastSuccess).not.toHaveBeenCalled();
     });
 });

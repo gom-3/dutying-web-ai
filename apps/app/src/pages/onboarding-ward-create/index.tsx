@@ -90,7 +90,15 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
         deleteScheduleDivision,
         handleNurseDragEnd,
         handleShiftTypeDragEnd,
-        applyUploadedFile,
+        applyUploadedFiles,
+        photoBatch,
+        retryPhotoBatch,
+        cancelPhotoAppend,
+        clearUploadFeedback,
+        resetScheduleMonth,
+        replaceScheduleCode,
+        pendingPhotoAppend,
+        resolvePhotoAppend,
         uploadStatus,
         uploadError,
         draftCreationStatus,
@@ -115,7 +123,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
     const [showDeleteTeamModal, setShowDeleteTeamModal] = useState(false);
     const [showIdentityNameError, setShowIdentityNameError] = useState(false);
     const [showTwoShiftNightRecoveryStep, setShowTwoShiftNightRecoveryStep] = useState(false);
-    const [scheduleView, setScheduleView] = useState<'upload' | 'editor' | 'reload'>();
+    const [scheduleView, setScheduleView] = useState<'upload' | 'editor' | 'replace'>();
     const [scheduleImportCount, setScheduleImportCount] = useState(0);
     const chooseFileButtonRef = useRef<HTMLButtonElement>(null);
     const isSubmitting = submissionStatus === 'submitting';
@@ -124,13 +132,19 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
     const actionsDisabled = isSavingDraft || isStepTransitioning || isSubmitting || isSuccess || uploadStatus === 'uploading';
     const isNurseRegistrationStep = draft.currentStep === 5;
     const isScheduleInputStep = draft.currentStep === 3;
-    const isReloadingFile = isScheduleInputStep && scheduleView === 'reload';
-    const isScheduleUploadIntro = isScheduleInputStep && (scheduleView ?? (hasScheduleInput ? 'editor' : 'upload')) !== 'editor';
+    const hasScheduleToReview = hasScheduleInput || Boolean(draft.uploadedFileName);
+    const isReplacingSchedule = scheduleView === 'replace';
+    const isScheduleUploadIntro = isScheduleInputStep && (scheduleView ?? (hasScheduleToReview ? 'editor' : 'upload')) !== 'editor';
+    const canReturnToSchedule = isReplacingSchedule || Boolean(photoBatch?.applied);
 
-    // Open imported or restored schedules and keep the editor open even if its final row is cleared.
+    // Keep a restored grid open even after its last filled row is cleared.
     useEffect(() => {
-        if (hasScheduleInput) setScheduleView('editor');
-    }, [hasScheduleInput]);
+        if (hasScheduleToReview) setScheduleView((view) => view ?? 'editor');
+    }, [hasScheduleToReview]);
+
+    useEffect(() => {
+        if (!isScheduleInputStep && (photoBatch || uploadError)) clearUploadFeedback();
+    }, [isScheduleInputStep, photoBatch, uploadError, clearUploadFeedback]);
 
     const isNightRecoveryStep = draft.currentStep === 2 && draft.rotationMode === 'TWO' && showTwoShiftNightRecoveryStep;
     const activeShiftTypes = draft.shiftTypes.filter(isOnboardingShiftTypeActive);
@@ -183,17 +197,22 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
             {t('page.onboardingWardCreate.deleteTeamAction')}
         </WizardButton>
     );
+    const openImportedSchedule = () => {
+        setScheduleImportCount((count) => count + 1);
+        setScheduleView('editor');
+    };
+    const returnToScheduleEditor = () => {
+        if (photoBatch?.applied) setScheduleImportCount((count) => count + 1);
+
+        clearUploadFeedback();
+        setScheduleView('editor');
+    };
     const handlePreviousStep = () => {
-        if (isReloadingFile) {
-            setScheduleView('editor');
+        if (isScheduleInputStep) {
+            clearUploadFeedback();
+            setScheduleView(hasScheduleToReview ? 'replace' : 'upload');
 
-            return;
-        }
-
-        if (isScheduleInputStep && !isScheduleUploadIntro && !draft.uploadedFileName) {
-            setScheduleView('upload');
-
-            return;
+            if (!isScheduleUploadIntro) return;
         }
 
         if (isNightRecoveryStep) {
@@ -488,11 +507,25 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
                     <ScheduleInputStep
                         key={scheduleImportCount}
                         showUploadIntro={isScheduleUploadIntro}
-                        isReloadingFile={isReloadingFile}
-                        onReloadFile={() => setScheduleView('reload')}
+                        isReloadingFile={isReplacingSchedule}
+                        onClearUploadFeedback={clearUploadFeedback}
+                        onResetImport={async (target) => {
+                            const cleared = await resetScheduleMonth(activeTeamId, target);
+
+                            if (cleared) returnToScheduleEditor();
+
+                            return cleared;
+                        }}
+                        onReplaceCode={(target, code, replacement) => replaceScheduleCode(activeTeamId, target, code, replacement)}
+                        photoConflicts={pendingPhotoAppend?.conflicts}
+                        photoConflictMonth={pendingPhotoAppend?.input}
+                        onResolvePhotoConflicts={(usePhoto) => {
+                            if (resolvePhotoAppend(usePhoto)) setScheduleView('editor');
+                        }}
+                        onCancelPhotoConflicts={cancelPhotoAppend}
                         chooseFileButtonRef={chooseFileButtonRef}
                         isEntryDisabled={actionsDisabled}
-                        onManualEntry={() => setScheduleView('editor')}
+                        onManualEntry={returnToScheduleEditor}
                         draft={getScheduleInputDraft(draft)}
                         selectedTeamId={activeTeamId}
                         onSelectTeam={setSelectedTeamId}
@@ -503,11 +536,16 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
                         onAddDivisionAfterRow={addScheduleDivisionAfterRow}
                         onDeleteDivision={deleteScheduleDivision}
                         onScheduleChange={updateScheduleInput}
-                        onUploadFile={async (file, options) => {
-                            if (await applyUploadedFile(file, options, isReloadingFile)) {
-                                setScheduleImportCount((count) => count + 1);
-                                setScheduleView('editor');
+                        onUploadFile={async (files, options) => {
+                            if (!isReplacingSchedule) setScheduleView('upload');
+
+                            if (await applyUploadedFiles(files, options, isReplacingSchedule)) {
+                                openImportedSchedule();
                             }
+                        }}
+                        photoBatch={photoBatch}
+                        onRetryPhotoBatch={async () => {
+                            if (await retryPhotoBatch()) openImportedSchedule();
                         }}
                         uploadStatus={uploadStatus}
                         uploadError={uploadError}
@@ -744,18 +782,22 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
                 <OnboardingStepLayout
                     step={draft.currentStep}
                     nextAction={
-                        isScheduleUploadIntro
-                            ? !isReloadingFile && (
-                                  <ScheduleSkipDialog
-                                      disabled={actionsDisabled}
-                                      onChooseFile={() => chooseFileButtonRef.current?.click()}
-                                      onSkip={skipOrComplete}
-                                  />
-                              )
-                            : undefined
+                        isScheduleUploadIntro && !canReturnToSchedule ? (
+                            <ScheduleSkipDialog
+                                disabled={actionsDisabled}
+                                onChooseFile={() => chooseFileButtonRef.current?.click()}
+                                onSkip={skipOrComplete}
+                            />
+                        ) : undefined
                     }
                     onPrev={handlePreviousStep}
                     onNext={() => {
+                        if (isScheduleUploadIntro && canReturnToSchedule) {
+                            returnToScheduleEditor();
+
+                            return;
+                        }
+
                         if (draft.currentStep === 1) {
                             setShowIdentityNameError(false);
                         }
@@ -799,7 +841,9 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
                     leftAction={isNurseRegistrationStep ? deleteTeamButton : undefined}
                     nextDisabled={
                         draft.currentStep < 5
-                            ? (!canGoNext && !(draft.currentStep === 2 && !isNightRecoveryStep)) ||
+                            ? (!canGoNext &&
+                                  !(isScheduleUploadIntro && canReturnToSchedule) &&
+                                  !(draft.currentStep === 2 && !isNightRecoveryStep)) ||
                               isSavingDraft ||
                               isSubmitting ||
                               isSuccess
