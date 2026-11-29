@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.61 - 2026-11-30
+
+- `@dutying/app` (patch): 병동 설정에서 같은 달 근무표 사진을 함께 불러오고, 실패한 사진만 다시 시도하거나 잘못 읽힌 기호를 한 번에 수정할 수 있습니다.
+
 ## 1.3.60 - 2026-11-29
 
 - `@dutying/app` (patch): 모바일 웹에서 가입 후 병동 기본 정보를 초안으로 저장하고 PC에서 이어서 설정할 수 있습니다. 첫 저장 성공과 실패를 GA4에서 확인할 수 있습니다.
