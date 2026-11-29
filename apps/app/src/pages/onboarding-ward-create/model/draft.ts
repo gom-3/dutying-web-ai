@@ -1520,7 +1520,7 @@ const setPreviousScheduleProtection = (shiftType: TOnboardingWardShiftType, shou
 
     return nextShiftType;
 };
-const syncScheduleInputShiftTypes = (
+export const syncScheduleInputShiftTypes = (
     shiftTypes: TOnboardingWardShiftType[],
     scheduleInputs: TOnboardingWardDraft['scheduleInputs'],
     rotationMode: TOnboardingRotationMode,
@@ -1665,7 +1665,7 @@ const pruneUnavailableShiftTypeIds = (nurses: TOnboardingNurseDraft[], shiftType
 };
 const toScheduleInitialShiftDate = (year: number, month: number, day: number) =>
     `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-const buildScheduleInitialShifts = (
+export const buildScheduleInitialShifts = (
     schedule: TOnboardingTeamScheduleDraft,
     row: TOnboardingScheduleRowDraft,
     importedCodes: Set<string>,

@@ -447,7 +447,8 @@ describe('OnboardingWardCreatePage', () => {
 
         await user.click(screen.getByRole('button', {name: '이전'}));
         expect(screen.getByRole('button', {name: /근무표 기준 월/})).toHaveTextContent(`${previousMonth.year}년 ${previousMonth.month}월`);
-        await user.click(screen.getByRole('button', {name: '직접 작성하기'}));
+        expect(screen.getByText('새 파일을 불러오면 기존 근무표가 바뀌어요.')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', {name: '다음'}));
         expect(screen.getByLabelText('1행 간호사 이름')).toHaveValue('emily sheparded');
 
         await user.click(screen.getByRole('button', {name: '다음'}));
@@ -729,8 +730,20 @@ describe('OnboardingWardCreatePage', () => {
 
         fireEvent.paste(firstName, {clipboardData: {getData: () => '수정한 근무자\tN'}});
         expect(firstName).toHaveValue('수정한 근무자');
-        expect(screen.queryByRole('button', {name: '근무표 파일 업로드'})).not.toBeInTheDocument();
-        await user.click(screen.getByRole('button', {name: '다시 불러오기'}));
+        expect(screen.queryByRole('button', {name: '사진 추가'})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: '다시 불러오기'})).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', {name: '이전'}));
+        expect(screen.getByRole('heading', {name: '최근 근무표를 올려 주세요'})).toBeInTheDocument();
+        expect(screen.getByText('새 파일을 불러오면 기존 근무표가 바뀌어요.')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', {name: '이전'}));
+        expect(screen.getByRole('group', {name: '어떤 교대제를 운영하나요?'})).toBeInTheDocument();
+        await user.click(screen.getByRole('button', {name: '다음'}));
+        expect(screen.getByRole('heading', {name: '최근 근무표를 올려 주세요'})).toBeInTheDocument();
+        await user.click(screen.getByRole('button', {name: '다음'}));
+        expect(screen.getByLabelText('1행 간호사 이름')).toHaveValue('수정한 근무자');
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('N');
+        expect(mockPreviewOnboardingScheduleInput).not.toHaveBeenCalled();
+        await user.click(screen.getByRole('button', {name: '이전'}));
 
         expect(screen.getByRole('button', {name: '사진·엑셀 올리기'})).toBeEnabled();
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -846,7 +859,7 @@ describe('OnboardingWardCreatePage', () => {
 
         await previous();
         await previous();
-        await user.click(screen.getByRole('button', {name: '다시 불러오기'}));
+        await user.click(screen.getByRole('button', {name: '이전'}));
         await upload(await createScheduleTemplateFile('홍길동', ['E', 'O', 'E'], ['D', 'N', 'O']));
         expect(selectedWork()).toEqual(['E']);
         await user.click(screen.getByRole('button', {name: 'B팀'}));
@@ -859,7 +872,7 @@ describe('OnboardingWardCreatePage', () => {
         ]);
     });
 
-    it('shows distinct colors for different original photo labels and keeps repeated labels consistent', async () => {
+    it('preserves original photo colors and offers bulk correction only on the selected unresolved cell', async () => {
         const user = userEvent.setup();
         const warning = '빗금의 의미를 확인해 주세요.';
         const file = new File(['image'], 'ward.jpg', {type: 'image/jpeg'});
@@ -883,7 +896,7 @@ describe('OnboardingWardCreatePage', () => {
             warnings: [warning],
         });
         await renderScheduleReviewStep();
-        await user.click(screen.getByRole('button', {name: '다시 불러오기'}));
+        await user.click(screen.getByRole('button', {name: '이전'}));
         fireEvent.change(screen.getByTestId('schedule-entry-upload-input'), {target: {files: [file]}});
 
         await screen.findByText('2025년 3월');
@@ -899,6 +912,37 @@ describe('OnboardingWardCreatePage', () => {
 
         expect(new Set(colors.slice(0, 8)).size).toBe(8);
         expect(colors[8]).toBe(colors[3]);
+
+        const day = (index: number) => screen.getByLabelText(`1행 ${index}일 근무`);
+
+        expect(screen.queryByText('새로 읽은 표기')).not.toBeInTheDocument();
+        await user.click(day(2));
+        expect(screen.queryByRole('button', {name: /Ⓝ/})).not.toBeInTheDocument();
+
+        await user.click(day(4));
+
+        const editCodeButton = screen.getByRole('button', {name: /Ⓝ/});
+
+        expect(screen.queryByRole('button', {name: /Ⓓ/})).not.toBeInTheDocument();
+        await user.tab();
+        expect(editCodeButton).toHaveFocus();
+        await user.keyboard('{Enter}');
+
+        const dialog = screen.getByRole('dialog', {name: /Ⓝ/});
+
+        await user.click(within(dialog).getByRole('textbox', {name: '새 기호'}));
+        await user.paste('D');
+        expect(day(4)).toHaveValue('Ⓝ');
+        await user.click(within(dialog).getByRole('button', {name: '바꾸기'}));
+        expect(day(4)).toHaveValue('D');
+        expect(day(9)).toHaveValue('D');
+        expect(screen.queryByRole('button', {name: /Ⓝ/})).not.toBeInTheDocument();
+
+        await user.click(day(5));
+        await user.click(screen.getByRole('button', {name: /Ⓓ/}));
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', {name: '이 기호 지우기'}));
+        expect(day(5)).toHaveValue('');
+        expect(day(6)).toHaveValue('/');
     });
 
     it('separates recognized photo colors on replacement, reload and entry to shift types', async () => {
@@ -919,7 +963,7 @@ describe('OnboardingWardCreatePage', () => {
 
         const view = await renderScheduleReviewStep();
         const uploadPhoto = async (name: string) => {
-            await user.click(screen.getByRole('button', {name: '다시 불러오기'}));
+            await user.click(screen.getByRole('button', {name: '이전'}));
             fireEvent.change(screen.getByTestId('schedule-entry-upload-input'), {
                 target: {files: [new File(['image'], name, {type: 'image/jpeg'})]},
             });
@@ -993,7 +1037,7 @@ describe('OnboardingWardCreatePage', () => {
 
         const view = await renderScheduleReviewStep();
 
-        await user.click(screen.getByRole('button', {name: '다시 불러오기'}));
+        await user.click(screen.getByRole('button', {name: '이전'}));
         fireEvent.change(screen.getByTestId('schedule-entry-upload-input'), {target: {files: [file]}});
 
         const first = await screen.findByLabelText('1행 1일 근무');
@@ -1063,20 +1107,204 @@ describe('OnboardingWardCreatePage', () => {
 
         await renderScheduleReviewStep();
         fireEvent.paste(screen.getByLabelText('1행 간호사 이름'), {clipboardData: {getData: () => '기존 근무자\tN'}});
-        await user.click(screen.getByRole('button', {name: '다시 불러오기'}));
+        await user.click(screen.getByRole('button', {name: '이전'}));
         await choosePreviousScheduleMonth(user);
         fireEvent.change(screen.getByTestId('schedule-entry-upload-input'), {target: {files: [emptyRoster]}});
         expect(await screen.findByRole('alert')).toBeInTheDocument();
         expect(mockParseOnboardingWardExcel).toHaveBeenCalledWith(emptyRoster, expect.any(Object));
 
-        await user.click(screen.getByRole('button', {name: '이전'}));
+        await user.click(screen.getByRole('button', {name: '다음'}));
         expect(screen.getByRole('heading', {name: '불러온 근무표를 확인해 주세요'})).toBeInTheDocument();
         expect(screen.getByText(`${reviewMonth.year}년 ${reviewMonth.month}월`)).toBeInTheDocument();
         expect(screen.getByLabelText('1행 간호사 이름')).toHaveValue('기존 근무자');
         expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('N');
-        await user.click(screen.getByRole('button', {name: '다시 불러오기'}));
+        await user.click(screen.getByRole('button', {name: '이전'}));
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         expect(screen.getByRole('button', {name: /근무표 기준 월/})).toHaveTextContent(`${reviewMonth.year}년 ${reviewMonth.month}월`);
+    });
+
+    it('imports photos together for the chosen month and keeps the review closed until failed pages are retried', async () => {
+        const user = userEvent.setup();
+
+        render(<OnboardingWardCreatePage />);
+        await prepareScheduleUploadStep(user);
+
+        const {year, month} = await choosePreviousScheduleMonth(user);
+        const prefix = `${year}-${String(month).padStart(2, '0')}`;
+        const photos = ['first.jpg', 'second.jpg', 'third.jpg'].map((name) => new File([name], name, {type: 'image/jpeg'}));
+        const page = (name: string, day: string, code: string) => ({nurses: [{name, assignments: {[`${prefix}-${day}`]: code}}]});
+
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce(page('가나다', '01', 'D'))
+            .mockRejectedValueOnce(Object.assign(new Error('timeout'), {serverCode: 'ONBOARDING_IMAGE_TIMEOUT'}))
+            .mockResolvedValueOnce(page('라마바', '02', 'E'))
+            .mockResolvedValueOnce(page('가나다', '03', 'N'));
+
+        await user.upload(screen.getByTestId('schedule-entry-upload-input'), photos);
+
+        const alert = await screen.findByRole('alert');
+
+        expect(alert).toHaveTextContent('사진 3장 중 2장 반영');
+        expect(alert).toHaveTextContent('second.jpg');
+        expect(screen.queryByLabelText('1행 간호사 이름')).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', {name: '실패한 사진 다시 시도'}));
+        expect(await screen.findByDisplayValue('가나다')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('라마바')).toBeInTheDocument();
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('D');
+        expect(screen.getByLabelText('1행 3일 근무')).toHaveValue('N');
+        expect(screen.getByLabelText('2행 2일 근무')).toHaveValue('E');
+        expect(screen.getByText(`${year}년 ${month}월`)).toBeInTheDocument();
+        expect(mockParseOnboardingWardExcel.mock.calls.map(([file]) => file.name)).toEqual([
+            'first.jpg',
+            'second.jpg',
+            'third.jpg',
+            'second.jpg',
+        ]);
+        expect(
+            mockParseOnboardingWardExcel.mock.calls.every(([, options]) => options.targetYear === year && options.targetMonth === month),
+        ).toBe(true);
+    });
+
+    it('starts a new selection after leaving a previously failed month', async () => {
+        const user = userEvent.setup();
+
+        render(<OnboardingWardCreatePage />);
+        await prepareScheduleUploadStep(user);
+        await choosePreviousScheduleMonth(user);
+        mockParseOnboardingWardExcel.mockRejectedValue(Object.assign(new Error('timeout'), {serverCode: 'ONBOARDING_IMAGE_TIMEOUT'}));
+
+        const photos = ['a.jpg', 'b.jpg'].map((name) => new File([name], name, {type: 'image/jpeg'}));
+
+        await user.upload(screen.getByTestId('schedule-entry-upload-input'), photos);
+        expect(await screen.findByRole('alert')).toHaveTextContent('사진 2장 중 0장 반영');
+        await user.click(screen.getByRole('button', {name: '이전'}));
+        await user.click(screen.getByRole('button', {name: '다음'}));
+        expect(screen.getByTestId('schedule-entry-upload-input')).toBeEnabled();
+        expect(screen.queryByRole('button', {name: '실패한 사진 다시 시도'})).not.toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('retries a timed-out photo and clears only the selected grid after confirmation', async () => {
+        const user = userEvent.setup();
+        const timedOut = Object.assign(new Error('Long timeout message'), {serverCode: 'ONBOARDING_IMAGE_TIMEOUT'});
+        const photo = new File(['image'], 'retry.jpg', {type: 'image/jpeg'});
+
+        mockParseOnboardingWardExcel.mockRejectedValue(timedOut);
+
+        const view = await renderScheduleReviewStep();
+
+        fireEvent.paste(screen.getByLabelText('1행 간호사 이름'), {clipboardData: {getData: () => '기존 근무자\tN'}});
+        await user.click(screen.getByRole('button', {name: '이전'}));
+        fireEvent.change(screen.getByTestId('schedule-entry-upload-input'), {target: {files: [photo]}});
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('사진 분석 시간이 초과됐어요.');
+        await user.click(screen.getByRole('button', {name: '다시 시도'}));
+        await waitFor(() => expect(mockParseOnboardingWardExcel).toHaveBeenCalledTimes(2));
+        expect(mockParseOnboardingWardExcel.mock.calls[1]?.[0]).toBe(photo);
+        await screen.findByRole('alert');
+        expect(screen.queryByRole('button', {name: '근무표 비우기'})).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', {name: '다음'}));
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('N');
+        await user.click(screen.getByRole('button', {name: '근무표 비우기'}));
+
+        const dialog = screen.getByRole('dialog');
+
+        await user.click(within(dialog).getByRole('button', {name: '취소'}));
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('N');
+
+        let shouldRejectClear = true;
+
+        mockSaveOnboardingWardDraft.mockImplementation((_wardId, dto) => {
+            if (shouldRejectClear && dto.draftPayload.draft.uploadedFileName === null) {
+                shouldRejectClear = false;
+
+                return Promise.reject(new Error('Draft write failed'));
+            }
+
+            latestSavedDraftPayload = dto.draftPayload;
+
+            return Promise.resolve({ward: {wardId: 10}, draftPayload: latestSavedDraftPayload});
+        });
+        await user.click(screen.getByRole('button', {name: '근무표 비우기'}));
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', {name: '비우기'}));
+        expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('초기 근무표를 저장하지 못했어요.');
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', {name: '비우기'}));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(screen.getByLabelText('1행 간호사 이름')).toHaveValue('기존 근무자');
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('');
+        await waitFor(() =>
+            expect(latestSavedDraftPayload).toMatchObject({
+                draft: {wardName: TEST_WARD_NAME, uploadedFileName: null},
+            }),
+        );
+        view.unmount();
+        render(<OnboardingWardCreatePage />);
+        expect(await screen.findByLabelText('1행 간호사 이름')).toHaveValue('기존 근무자');
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('');
+    });
+
+    it('keeps the previous review until a replacement photo is read and offers the successful pages when the others fail', async () => {
+        const user = userEvent.setup();
+        const {year, month} = getRelativeScheduleMonth(0);
+        const assignmentDate = `${year}-${String(month).padStart(2, '0')}-01`;
+        const photos = ['first.jpg', 'second.jpg'].map((fileName) => new File(['image'], fileName, {type: 'image/jpeg'}));
+        const timeout = Object.assign(new Error('timeout'), {serverCode: 'ONBOARDING_IMAGE_TIMEOUT'});
+
+        mockParseOnboardingWardExcel.mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout);
+        await renderScheduleReviewStep();
+        fireEvent.paste(screen.getByLabelText('1행 간호사 이름'), {clipboardData: {getData: () => '원래 근무자\tN'}});
+        await user.click(screen.getByRole('button', {name: '이전'}));
+        await user.upload(screen.getByTestId('schedule-entry-upload-input'), photos);
+        expect(await screen.findByRole('alert')).toHaveTextContent('사진 2장 중 0장 반영');
+        await user.click(screen.getByRole('button', {name: '다음'}));
+        expect(screen.getByLabelText('1행 간호사 이름')).toHaveValue('원래 근무자');
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('N');
+
+        mockParseOnboardingWardExcel.mockRejectedValueOnce(timeout).mockResolvedValueOnce({
+            nurses: [{name: '새 근무자', assignments: {[assignmentDate]: 'D'}}],
+        });
+        await user.click(screen.getByRole('button', {name: '이전'}));
+        await user.upload(screen.getByTestId('schedule-entry-upload-input'), photos);
+        expect(await screen.findByRole('alert')).toHaveTextContent('사진 2장 중 1장 반영');
+        await user.click(screen.getByRole('button', {name: '다음'}));
+        expect(screen.getByLabelText('1행 간호사 이름')).toHaveValue('새 근무자');
+        expect(screen.getByLabelText('1행 1일 근무')).toHaveValue('D');
+        expect(screen.queryByDisplayValue('원래 근무자')).not.toBeInTheDocument();
+    });
+
+    it('resolves overlapping photo cells when two replacement pages are selected together', async () => {
+        const user = userEvent.setup();
+        const {year, month} = getRelativeScheduleMonth(0);
+        const otherMonth = getRelativeScheduleMonth(-1);
+        const datePrefix = `${year}-${String(month).padStart(2, '0')}`;
+        const otherDatePrefix = `${otherMonth.year}-${String(otherMonth.month).padStart(2, '0')}`;
+        const photos = ['first.jpg', 'second.jpg'].map((name) => new File(['image'], name, {type: 'image/jpeg'}));
+
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce({
+                nurses: [{name: '근무자', assignments: {[`${datePrefix}-01`]: 'N'}}],
+            })
+            .mockResolvedValueOnce({
+                nurses: [
+                    {name: '근무자', assignments: {[`${datePrefix}-01`]: 'D', [`${datePrefix}-02`]: 'E'}},
+                    {name: '추가 근무자', assignments: {[`${datePrefix}-03`]: 'D'}},
+                    {name: '다른 달 근무자', assignments: {[`${otherDatePrefix}-03`]: 'D'}},
+                ],
+            });
+        await renderScheduleReviewStep();
+        await user.click(screen.getByRole('button', {name: '이전'}));
+        await user.upload(screen.getByTestId('schedule-entry-upload-input'), photos);
+
+        const conflicts = await screen.findByRole('dialog', {name: '겹치는 근무 확인'});
+
+        expect(within(conflicts).getByText('N')).toBeInTheDocument();
+        expect(within(conflicts).getByText('D')).toBeInTheDocument();
+        await user.click(within(conflicts).getByRole('button', {name: '기존 근무 유지'}));
+        expect(await screen.findByLabelText('1행 1일 근무')).toHaveValue('N');
+        expect(screen.getByLabelText('1행 2일 근무')).toHaveValue('E');
+        expect(screen.getByDisplayValue('추가 근무자')).toBeInTheDocument();
+        expect(screen.queryByDisplayValue('다른 달 근무자')).not.toBeInTheDocument();
+        expect(mockParseOnboardingWardExcel.mock.calls).toEqual(photos.map((file) => [file, {targetYear: year, targetMonth: month}]));
     });
 
     it('limits pasted nurse names to fifty characters and shift cells to five characters', async () => {

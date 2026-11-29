@@ -2,8 +2,10 @@ import {ArrowUpFromLine, ChevronRight, FileImage, FileSpreadsheet} from 'lucide-
 import {type DragEvent, type Ref, useEffect, useRef, useState} from 'react';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {ONBOARDING_UPLOAD_ACCEPT} from '../../model/adapter';
+import type {TOnboardingPhotoBatchProgress} from '../../model/use-onboarding-ward-wizard';
 import {HighlightedText} from '../section-header';
 import ScheduleMonthPicker from './schedule-month-picker';
+import {recoveryActionClass} from './schedule-recovery-dialog';
 import styles from './schedule-upload-intro.module.css';
 
 interface IScheduleUploadIntroProps {
@@ -15,7 +17,10 @@ interface IScheduleUploadIntroProps {
     uploadError: string | null;
     disabled?: boolean;
     onManualEntry: (options: {targetYear: number; targetMonth: number}) => void;
-    onUpload: (file: File, options: {targetYear: number; targetMonth: number}) => Promise<void>;
+    onClearUploadFeedback?: () => void;
+    photoBatch?: TOnboardingPhotoBatchProgress | null;
+    onRetryPhotoBatch?: () => Promise<void>;
+    onUpload: (files: readonly File[], options: {targetYear: number; targetMonth: number}) => Promise<void>;
 }
 
 function ScheduleUploadIntro({
@@ -27,6 +32,9 @@ function ScheduleUploadIntro({
     uploadError,
     disabled = false,
     onManualEntry,
+    onClearUploadFeedback,
+    photoBatch,
+    onRetryPhotoBatch,
     onUpload,
 }: IScheduleUploadIntroProps) {
     const {t} = useTypedTranslation();
@@ -35,25 +43,29 @@ function ScheduleUploadIntro({
     const submittingRef = useRef(false);
     const dragDepthRef = useRef(0);
     const [isDragging, setIsDragging] = useState(false);
-    const [fileName, setFileName] = useState('');
+    const [lastFile, setLastFile] = useState<File>();
     const [selectedMonth, setSelectedMonth] = useState({targetYear, targetMonth});
     const isUploading = uploadStatus === 'uploading';
     const isDisabled = disabled || isUploading;
+    const batchFinishedWithErrors = !isUploading && Boolean(photoBatch?.failures.length);
+    const hasPartialResult = batchFinishedWithErrors && Boolean(photoBatch?.applied);
+    const showError = !isUploading && (Boolean(uploadError) || batchFinishedWithErrors);
+    const chooseFileLabel = t('page.onboardingWardCreate.scheduleEntry.chooseFile');
 
     useEffect(() => {
-        if (isReloadingFile) titleRef.current?.focus();
-    }, [isReloadingFile]);
+        titleRef.current?.focus();
+    }, []);
 
-    const uploadFile = async (file?: File) => {
-        if (!file || isDisabled || submittingRef.current) return;
+    const uploadFiles = async (files: File[]) => {
+        if (!files.length || isDisabled || submittingRef.current) return;
 
         submittingRef.current = true;
-        setFileName(file.name);
+        setLastFile(files.length === 1 ? files[0] : undefined);
         setIsDragging(false);
         dragDepthRef.current = 0;
 
         try {
-            await onUpload(file, selectedMonth);
+            await onUpload(files, selectedMonth);
         } finally {
             submittingRef.current = false;
         }
@@ -72,31 +84,24 @@ function ScheduleUploadIntro({
             <header className={styles.header}>
                 <h1 id="schedule-entry-title" className={styles.title} ref={titleRef} tabIndex={-1}>
                     <HighlightedText
-                        text={t(
-                            isReloadingFile
-                                ? 'page.onboardingWardCreate.scheduleEntry.reloadTitle'
-                                : 'page.onboardingWardCreate.scheduleEntry.title',
-                        )}
-                        highlights={[
-                            t(
-                                isReloadingFile
-                                    ? 'page.onboardingWardCreate.scheduleEntry.reloadTitleHighlight'
-                                    : 'page.onboardingWardCreate.scheduleEntry.titleHighlight',
-                            ),
-                        ]}
+                        text={t('page.onboardingWardCreate.scheduleEntry.title')}
+                        highlights={[t('page.onboardingWardCreate.scheduleEntry.titleHighlight')]}
                     />
                 </h1>
-                <p className={styles.description}>
-                    {t(
-                        isReloadingFile
-                            ? 'page.onboardingWardCreate.scheduleEntry.reloadDescription'
-                            : 'page.onboardingWardCreate.scheduleEntry.description',
-                    )}
-                </p>
+                {isReloadingFile && <p className={styles.description}>{t('page.onboardingWardCreate.scheduleEntry.reloadDescription')}</p>}
             </header>
-            <ScheduleMonthPicker value={selectedMonth} onChange={setSelectedMonth} disabled={isDisabled} />
+            <ScheduleMonthPicker
+                value={selectedMonth}
+                onChange={(month) => {
+                    if (showError) onClearUploadFeedback?.();
+
+                    setSelectedMonth(month);
+                }}
+                disabled={isDisabled || hasPartialResult}
+            />
             <div
                 className={`${styles.uploadSurface} ${isDragging ? styles.dragging : ''}`}
+                hidden={hasPartialResult}
                 onDragEnter={handleDragEnter}
                 onDragOver={(event) => {
                     event.preventDefault();
@@ -112,21 +117,22 @@ function ScheduleUploadIntro({
                     event.preventDefault();
                     dragDepthRef.current = 0;
                     setIsDragging(false);
-                    void uploadFile(event.dataTransfer.files?.[0]);
+                    void uploadFiles(Array.from(event.dataTransfer.files));
                 }}
             >
                 <input
                     ref={inputRef}
                     data-testid="schedule-entry-upload-input"
                     type="file"
+                    multiple
                     hidden
                     accept={ONBOARDING_UPLOAD_ACCEPT}
                     disabled={isDisabled}
                     onChange={(event) => {
-                        const file = event.target.files?.[0];
+                        const files = Array.from(event.target.files ?? []);
 
                         event.target.value = '';
-                        void uploadFile(file);
+                        void uploadFiles(files);
                     }}
                 />
                 <button
@@ -135,7 +141,8 @@ function ScheduleUploadIntro({
                     className={styles.dropButton}
                     aria-busy={isUploading}
                     disabled={isDisabled}
-                    aria-label={t('page.onboardingWardCreate.scheduleEntry.chooseFile')}
+                    aria-label={chooseFileLabel}
+                    aria-describedby="schedule-entry-file-types"
                     onClick={() => inputRef.current?.click()}
                 >
                     <span className={styles.files} aria-hidden="true">
@@ -148,9 +155,11 @@ function ScheduleUploadIntro({
                     </span>
                     <span className={styles.chooseFile}>
                         <ArrowUpFromLine size={18} aria-hidden="true" />
-                        {t('page.onboardingWardCreate.scheduleEntry.chooseFile')}
+                        {chooseFileLabel}
                     </span>
-                    <span className={styles.formats}>{t('page.onboardingWardCreate.scheduleEntry.fileTypes')}</span>
+                    <span id="schedule-entry-file-types" className={styles.formats}>
+                        {t('page.onboardingWardCreate.scheduleEntry.fileTypes')}
+                    </span>
                 </button>
                 {isUploading && (
                     <div className={styles.processing} role="status">
@@ -167,18 +176,57 @@ function ScheduleUploadIntro({
                                 <span className={styles.scanMarker} />
                             </span>
                         </span>
-                        <strong>{t('page.onboardingWardCreate.scheduleEntry.processingTitle')}</strong>
-                        <span className={styles.fileName}>{fileName}</span>
+                        <strong>
+                            {t('page.onboardingWardCreate.scheduleEntry.processingTitle')}
+                            {photoBatch && ` · ${photoBatch.current}/${photoBatch.total}`}
+                        </strong>
+                        <span className={styles.fileName}>{photoBatch?.fileName ?? lastFile?.name}</span>
                     </div>
                 )}
             </div>
-            {fileName && uploadError && (
-                <div className={styles.error} role="alert">
-                    <strong>{t('page.onboardingWardCreate.upload.failedTitle')}</strong>
-                    <p>{uploadError}</p>
-                </div>
+            {showError && (
+                <>
+                    <div className={styles.error} role="alert">
+                        {batchFinishedWithErrors && photoBatch ? (
+                            <>
+                                <strong>
+                                    {t('page.onboardingWardCreate.scheduleEntry.photoBatchApplied', {
+                                        applied: photoBatch.applied,
+                                        total: photoBatch.total,
+                                    })}
+                                </strong>
+                                <ul>
+                                    {photoBatch.failures.map((failure, index) => (
+                                        <li key={index}>
+                                            <bdi>{failure.fileName}</bdi> · {failure.message}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        ) : (
+                            uploadError
+                        )}
+                    </div>
+                    {((batchFinishedWithErrors && Boolean(onRetryPhotoBatch)) || Boolean(lastFile)) && (
+                        <button
+                            type="button"
+                            className={`${recoveryActionClass} mt-2 bg-main-light text-main-1 hover:bg-[#e6defc] focus-visible:bg-[#e6defc] disabled:opacity-50`}
+                            disabled={isDisabled}
+                            onClick={() => {
+                                if (batchFinishedWithErrors) void onRetryPhotoBatch?.();
+                                else if (lastFile) void uploadFiles([lastFile]);
+                            }}
+                        >
+                            {t(
+                                batchFinishedWithErrors
+                                    ? 'page.onboardingWardCreate.scheduleEntry.retryFailedPhotos'
+                                    : 'page.onboardingWardCreate.scheduleEntry.retry',
+                            )}
+                        </button>
+                    )}
+                </>
             )}
-            {!isReloadingFile && (
+            {!isReloadingFile && !hasPartialResult && (
                 <button type="button" className={styles.manual} disabled={isDisabled} onClick={() => onManualEntry(selectedMonth)}>
                     <span>{t('page.onboardingWardCreate.scheduleEntry.manualAction')}</span>
                     <ChevronRight size={16} aria-hidden="true" />
