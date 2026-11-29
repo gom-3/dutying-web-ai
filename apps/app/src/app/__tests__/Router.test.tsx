@@ -31,8 +31,15 @@ vi.mock('@/pages/login', () => ({default: () => <div>commercial login route</div
 vi.mock('@/widgets/layouts/auth-layout', async () => {
     const {Outlet} = await import('react-router-dom');
 
-    return {AuthLayout: () => <Outlet />};
+    return {
+        AuthLayout: () => (
+            <div data-testid="auth-layout">
+                <Outlet />
+            </div>
+        ),
+    };
 });
+vi.mock('@/pages/onboarding-ward-create', () => ({default: () => <div>ward onboarding route</div>}));
 vi.mock('@/widgets/layouts/main-layout', async () => {
     const {Outlet} = await import('react-router-dom');
 
@@ -150,6 +157,21 @@ describe('Router', () => {
         await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(ROUTE.LOGIN));
 
         expect(await screen.findByText('commercial login route')).toBeInTheDocument();
+    });
+
+    it('keeps the phone ward onboarding route inside the auth layout', async () => {
+        setPhoneDevice(true);
+
+        render(
+            <MemoryRouter initialEntries={[ROUTE.ONBOARDING_WARD_CREATE]}>
+                <Router />
+                <LocationProbe />
+            </MemoryRouter>,
+        );
+
+        expect(await screen.findByText('ward onboarding route')).toBeInTheDocument();
+        expect(screen.getByTestId('auth-layout')).toHaveTextContent('ward onboarding route');
+        expect(screen.getByTestId('location')).toHaveTextContent(ROUTE.ONBOARDING_WARD_CREATE);
     });
 
     it.each(['/billing/11/subscription', '/billing/billing-return?orderId=existing-order'])(

@@ -18,6 +18,11 @@ it('sends only controlled outcome metadata', () => {
     trackProductOutcome('sign_up', 'password');
     expect(ReactGA.event).toHaveBeenCalledWith('sign_up', {schema_version: 1, service: 'dutying_ai', method: 'password'});
 });
+it.each(['ward_first_save_succeeded', 'ward_first_save_failed'] as const)('sends first save outcome only to GA: %s', (event) => {
+    trackProductOutcome(event);
+    expect(ReactGA.event).toHaveBeenCalledExactlyOnceWith(event, {schema_version: 1, service: 'dutying_ai'});
+    expect(pixelTrack).not.toHaveBeenCalled();
+});
 it('blocks development and preview outcomes', () => {
     vi.mocked(isGoogleAnalyticsEnabled).mockReturnValue(false);
     trackProductOutcome('ward_created');
