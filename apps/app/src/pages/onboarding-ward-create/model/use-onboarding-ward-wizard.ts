@@ -116,6 +116,7 @@ type TOnboardingWardWizardOptions = {
     actions?: TOnboardingWardWizardActions;
     initialHospitalName?: string;
     requireDraftRestore?: boolean;
+    firstSaveOnly?: boolean;
 };
 
 const parseScheduleTemplateSafely = async (file: File, options?: TOnboardingWardParseOptions) => {
@@ -1060,6 +1061,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
     useEffect(() => {
         if (
+            options.firstSaveOnly ||
             draftRestoreStatus === 'loading' ||
             (options.requireDraftRestore && draftRestoreStatus !== 'ready') ||
             submissionStatus === 'success' ||
@@ -1084,7 +1086,16 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         }, ONBOARDING_DRAFT_AUTOSAVE_DELAY_MS);
 
         return () => window.clearTimeout(autosaveTimer);
-    }, [draft, draftRestoreStatus, draftWardId, isStepTransitioning, options.requireDraftRestore, saveDraftSnapshot, submissionStatus]);
+    }, [
+        draft,
+        draftRestoreStatus,
+        draftWardId,
+        isStepTransitioning,
+        options.firstSaveOnly,
+        options.requireDraftRestore,
+        saveDraftSnapshot,
+        submissionStatus,
+    ]);
 
     const selectedTeamExists = draft.teams.some((team) => team.id === selectedTeamId);
     const activeTeamId = selectedTeamExists ? selectedTeamId : (draft.teams[0]?.id ?? '');
@@ -1108,7 +1119,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
         markDraftTouched();
 
-        const saveResult = await saveDraftSnapshot({showErrorToast: true});
+        const saveResult = await saveDraftSnapshot({showErrorToast: !options.firstSaveOnly});
 
         return saveResult.success;
     };
@@ -1213,6 +1224,10 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         }
     };
     const goNextStep = async () => {
+        if (options.firstSaveOnly && (draft.currentStep !== 1 || draftWardIdRef.current)) {
+            return false;
+        }
+
         if (!canGoNext(draft) || !beginStepTransition()) {
             return false;
         }
@@ -1221,7 +1236,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
             if (draft.currentStep === 1) {
                 const isDraftReady = await ensureDraftWard();
 
-                if (!isDraftReady) {
+                if (!isDraftReady || options.firstSaveOnly) {
                     return;
                 }
             }

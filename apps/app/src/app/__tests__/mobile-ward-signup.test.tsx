@@ -183,16 +183,30 @@ describe('mobile signup and first ward save', () => {
             );
             expect(screen.getByLabelText('current route')).toHaveTextContent(ROUTE.ONBOARDING_WARD_CREATE);
             await user.type(screen.getByLabelText(i18n.t('page.onboardingWardCreate.identity.wardName')), draftWard.name);
-            await user.click(screen.getByRole('button', {name: '다음'}));
+            expect(WardAPI.createOnboardingWardDraft).not.toHaveBeenCalled();
+
+            if (method === 'social') {
+                vi.mocked(WardAPI.createOnboardingWardDraft).mockRejectedValueOnce(new Error('first save failed'));
+                await user.click(screen.getByRole('button', {name: '초안 저장'}));
+                expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('page.onboardingWardCreate.toast.saveDraftError'));
+                expect(ReactGA.event).toHaveBeenCalledWith('ward_first_save_failed', {schema_version: 1, service: 'dutying_ai'});
+                expect(screen.getByLabelText(i18n.t('page.onboardingWardCreate.identity.wardName'))).toHaveValue(draftWard.name);
+            }
+
+            await user.click(screen.getByRole('button', {name: '초안 저장'}));
 
             await waitFor(() => {
-                expect(WardAPI.createOnboardingWardDraft).toHaveBeenCalledExactlyOnceWith(
+                expect(WardAPI.createOnboardingWardDraft).toHaveBeenCalledTimes(method === 'password' ? 1 : 2);
+                expect(WardAPI.createOnboardingWardDraft).toHaveBeenLastCalledWith(
                     expect.objectContaining({hospitalName: draftWard.hospitalName, name: draftWard.name}),
                 );
                 expect(ReactGA.event).toHaveBeenCalledWith('ward_first_save_succeeded', {schema_version: 1, service: 'dutying_ai'});
             });
             expect(ReactGA.event).toHaveBeenCalledWith('sign_up', {schema_version: 1, service: 'dutying_ai', method});
             expect(screen.getByLabelText('current route')).toHaveTextContent(ROUTE.ONBOARDING_WARD_CREATE);
+            expect(await screen.findByRole('heading', {name: '병동 초안이 저장됐어요'})).toBeVisible();
+            expect(screen.queryByRole('button', {name: '다음'})).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', {name: '초안 저장'})).not.toBeInTheDocument();
         },
         25000,
     );
