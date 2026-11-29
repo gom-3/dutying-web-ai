@@ -17,7 +17,7 @@ interface IWardIdentityStepProps {
 }
 
 const FIELD_CLASS =
-    'h-12 w-full rounded-[14px] bg-gray-7 px-4 text-[15px] font-medium text-sub-1 caret-main-1 outline-none transition-colors placeholder:text-gray-4 hover:bg-gray-6/50 focus-visible:bg-main-light focus-visible:outline-none';
+    'h-12 w-full rounded-[14px] bg-gray-7 px-4 text-base font-medium text-sub-1 caret-main-1 outline-none transition-colors placeholder:text-gray-4 hover:bg-gray-6/50 focus-visible:bg-main-light focus-visible:outline-none sm:text-[15px]';
 const FIELD_LABEL_CLASS = 'font-apple text-[15px] font-semibold text-sub-2';
 
 function WardIdentityStep({

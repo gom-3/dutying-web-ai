@@ -2322,6 +2322,13 @@ export const ko = {
                 "hospitalFreeTextHint": "목록에 없으면 적은 그대로 두셔도 돼요",
                 "hospitalMatched": "카탈로그에서 찾은 병원이에요"
             },
+            "mobile": {
+                "description": "병원과 병동 정보를 저장한 뒤 PC에서 설정을 이어갈 수 있어요.",
+                "resume": "PC에서 같은 계정으로 로그인해 병동 설정을 이어서 진행해 주세요.",
+                "save": "초안 저장",
+                "saved": "병동 초안이 저장됐어요",
+                "title": "병동 기본 정보 저장"
+            },
             "modal": {
                 "deleteTeamDescription": "을 삭제할까요?",
                 "deleteTeamDescriptionSuffix": " 팀을 삭제하면 소속 간호사 {{count}}명도 함께 삭제돼요.",
@@ -5678,6 +5685,13 @@ export const en: TLocale = {
                 "hospitalFreeTextHint": "Not on the list? Keep what you typed.",
                 "hospitalMatched": "Matched to a hospital in the catalog"
             },
+            "mobile": {
+                "description": "Save your ward details here, then finish setup on a computer.",
+                "resume": "Sign in with the same account on a computer to continue setting up the ward.",
+                "save": "Save draft",
+                "saved": "Ward draft saved",
+                "title": "Save ward details"
+            },
             "modal": {
                 "deleteTeamDescription": " will be deleted.",
                 "deleteTeamDescriptionSuffix": " team and its {{count}} nurses will be deleted.",
@@ -9031,6 +9045,13 @@ export const ja: TLocale = {
                 "hospitalSearchLoading": "検索中です",
                 "hospitalFreeTextHint": "一覧にない場合は入力したままで大丈夫です",
                 "hospitalMatched": "カタログの病院と一致しました"
+            },
+            "mobile": {
+                "description": "ここで病院と病棟の情報を保存し、パソコンで設定を続けられます。",
+                "resume": "同じアカウントでパソコンにログインし、病棟の設定を続けてください。",
+                "save": "下書きを保存",
+                "saved": "病棟の下書きを保存しました",
+                "title": "病棟の基本情報を保存"
             },
             "modal": {
                 "deleteTeamDescription": "を削除しますか？",
@@ -12386,6 +12407,13 @@ export const zh: TLocale = {
                 "hospitalFreeTextHint": "不在列表中的话，保留您输入的名称即可",
                 "hospitalMatched": "已匹配目录中的医院"
             },
+            "mobile": {
+                "description": "在这里保存医院和病区信息，然后在电脑上继续设置。",
+                "resume": "请在电脑上使用同一账号登录，继续设置病区。",
+                "save": "保存草稿",
+                "saved": "病区草稿已保存",
+                "title": "保存病区基本信息"
+            },
             "modal": {
                 "deleteTeamDescription": "要删除它吗？",
                 "deleteTeamDescriptionSuffix": "如果删除团队，注册护士 {{count}} 也会被删除。",
@@ -15739,6 +15767,13 @@ export const zhTW: TLocale = {
                 "hospitalSearchLoading": "搜尋中",
                 "hospitalFreeTextHint": "不在列表中的話，保留您輸入的名稱即可",
                 "hospitalMatched": "已匹配目錄中的醫院"
+            },
+            "mobile": {
+                "description": "在這裡儲存醫院和病房資訊，再用電腦繼續設定。",
+                "resume": "請在電腦上使用同一帳號登入，繼續設定病房。",
+                "save": "儲存草稿",
+                "saved": "病房草稿已儲存",
+                "title": "儲存病房基本資訊"
             },
             "modal": {
                 "deleteTeamDescription": "要刪除它嗎？",
@@ -19094,6 +19129,13 @@ export const th: TLocale = {
                 "hospitalFreeTextHint": "ถ้าไม่มีในรายการ ใช้ชื่อที่พิมพ์ไว้ได้เลย",
                 "hospitalMatched": "ตรงกับโรงพยาบาลในรายการ"
             },
+            "mobile": {
+                "description": "บันทึกข้อมูลโรงพยาบาลและวอร์ดที่นี่ แล้วตั้งค่าต่อบนคอมพิวเตอร์",
+                "resume": "เข้าสู่ระบบด้วยบัญชีเดิมบนคอมพิวเตอร์เพื่อตั้งค่าวอร์ดต่อ",
+                "save": "บันทึกฉบับร่าง",
+                "saved": "บันทึกฉบับร่างของวอร์ดแล้ว",
+                "title": "บันทึกข้อมูลพื้นฐานของวอร์ด"
+            },
             "modal": {
                 "deleteTeamDescription": "จะถูกลบ",
                 "deleteTeamDescriptionSuffix": "ทีมและพยาบาล {{count}} จะถูกลบออก",
@@ -22447,6 +22489,13 @@ export const vi: TLocale = {
                 "hospitalSearchLoading": "Đang tìm kiếm",
                 "hospitalFreeTextHint": "Không có trong danh sách? Cứ giữ nguyên tên bạn đã nhập.",
                 "hospitalMatched": "Đã khớp với bệnh viện trong danh mục"
+            },
+            "mobile": {
+                "description": "Lưu thông tin bệnh viện và khoa tại đây, sau đó tiếp tục thiết lập trên máy tính.",
+                "resume": "Đăng nhập bằng cùng tài khoản trên máy tính để tiếp tục thiết lập khoa.",
+                "save": "Lưu bản nháp",
+                "saved": "Đã lưu bản nháp của khoa",
+                "title": "Lưu thông tin cơ bản của khoa"
             },
             "modal": {
                 "deleteTeamDescription": "sẽ bị xóa.",

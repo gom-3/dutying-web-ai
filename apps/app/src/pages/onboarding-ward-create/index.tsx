@@ -10,6 +10,7 @@ import useAuth from '@/features/auth';
 import {useCommercialContext} from '@/features/commercial/api';
 import {isOnboardingWardCreatePreviewAllowed} from '@/shared/config/feature-flags';
 import ROUTE from '@/shared/constant/path';
+import {usePhoneDevice} from '@/shared/hook/use-phone-device';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {getDefaultServiceRegionForLanguage, getStoredServiceRegion, normalizeServiceRegion} from '@/shared/i18n/locale';
 import {isValidOnboardingNurseName} from '@/shared/lib/nurse-name';
@@ -48,6 +49,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
     const {t} = useTypedTranslation();
     const {i18n} = useTranslation();
     const navigate = useNavigate();
+    const firstSaveOnly = usePhoneDevice();
     const {
         state: {accountMe},
         actions: {handleGetAccountMe},
@@ -107,7 +109,8 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
     } = useOnboardingWardWizard({
         actions: hospitalActions,
         initialHospitalName: hospitalContext?.name,
-        requireDraftRestore: !!hospitalContext,
+        requireDraftRestore: !!hospitalContext || firstSaveOnly,
+        firstSaveOnly,
     });
     const [showDeleteTeamModal, setShowDeleteTeamModal] = useState(false);
     const [showIdentityNameError, setShowIdentityNameError] = useState(false);
@@ -364,7 +367,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
             focusFirstInvalidIdentityField();
         }
 
-        toast.error(getNextBlockedReasonMessage());
+        if (!firstSaveOnly) toast.error(getNextBlockedReasonMessage());
     };
 
     useEffect(() => {
@@ -551,7 +554,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
     })();
     const modalRoot = document.getElementById('modal-root') ?? document.body;
 
-    if (hospitalContext && draftRestoreStatus !== 'ready') {
+    if ((hospitalContext || firstSaveOnly) && draftRestoreStatus !== 'ready') {
         return (
             <div className="min-h-screen bg-main-bg">
                 <HeaderLogo />
@@ -572,6 +575,51 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
                             : undefined
                     }
                 />
+            </div>
+        );
+    }
+
+    if (firstSaveOnly) {
+        return (
+            <div className="min-h-screen bg-main-bg">
+                <HeaderLogo />
+                <main className="mx-auto w-full max-w-[480px] px-4 pt-6 pb-12">
+                    {draftCreationStatus === 'created' ? (
+                        <section role="status" className="rounded-[24px] bg-white p-6">
+                            <h1 className="text-xl font-semibold text-sub-1">{t('page.onboardingWardCreate.mobile.saved')}</h1>
+                            <p className="mt-2 text-base text-sub-2">{t('page.onboardingWardCreate.mobile.resume')}</p>
+                        </section>
+                    ) : (
+                        <>
+                            <h1 className="text-xl font-semibold text-sub-1">{t('page.onboardingWardCreate.mobile.title')}</h1>
+                            <p className="mt-2 text-base text-sub-2">{t('page.onboardingWardCreate.mobile.description')}</p>
+                            <form
+                                className="mt-5"
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    handleIdentityNameEnter();
+                                }}
+                            >
+                                {stepContent}
+                                {showIdentityNameError && !canGoNext ? (
+                                    <p role="alert" className="mt-3 text-sm text-red">
+                                        {getNextBlockedReasonMessage()}
+                                    </p>
+                                ) : null}
+                                {draftCreationStatus === 'error' ? (
+                                    <p role="alert" className="mt-3 text-sm text-red">
+                                        {t('page.onboardingWardCreate.toast.saveDraftError')}
+                                    </p>
+                                ) : null}
+                                <WizardButton type="submit" disabled={actionsDisabled} className="mt-4 min-h-11 w-full">
+                                    {actionsDisabled
+                                        ? t('page.onboardingWardCreate.action.saving')
+                                        : t('page.onboardingWardCreate.mobile.save')}
+                                </WizardButton>
+                            </form>
+                        </>
+                    )}
+                </main>
             </div>
         );
     }
