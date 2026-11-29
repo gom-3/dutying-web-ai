@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.61
+
+### Patch Changes
+
+- 70ac15c: 병동 설정에서 같은 달 근무표 사진을 함께 불러오고, 실패한 사진만 다시 시도하거나 잘못 읽힌 기호를 한 번에 수정할 수 있습니다.
+    - @dutying/api@1.3.61
+    - @dutying/domain@1.3.61
+    - @dutying/utils@1.3.61
+
 ## 1.3.60
 
 ### Patch Changes

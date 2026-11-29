@@ -1,5 +1,5 @@
 import {cn} from '@dutying/utils/style';
-import {ChevronLeft, ChevronRight, Plus, RotateCcw, Trash2, UsersRound, X} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Plus, Trash2, UsersRound, X} from 'lucide-react';
 import {
     type Dispatch,
     type KeyboardEvent,
@@ -13,8 +13,10 @@ import {
     useRef,
     useState,
 } from 'react';
+import {useTranslation} from 'react-i18next';
 import {PersonIcon} from '@/shared/assets/svg';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
+import {getLocaleForLanguage} from '@/shared/i18n/locale';
 import {getDivisionCustomName} from '@/shared/lib/division-label';
 import {NURSE_NAME_MAX_LENGTH, sanitizeNurseNameInput} from '@/shared/lib/nurse-name';
 import {
@@ -30,7 +32,9 @@ import {
     type TOnboardingTeamScheduleDraft,
     type TOnboardingWardDraft,
 } from '../../model';
+import type {TOnboardingPhotoBatchProgress} from '../../model/use-onboarding-ward-wizard';
 import {OnboardingAddDivisionButton, OnboardingDivisionHeader} from './division-controls';
+import ScheduleRecoveryDialog, {recoveryActionClass} from './schedule-recovery-dialog';
 import ScheduleUploadIntro from './schedule-upload-intro';
 import TeamTabs from './team-tabs';
 
@@ -46,8 +50,13 @@ interface IScheduleInputStepProps {
     chooseFileButtonRef?: Ref<HTMLButtonElement>;
     isEntryDisabled?: boolean;
     isReloadingFile?: boolean;
-    onReloadFile?: () => void;
     onManualEntry?: () => void;
+    onClearUploadFeedback?: () => void;
+    onResetImport?: (target: {year: number; month: number}) => Promise<boolean>;
+    onReplaceCode?: (target: {year: number; month: number}, code: string, replacement: string) => void;
+    photoConflicts?: readonly {name: string; day: number; existing: string; incoming: string}[];
+    onResolvePhotoConflicts?: (usePhoto: boolean) => void;
+    onCancelPhotoConflicts?: () => void;
     draft: TOnboardingWardDraft;
     selectedTeamId: string;
     onSelectTeam: (teamId: string) => void;
@@ -58,7 +67,10 @@ interface IScheduleInputStepProps {
     onAddDivisionAfterRow: (teamId: string, schedule: TOnboardingTeamScheduleDraft, rowId: string) => void;
     onDeleteDivision: (teamId: string, schedule: TOnboardingTeamScheduleDraft, divisionNum: number) => void;
     onScheduleChange: (teamId: string, schedule: TOnboardingTeamScheduleDraft) => void;
-    onUploadFile: (file: File, options: TScheduleFileUploadTargetMonth) => Promise<void>;
+    photoBatch?: TOnboardingPhotoBatchProgress | null;
+    onRetryPhotoBatch?: () => Promise<void>;
+    photoConflictMonth?: {year: number; month: number};
+    onUploadFile: (files: readonly File[], options: TScheduleFileUploadTargetMonth) => Promise<void>;
     uploadStatus: TScheduleFileUploadStatus;
     uploadError: string | null;
     onDeleteTeam: () => void;
@@ -328,8 +340,13 @@ function ScheduleInputStep({
     chooseFileButtonRef,
     isEntryDisabled = false,
     isReloadingFile = false,
-    onReloadFile,
     onManualEntry,
+    onClearUploadFeedback,
+    onResetImport,
+    onReplaceCode,
+    photoConflicts,
+    onResolvePhotoConflicts,
+    onCancelPhotoConflicts,
     draft,
     selectedTeamId,
     onSelectTeam,
@@ -340,6 +357,9 @@ function ScheduleInputStep({
     onAddDivisionAfterRow,
     onDeleteDivision,
     onScheduleChange,
+    photoBatch,
+    onRetryPhotoBatch,
+    photoConflictMonth,
     onUploadFile,
     uploadStatus,
     uploadError,
@@ -347,6 +367,7 @@ function ScheduleInputStep({
     isDeleteTeamDisabled,
 }: IScheduleInputStepProps) {
     const {t} = useTypedTranslation();
+    const {i18n} = useTranslation();
     const rowIdRef = useRef(0);
     const calendarWrapRef = useRef<HTMLDivElement | null>(null);
     const inputRefByCell = useRef<Record<string, HTMLInputElement | null>>({});
@@ -374,6 +395,8 @@ function ScheduleInputStep({
     });
     const [editingDivisionNum, setEditingDivisionNum] = useState<number | null>(null);
     const [editingDivisionName, setEditingDivisionName] = useState('');
+    const [resetDialogOpen, setResetDialogOpen] = useState(false);
+    const [editingImportedCode, setEditingImportedCode] = useState<string>();
     const maxMonthOption = useMemo(() => getCurrentMonthOption(), []);
     const hasActiveTeam = draft.teams.some((team) => team.id === selectedTeamId);
     const activeTeam = draft.teams.find((team) => team.id === selectedTeamId);
@@ -388,11 +411,41 @@ function ScheduleInputStep({
         () => new Set(draft.shiftTypes.flatMap((type) => (type.importedCode ? [type.importedCode] : []))),
         [draft.shiftTypes],
     );
-    const pendingImportedCodes = useMemo(
-        () => draft.shiftTypes.filter((type) => type.importedCode && !isOnboardingShiftMappingResolved(type.mappingStatus)),
+    const pendingCellCodes = useMemo(
+        () =>
+            new Set(
+                draft.shiftTypes.flatMap((type) =>
+                    type.importedCode && !isOnboardingShiftMappingResolved(type.mappingStatus) ? [type.importedCode] : [],
+                ),
+            ),
         [draft.shiftTypes],
     );
-    const pendingCellCodes = useMemo(() => new Set(pendingImportedCodes.map((type) => type.shortName)), [pendingImportedCodes]);
+    const editImportedCode = onReplaceCode && !isEntryDisabled ? setEditingImportedCode : undefined;
+    const observedCodes = useMemo(
+        () =>
+            new Set((currentSchedule?.rows ?? []).flatMap((row) => Object.values(row.shifts).map((value) => value.trim())).filter(Boolean)),
+        [currentSchedule],
+    );
+    const canResetImport = Boolean(onResetImport && activeTeam && observedCodes.size);
+    const resetDialog = resetDialogOpen && canResetImport && activeTeam && (
+        <ScheduleRecoveryDialog
+            busy={isEntryDisabled}
+            recovery={{
+                kind: 'reset',
+                team: activeTeam.name,
+                month: t('page.onboardingWardCreate.schedule.monthLabel', activeMonthOption),
+                onClear: async () => {
+                    if (!(await onResetImport?.(activeMonthOption))) return false;
+
+                    delete undoHistoryRef.current[activeScheduleKey];
+                    setResetDialogOpen(false);
+
+                    return true;
+                },
+            }}
+            onClose={() => setResetDialogOpen(false)}
+        />
+    );
     const limitCellValue = useCallback(
         (value: string, colIndex: number, previousValue = '') => {
             if (colIndex === NAME_COLUMN_INDEX) return sanitizeNurseNameInput(value);
@@ -926,25 +979,50 @@ function ScheduleInputStep({
 
     if (showUploadIntro) {
         return (
-            <ScheduleUploadIntro
-                chooseFileButtonRef={chooseFileButtonRef}
-                disabled={isEntryDisabled}
-                isReloadingFile={isReloadingFile}
-                targetYear={activeMonthOption.year}
-                targetMonth={activeMonthOption.month}
-                uploadStatus={uploadStatus}
-                uploadError={uploadError}
-                onManualEntry={({targetYear, targetMonth}) => {
-                    setSelectedMonthOption({
-                        key: getMonthKey(targetYear, targetMonth),
-                        label: RECENT_SCHEDULE_LABEL,
-                        year: targetYear,
-                        month: targetMonth,
-                    });
-                    onManualEntry?.();
-                }}
-                onUpload={onUploadFile}
-            />
+            <>
+                <ScheduleUploadIntro
+                    chooseFileButtonRef={chooseFileButtonRef}
+                    disabled={isEntryDisabled}
+                    isReloadingFile={isReloadingFile}
+                    targetYear={activeMonthOption.year}
+                    targetMonth={activeMonthOption.month}
+                    uploadStatus={uploadStatus}
+                    uploadError={uploadError}
+                    onManualEntry={({targetYear, targetMonth}) => {
+                        setSelectedMonthOption({
+                            key: getMonthKey(targetYear, targetMonth),
+                            label: RECENT_SCHEDULE_LABEL,
+                            year: targetYear,
+                            month: targetMonth,
+                        });
+                        onManualEntry?.();
+                    }}
+                    onClearUploadFeedback={onClearUploadFeedback}
+                    photoBatch={photoBatch}
+                    onRetryPhotoBatch={onRetryPhotoBatch}
+                    onUpload={onUploadFile}
+                />
+                {photoConflicts?.length && onResolvePhotoConflicts && onCancelPhotoConflicts ? (
+                    <ScheduleRecoveryDialog
+                        recovery={{
+                            kind: 'conflicts',
+                            conflicts: photoConflicts,
+                            formatDay: (day) =>
+                                new Date(
+                                    photoConflictMonth?.year ?? activeMonthOption.year,
+                                    (photoConflictMonth?.month ?? activeMonthOption.month) - 1,
+                                    day,
+                                ).toLocaleDateString(getLocaleForLanguage(i18n.resolvedLanguage ?? i18n.language), {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    calendar: 'gregory',
+                                }),
+                            onResolve: onResolvePhotoConflicts,
+                        }}
+                        onClose={onCancelPhotoConflicts}
+                    />
+                ) : null}
+            </>
         );
     }
 
@@ -964,10 +1042,14 @@ function ScheduleInputStep({
                 setFillDrag(null);
             }}
             onCopy={(event) => {
+                if (!event.currentTarget.contains(event.target as Node)) return;
+
                 event.clipboardData.setData('text/plain', buildSelectionText());
                 event.preventDefault();
             }}
             onPaste={(event) => {
+                if (!event.currentTarget.contains(event.target as Node)) return;
+
                 pasteText(event.clipboardData.getData('text/plain'));
                 event.preventDefault();
             }}
@@ -981,42 +1063,31 @@ function ScheduleInputStep({
                         onNextMonth={goNextMonth}
                         isNextMonthDisabled={isNextMonthDisabled}
                     />
-                    {draft.uploadedFileName && onReloadFile && (
+                    {canResetImport && (
                         <button
                             type="button"
-                            className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2 font-apple text-[14px] font-semibold text-sub-2 underline-offset-4 hover:text-main-1 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main-1 disabled:cursor-default disabled:opacity-50"
-                            onClick={onReloadFile}
+                            className={`${recoveryActionClass} text-[#9e2044] hover:bg-[#fff0f3] focus-visible:bg-[#fff0f3] disabled:opacity-50`}
+                            onClick={() => setResetDialogOpen(true)}
                             disabled={isEntryDisabled}
                         >
-                            <RotateCcw className="size-4 shrink-0" aria-hidden="true" />
-                            {t('page.onboardingWardCreate.scheduleEntry.reloadFile')}
+                            {t('page.onboardingWardCreate.scheduleEntry.resetImport')}
                         </button>
                     )}
                 </div>
-                {pendingImportedCodes.length > 0 && (
-                    <div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                        <h2 id="schedule-imported-codes-title" className="text-sm leading-5 font-semibold text-sub-1">
-                            {t('page.onboardingWardCreate.scheduleEntry.rawCodesTitle')}
-                        </h2>
-                        <ul aria-labelledby="schedule-imported-codes-title" className="flex max-w-full min-w-0 flex-wrap gap-1">
-                            {pendingImportedCodes.map((type) => {
-                                const {backgroundColor} = getScheduleShiftColors(type.shortName, shiftTermColorMap);
-
-                                return (
-                                    <li
-                                        key={type.id}
-                                        className="max-w-full min-w-7 rounded-md px-2 py-1 text-center text-base leading-5 font-semibold [overflow-wrap:anywhere]"
-                                        style={{
-                                            backgroundColor: `color-mix(in srgb, ${backgroundColor} 16%, white)`,
-                                            color: `color-mix(in srgb, ${backgroundColor} 40%, #18212F)`,
-                                        }}
-                                    >
-                                        <bdi>{type.importedCode}</bdi>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </div>
+                {resetDialog}
+                {editingImportedCode && onReplaceCode && (
+                    <ScheduleRecoveryDialog
+                        recovery={{
+                            kind: 'code',
+                            code: editingImportedCode,
+                            onReplace: (value) => {
+                                delete undoHistoryRef.current[activeScheduleKey];
+                                onReplaceCode(activeMonthOption, editingImportedCode, value);
+                                setEditingImportedCode(undefined);
+                            },
+                        }}
+                        onClose={() => setEditingImportedCode(undefined)}
+                    />
                 )}
                 <TeamTabs
                     teams={draft.teams}
@@ -1087,7 +1158,7 @@ function ScheduleInputStep({
                                 </div>
                                 <div className="make-shift-calendar__body flex w-full min-w-0 flex-col gap-2">
                                     <div className="make-shift-calendar__division flex w-full min-w-0 items-stretch" style={{gap: 0}}>
-                                        <div className="make-shift-calendar__division-card relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-white">
+                                        <div className="make-shift-calendar__division-card relative flex min-w-0 flex-1 flex-col rounded-[16px] bg-white">
                                             {rowDivisionGroups.map((group, groupIndex) => {
                                                 const isEditingDivision = editingDivisionNum === group.divisionNum;
                                                 const canDeleteDivision = groupIndex > 0;
@@ -1209,6 +1280,7 @@ function ScheduleInputStep({
                                                                                     pendingImport={pendingCellCodes.has(
                                                                                         row.shifts[String(day)] ?? '',
                                                                                     )}
+                                                                                    onEditCode={editImportedCode}
                                                                                     termColorMap={shiftTermColorMap}
                                                                                     selection={selection}
                                                                                     isSelectionVisible={isSelectionVisible}
@@ -1525,6 +1597,7 @@ type TShiftCellProps = TEditableCellProps & {
     day: number;
     value: string;
     pendingImport: boolean;
+    onEditCode?: (value: string) => void;
     termColorMap: Map<string, string>;
 };
 
@@ -1534,6 +1607,7 @@ function ShiftCell({
     day,
     value,
     pendingImport,
+    onEditCode,
     termColorMap,
     selection,
     isSelectionVisible,
@@ -1561,6 +1635,7 @@ function ShiftCell({
     const isSelected = isSelectionVisible && isCellInRange(cell, selectedRange);
     const isFillHighlighted = fillRange ? isCellInRange(cell, fillRange) : false;
     const isFillHandleCell = isSelectionVisible && selectedRange.maxRow === rowIndex && selectedRange.maxCol === colIndex && !fillDrag;
+    const showEditCode = isActive && pendingImport && onEditCode && !isSelecting && !fillDrag && !hasMultiCellSelection(selection);
 
     return (
         <div
@@ -1614,12 +1689,24 @@ function ShiftCell({
                         onSetSelection({start: cell, end: cell});
                     }}
                     onChange={(event) => onUpdate(rowIndex, colIndex, event.target.value)}
-                    onKeyDown={(event) =>
-                        handleCellKeyDown(event, selection, onMove, onClearSelection, onCopySelection, onUndo, onQueueCompositionMove)
-                    }
+                    aria-keyshortcuts={showEditCode ? 'Alt+Enter' : undefined}
+                    onKeyDown={(event) => {
+                        if (showEditCode && !event.nativeEvent.isComposing) {
+                            if (event.key === 'Tab' && !event.shiftKey) return;
+
+                            if (event.key === 'Enter' && event.altKey) {
+                                event.preventDefault();
+                                onEditCode(value);
+
+                                return;
+                            }
+                        }
+
+                        handleCellKeyDown(event, selection, onMove, onClearSelection, onCopySelection, onUndo, onQueueCompositionMove);
+                    }}
                     onCompositionEnd={onFlushCompositionMove}
                 />
-                {pendingImport && value.length > 2 && (
+                {pendingImport && !showEditCode && value.length > 2 && (
                     <span
                         aria-hidden="true"
                         className="pointer-events-none absolute bottom-full z-30 mb-1 hidden w-max max-w-52 rounded-md bg-sub-1 px-2 py-1 text-xs leading-normal break-all text-white group-focus-within/shift-code:block group-hover/shift-code:block"
@@ -1629,6 +1716,26 @@ function ShiftCell({
                     </span>
                 )}
             </span>
+            {showEditCode && (
+                <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    className={cn(
+                        'absolute bottom-full z-30 min-h-11 w-max max-w-48 truncate rounded-lg border border-main-2 bg-white px-3 text-sm font-semibold text-main-1 shadow-sm hover:bg-main-light focus-visible:outline-2 focus-visible:outline-main-1',
+                        day > 16 ? 'right-0' : 'left-0',
+                    )}
+                    onMouseDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }}
+                    onClick={() => {
+                        inputRefByCell.current[`${rowIndex}:${colIndex}`]?.focus();
+                        onEditCode(value);
+                    }}
+                >
+                    {t('page.onboardingWardCreate.scheduleEntry.codeTitle', {code: value})}
+                </button>
+            )}
             {isFillHandleCell ? <FillHandle selection={selection} cell={cell} onSetFillDrag={onSetFillDrag} /> : null}
         </div>
     );
