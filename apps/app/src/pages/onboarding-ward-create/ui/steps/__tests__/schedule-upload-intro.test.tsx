@@ -35,8 +35,64 @@ describe('ScheduleUploadIntro', () => {
         await user.click(screen.getByRole('button', {name: '9월'}));
         await user.upload(getUploadInput(), file);
 
-        expect(props.onUpload).toHaveBeenCalledExactlyOnceWith(file, {targetYear: 2026, targetMonth: 9});
+        expect(props.onUpload).toHaveBeenCalledExactlyOnceWith([file], {targetYear: 2026, targetMonth: 9});
         expect(props.onManualEntry).not.toHaveBeenCalled();
+    });
+
+    it.each(['picker', 'drop'])('passes every selected photo in order for the same month via %s', async (entry) => {
+        const user = userEvent.setup();
+        const {props} = renderIntro();
+        const files = ['first.jpg', 'second.jpg', 'third.jpg'].map((name) => new File([name], name, {type: 'image/jpeg'}));
+
+        expect(getUploadInput()).toHaveAttribute('multiple');
+
+        if (entry === 'picker') await user.upload(getUploadInput(), files);
+        else
+            await act(async () => {
+                fireEvent.drop(getChooseFileButton().parentElement!, {dataTransfer: {files, types: ['Files']}});
+            });
+
+        expect(props.onUpload).toHaveBeenCalledExactlyOnceWith(files, {targetYear: 2026, targetMonth: 11});
+    });
+
+    it('keeps partial results available and retries failed photos separately', async () => {
+        const user = userEvent.setup();
+        const {props} = renderIntro({
+            uploadStatus: 'error',
+            onRetryPhotoBatch: vi.fn().mockResolvedValue(undefined),
+            photoBatch: {
+                current: 3,
+                total: 3,
+                fileName: 'third.jpg',
+                applied: 2,
+                failures: [{fileName: 'second.jpg', message: '시간 초과'}],
+            },
+        });
+
+        expect(screen.getByRole('alert')).toHaveTextContent('사진 3장 중 2장 반영');
+        expect(screen.getByRole('alert')).toHaveTextContent('second.jpg · 시간 초과');
+        expect(screen.queryByRole('button', {name: '직접 작성하기'})).toBeNull();
+        expect(getMonthPickerButton()).toBeDisabled();
+        await user.click(screen.getByRole('button', {name: '실패한 사진 다시 시도'}));
+        expect(props.onRetryPhotoBatch).toHaveBeenCalledOnce();
+        expect(props.onUpload).not.toHaveBeenCalled();
+        expect(screen.queryByRole('button', {name: '이어서 수정'})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: '근무표 비우기'})).not.toBeInTheDocument();
+    });
+
+    it('uses the same multiple-file picker on return and explains that choosing a new file replaces the schedule', () => {
+        renderIntro({isReloadingFile: true});
+
+        const heading = screen.getByRole('heading', {level: 1});
+
+        expect(heading).toHaveTextContent(i18n.t('page.onboardingWardCreate.scheduleEntry.title'));
+        expect(heading).toHaveFocus();
+        expect(screen.getByText(i18n.t('page.onboardingWardCreate.scheduleEntry.reloadDescription'))).toBeInTheDocument();
+        expect(getChooseFileButton()).toBeEnabled();
+        expect(getUploadInput()).toHaveAttribute('multiple');
+        expect(
+            screen.queryByRole('button', {name: i18n.t('page.onboardingWardCreate.scheduleEntry.manualAction')}),
+        ).not.toBeInTheDocument();
     });
 
     it('cancels browsing another year, then commits December of the previous year from January', async () => {
@@ -67,7 +123,7 @@ describe('ScheduleUploadIntro', () => {
         const file = new File(['roster'], 'december.png', {type: 'image/png'});
 
         await user.upload(getUploadInput(), file);
-        expect(props.onUpload).toHaveBeenCalledExactlyOnceWith(file, {targetYear: 2025, targetMonth: 12});
+        expect(props.onUpload).toHaveBeenCalledExactlyOnceWith([file], {targetYear: 2025, targetMonth: 12});
     });
 
     it('accepts a dropped Excel file and prevents duplicate imports while that upload is pending', async () => {
@@ -90,7 +146,7 @@ describe('ScheduleUploadIntro', () => {
         fireEvent.drop(dropZone, {dataTransfer: {files: [file], types: ['Files']}});
         fireEvent.drop(dropZone, {dataTransfer: {files: [file], types: ['Files']}});
 
-        expect(onUpload).toHaveBeenCalledExactlyOnceWith(file, {targetYear: 2026, targetMonth: 11});
+        expect(onUpload).toHaveBeenCalledExactlyOnceWith([file], {targetYear: 2026, targetMonth: 11});
 
         await act(async () => finishUpload());
     });
@@ -127,7 +183,7 @@ describe('ScheduleUploadIntro', () => {
         await user.upload(getUploadInput(), file);
 
         expect(props.onUpload).toHaveBeenCalledTimes(2);
-        expect(props.onUpload).toHaveBeenLastCalledWith(file, {targetYear: 2026, targetMonth: 11});
+        expect(props.onUpload).toHaveBeenLastCalledWith([file], {targetYear: 2026, targetMonth: 11});
     });
 
     it('starts manual setup only when the user explicitly chooses it', async () => {

@@ -24,6 +24,7 @@ import {
     getOnboardingUploadFailureMessage,
     isOnboardingImageFile,
     isSupportedOnboardingUploadFile,
+    type TOnboardingParseDraftInjection,
     type TOnboardingParsedShiftType,
 } from './adapter';
 import {normalizeOnboardingDivisions} from './divisions';
@@ -78,7 +79,9 @@ import {
 } from './draft';
 import {applyRosterAvailability} from './nurse-availability';
 import {withOnboardingEdit, withOnboardingImport, normalizeOnboardingSignals} from './onboarding-measurement';
+import {applyPhotoBatchPage, type TPendingPhotoAppend, type TPhotoAppendInput} from './onboarding-photo-batch';
 import {prepareOnboardingPhoto} from './prepare-onboarding-photo';
+import {prepareOnboardingPhotoAppend, replaceOnboardingScheduleCode, resetOnboardingScheduleMonth} from './schedule-import-recovery';
 import {normalizeOnboardingScheduleFile, parseOnboardingScheduleTemplate} from './schedule-template-parser';
 import {localizeOnboardingShiftNames} from './shift-type-labels';
 import {sortNursesByMode} from './sort';
@@ -95,6 +98,25 @@ const PRECEPTEE_MEMO = '\uD504\uB9AC\uC149\uD2F0';
 
 type TSubmissionStatus = 'idle' | 'submitting' | 'success' | 'error';
 type TUploadStatus = 'idle' | 'uploading' | 'success' | 'warning' | 'error';
+export type TOnboardingPhotoBatchProgress = {
+    current: number;
+    total: number;
+    fileName: string;
+    applied: number;
+    failures: {fileName: string; message: string}[];
+};
+type TPhotoPage = {file: File; parsed?: TOnboardingParseDraftInjection};
+type TPhotoBatch = {
+    total: number;
+    hasUnidentifiedTeam?: boolean;
+    year: number;
+    month: number;
+    appendTeamId?: string;
+    applied: number;
+    busy: boolean;
+    failedPages: TPhotoPage[];
+    resolveConflict?: (decision: boolean | null) => void;
+};
 type TDraftCreationStatus = 'idle' | 'creating' | 'created' | 'error';
 type TDraftRestoreStatus = 'loading' | 'ready' | 'error';
 type TDraftSaveResult = {
@@ -841,6 +863,21 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
     const [submissionStatus, setSubmissionStatus] = useState<TSubmissionStatus>('idle');
     const [uploadStatus, setUploadStatus] = useState<TUploadStatus>('idle');
     const [uploadError, setUploadError] = useState<string | null>(null);
+    const [pendingPhotoAppend, setPendingPhotoAppend] = useState<TPendingPhotoAppend | null>(null);
+    const [photoBatch, setPhotoBatch] = useState<TOnboardingPhotoBatchProgress | null>(null);
+    const photoBatchRef = useRef<TPhotoBatch | null>(null);
+    const latestDraftRef = useRef(draft);
+
+    useEffect(
+        () => () => {
+            const session = photoBatchRef.current;
+
+            photoBatchRef.current = null;
+            session?.resolveConflict?.(null);
+        },
+        [],
+    );
+
     const [draftWardId, setDraftWardId] = useState<number | null>(null);
     const draftWardIdRef = useRef<number | null>(null);
     const [draftCreationStatus, setDraftCreationStatus] = useState<TDraftCreationStatus>('idle');
@@ -859,6 +896,9 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
     useEffect(() => {
         setDraft((current) => localizeOnboardingShiftNames(current, onboardingDraftLabels));
     }, [draft.shiftTypes, draft.scheduleInputState?.shiftTypes, onboardingDraftLabels]);
+    useEffect(() => {
+        latestDraftRef.current = draft;
+    }, [draft]);
 
     const markDraftTouched = () => {
         draftTouchedRef.current = true;
@@ -1633,15 +1673,104 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         markDraftTouched();
         setDraft((prev) => withOnboardingEdit(prev, reorderShiftTypes(prev, {destination, source}), 'shiftTypesEdited'));
     };
-    const applyUploadedFile = async (file: File, options?: TOnboardingWardParseOptions, replacingFile = false): Promise<boolean> => {
+    const cancelPhotoAppend = () => {
+        photoBatchRef.current?.resolveConflict?.(null);
+        setPendingPhotoAppend(null);
+    };
+    const clearUploadFeedback = () => {
+        const session = photoBatchRef.current;
+
+        photoBatchRef.current = null;
+        session?.resolveConflict?.(null);
+        setPhotoBatch(null);
+        setPendingPhotoAppend(null);
+        setUploadStatus('idle');
+        setUploadError(null);
+    };
+    const resetScheduleMonth = async (teamId: string, target: {year: number; month: number}) => {
+        const current = latestDraftRef.current;
+        const nextDraft = resetOnboardingScheduleMonth(current, teamId, target, onboardingDraftLabels);
+
+        if (nextDraft === current) return true;
+
+        if (!beginStepTransition()) return false;
+
         markDraftTouched();
 
-        if (!isSupportedOnboardingUploadFile(file.name)) {
-            const message = t('page.onboardingWardCreate.upload.unsupportedFile');
+        try {
+            const saved = await saveDraftSnapshot({draftOverride: nextDraft, suppressNextAutosave: true});
 
+            if (saved.success) setDraft(nextDraft);
+
+            return saved.success;
+        } finally {
+            endStepTransition();
+        }
+    };
+    const replaceScheduleCode = (teamId: string, target: {year: number; month: number}, code: string, replacement: string) => {
+        markDraftTouched();
+        setDraft((current) => replaceOnboardingScheduleCode(current, teamId, target, code, replacement, onboardingDraftLabels));
+    };
+    const resolvePhotoAppend = (usePhoto: boolean) => {
+        if (!pendingPhotoAppend) return false;
+
+        if (photoBatchRef.current?.resolveConflict) {
+            photoBatchRef.current.resolveConflict(usePhoto);
+            setPendingPhotoAppend(null);
+
+            return false;
+        }
+
+        const {teamId, input, conflicts} = pendingPhotoAppend;
+        const result = prepareOnboardingPhotoAppend(latestDraftRef.current, teamId, input, onboardingDraftLabels);
+
+        if (result.status !== 'ready' || JSON.stringify(result.conflicts) !== JSON.stringify(conflicts)) {
+            setPendingPhotoAppend(null);
+            setUploadError(t('page.onboardingWardCreate.upload.parseFailed'));
             setUploadStatus('error');
-            setUploadError(message);
-            toast.error(message);
+
+            return false;
+        }
+
+        markDraftTouched();
+        setDraft(withOnboardingImport(usePhoto ? result.usePhoto : result.draft, 'PHOTO'));
+        setPendingPhotoAppend(null);
+        setUploadStatus('success');
+
+        return true;
+    };
+    const getUploadError = (error: unknown) =>
+        error instanceof Error && 'serverCode' in error && error.serverCode === 'ONBOARDING_IMAGE_TIMEOUT'
+            ? t('page.onboardingWardCreate.scheduleEntry.analysisTimeout')
+            : getOnboardingUploadFailureMessage(error, {
+                  defaultMessage: t('page.onboardingWardCreate.upload.parseFailed'),
+                  networkMessage: t('page.onboardingWardCreate.upload.networkFailed'),
+              });
+    const readOnboardingFile = async (file: File, originalName: string, options?: TOnboardingWardParseOptions) =>
+        buildOnboardingParseDraftInjection(await FileAPI.parseOnboardingWardExcel(file, options), originalName, options, {
+            failedSheet: (sheetName) => t('page.onboardingWardCreate.upload.failedSheet', {sheetName}),
+            failedRow: (rowLabel) => t('page.onboardingWardCreate.upload.failedRow', {rowLabel}),
+        });
+    const applyUploadedFile = async (
+        file: File,
+        options?: TOnboardingWardParseOptions,
+        replacingFile = false,
+        appendTeamId?: string,
+    ): Promise<boolean> => {
+        markDraftTouched();
+
+        const image = isOnboardingImageFile(file.name);
+        const isAppendingPhoto = appendTeamId !== undefined;
+
+        if (!isSupportedOnboardingUploadFile(file.name) || (isAppendingPhoto && !image)) {
+            setUploadStatus('error');
+            setUploadError(
+                t(
+                    isAppendingPhoto
+                        ? 'page.onboardingWardCreate.scheduleEntry.appendPhotoFormat'
+                        : 'page.onboardingWardCreate.upload.unsupportedFile',
+                ),
+            );
 
             return false;
         }
@@ -1652,13 +1781,17 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         let serverImportFormat: 'PHOTO' | 'EXCEL' | undefined;
 
         try {
-            const image = isOnboardingImageFile(file.name);
+            const targetYear = options?.targetYear;
+            const targetMonth = options?.targetMonth;
+            const appendTarget =
+                appendTeamId && targetYear && targetMonth ? {teamId: appendTeamId, year: targetYear, month: targetMonth} : null;
+
+            if (isAppendingPhoto && !appendTarget) throw new Error(t('page.onboardingWardCreate.scheduleEntry.appendAmbiguous'));
+
             const fileForParsing = image
                 ? await prepareOnboardingPhoto(file, t('page.onboardingWardCreate.upload.parseFailed'))
                 : await normalizeOnboardingScheduleFile(file);
             const scheduleTemplate = image ? [] : await parseScheduleTemplateSafely(fileForParsing, options);
-            const targetYear = options?.targetYear;
-            const targetMonth = options?.targetMonth;
 
             if (targetYear && targetMonth && scheduleTemplate.length > 0) {
                 let nextActiveTeamId: string | null = null;
@@ -1702,11 +1835,44 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
             serverImportFormat = image ? 'PHOTO' : 'EXCEL';
             captureRosterImportEvent('roster_import_requested', serverImportFormat);
 
-            const response = await FileAPI.parseOnboardingWardExcel(fileForParsing, options);
-            const {parsedWardData, warnings} = buildOnboardingParseDraftInjection(response, file.name, options, {
-                failedSheet: (sheetName) => t('page.onboardingWardCreate.upload.failedSheet', {sheetName}),
-                failedRow: (rowLabel) => t('page.onboardingWardCreate.upload.failedRow', {rowLabel}),
-            });
+            const {parsedWardData, warnings} = await readOnboardingFile(fileForParsing, file.name, options);
+
+            if (appendTarget) {
+                const {teamId, year, month} = appendTarget;
+                const input: TPhotoAppendInput = {
+                    year,
+                    month,
+                    fileName: file.name,
+                    teamSchedules: buildUploadedTeamSchedulesFromParsedWardData(parsedWardData, getScheduleMonthKey(year, month)),
+                    shiftTypes: parsedWardData.shiftTypes,
+                    importedCodes: parsedWardData.importedCodes,
+                };
+                const result = prepareOnboardingPhotoAppend(latestDraftRef.current, teamId, input, onboardingDraftLabels);
+
+                if (result.status !== 'ready') {
+                    throw new Error(
+                        t(
+                            result.status === 'ambiguous'
+                                ? 'page.onboardingWardCreate.scheduleEntry.appendAmbiguous'
+                                : 'page.onboardingWardCreate.scheduleEntry.appendInvalid',
+                        ),
+                    );
+                }
+
+                captureRosterImportEvent('roster_import_draft_ready', serverImportFormat);
+                setUploadStatus('success');
+
+                if (result.conflicts.length) {
+                    setPendingPhotoAppend({teamId, input, conflicts: result.conflicts});
+
+                    return false;
+                }
+
+                setDraft(withOnboardingImport(result.draft, 'PHOTO'));
+
+                return true;
+            }
+
             const monthlySchedules = scheduleTemplate.length > 0 ? [] : buildUploadedMonthlySchedulesFromParsedWardData(parsedWardData);
             const detectedMonth =
                 monthlySchedules.length > 1 || (targetYear && targetMonth) ? monthlySchedules[monthlySchedules.length - 1] : undefined;
@@ -1769,17 +1935,198 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         } catch (error) {
             if (serverImportFormat) captureRosterImportEvent('roster_import_failed', serverImportFormat);
 
-            const message = getOnboardingUploadFailureMessage(error, {
-                defaultMessage: t('page.onboardingWardCreate.upload.parseFailed'),
-                networkMessage: t('page.onboardingWardCreate.upload.networkFailed'),
-            });
-
             setUploadStatus('error');
-            setUploadError(message);
-            toast.error(message);
+            setUploadError(getUploadError(error));
 
             return false;
         }
+    };
+    const runPhotoBatch = async (session: TPhotoBatch, pages: readonly TPhotoPage[]) => {
+        if (session.busy || !pages.length) return false;
+
+        session.busy = true;
+        session.failedPages = [];
+        setUploadStatus('uploading');
+        setUploadError(null);
+
+        const failures: TOnboardingPhotoBatchProgress['failures'] = [];
+        const progress = (index: number) => ({
+            current: session.total - pages.length + index + 1,
+            total: session.total,
+            fileName: pages[index]!.file.name,
+            applied: session.applied,
+            failures: [...failures],
+        });
+
+        for (const [index, page] of pages.entries()) {
+            setPhotoBatch(progress(index));
+
+            let requested = false;
+
+            try {
+                if (!page.parsed) {
+                    const file = await prepareOnboardingPhoto(page.file, t('page.onboardingWardCreate.upload.parseFailed'));
+
+                    if (photoBatchRef.current !== session) return false;
+
+                    captureRosterImportEvent('roster_import_requested', 'PHOTO');
+                    requested = true;
+                    page.parsed = await readOnboardingFile(file, page.file.name, {targetYear: session.year, targetMonth: session.month});
+                }
+
+                const choices = new Map<string, boolean>();
+                const resolveConflict = (pending: TPendingPhotoAppend) => {
+                    if (photoBatchRef.current !== session) return Promise.resolve(null);
+
+                    const key = JSON.stringify([pending.teamId, pending.conflicts]);
+                    const previous = choices.get(key);
+
+                    if (previous !== undefined) return Promise.resolve(previous);
+
+                    return new Promise<boolean | null>((resolve) => {
+                        session.resolveConflict = (choice) => {
+                            session.resolveConflict = undefined;
+
+                            if (choice !== null) choices.set(key, choice);
+
+                            resolve(choice);
+                        };
+                        setPendingPhotoAppend(pending);
+                    });
+                };
+
+                // While a decision is open, the draft may be restored or edited. Reapply to the latest draft.
+                while (photoBatchRef.current === session) {
+                    const current = latestDraftRef.current;
+                    const result = await applyPhotoBatchPage(
+                        current,
+                        page.parsed,
+                        {
+                            year: session.year,
+                            month: session.month,
+                            fileName: page.file.name,
+                            initialize: !session.applied && !session.appendTeamId,
+                            hasUnidentifiedTeam: session.hasUnidentifiedTeam,
+                            appendTeamId: session.appendTeamId,
+                        },
+                        onboardingDraftLabels,
+                        resolveConflict,
+                    );
+
+                    if (photoBatchRef.current !== session) return false;
+
+                    if (result.status !== 'ready') {
+                        if (result.status === 'cancelled') {
+                            if (requested) captureRosterImportEvent('roster_import_draft_ready', 'PHOTO');
+
+                            requested = false;
+                            throw new Error(t('page.onboardingWardCreate.scheduleEntry.photoBatchSkipped'));
+                        }
+
+                        page.parsed = undefined;
+
+                        if (result.status === 'teamLimit') {
+                            throw new Error(t('page.onboardingWardCreate.toast.maxTeams', {count: MAX_ONBOARDING_TEAMS}));
+                        }
+
+                        throw new Error(
+                            t(
+                                result.status === 'ambiguous'
+                                    ? 'page.onboardingWardCreate.scheduleEntry.appendAmbiguous'
+                                    : 'page.onboardingWardCreate.scheduleEntry.appendInvalid',
+                            ),
+                        );
+                    }
+
+                    if (latestDraftRef.current !== current) continue;
+
+                    const next = withOnboardingImport(result.draft, 'PHOTO');
+
+                    latestDraftRef.current = next;
+                    markDraftTouched();
+                    setDraft(next);
+
+                    if (result.activeTeamId) {
+                        session.hasUnidentifiedTeam = result.hasUnidentifiedTeam;
+                        setSelectedTeamId(result.activeTeamId);
+                    }
+
+                    session.applied += 1;
+
+                    if (requested) captureRosterImportEvent('roster_import_draft_ready', 'PHOTO');
+
+                    break;
+                }
+            } catch (error) {
+                if (photoBatchRef.current !== session) return false;
+
+                if (requested) captureRosterImportEvent('roster_import_failed', 'PHOTO');
+
+                failures.push({fileName: page.file.name, message: getUploadError(error)});
+                session.failedPages.push(page);
+            }
+
+            if (photoBatchRef.current !== session) return false;
+        }
+
+        session.busy = false;
+
+        if (failures.length) {
+            setPhotoBatch(progress(pages.length - 1));
+            setUploadError(failures[0]!.message);
+            setUploadStatus('error');
+
+            return false;
+        }
+
+        photoBatchRef.current = null;
+        setPhotoBatch(null);
+        setUploadStatus(latestDraftRef.current.importWarnings?.length ? 'warning' : 'success');
+
+        return true;
+    };
+    const applyUploadedFiles = async (
+        files: readonly File[],
+        options?: TOnboardingWardParseOptions,
+        replacingFile = false,
+        appendTeamId?: string,
+    ): Promise<boolean> => {
+        if (!files.length || photoBatchRef.current?.busy) return false;
+
+        clearUploadFeedback();
+
+        if (files.length === 1) return applyUploadedFile(files[0]!, options, replacingFile, appendTeamId);
+
+        if (files.some((file) => !isOnboardingImageFile(file.name))) {
+            setUploadStatus('error');
+            setUploadError(t('page.onboardingWardCreate.scheduleEntry.photoBatchFormat'));
+
+            return false;
+        }
+
+        const year = options?.targetYear;
+        const month = options?.targetMonth;
+
+        if (!year || !month || !Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+            setUploadStatus('error');
+            setUploadError(t('page.onboardingWardCreate.scheduleEntry.appendInvalid'));
+
+            return false;
+        }
+
+        const session: TPhotoBatch = {total: files.length, year, month, appendTeamId, applied: 0, busy: false, failedPages: []};
+
+        photoBatchRef.current = session;
+
+        return runPhotoBatch(
+            session,
+            files.map((file) => ({file})),
+        );
+    };
+    const retryPhotoBatch = () => {
+        const session = photoBatchRef.current;
+
+        return session ? runPhotoBatch(session, session.failedPages) : Promise.resolve(false);
     };
     const complete = async () => {
         if (submissionStatus === 'submitting' || (options.requireDraftRestore && draftRestoreStatus !== 'ready')) {
@@ -1815,11 +2162,13 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                 extra: {step: draft.currentStep},
             });
             setSubmissionStatus('error');
+
             const submissionError = getOnboardingSubmissionError(error, nextDraft, t);
 
             if (submissionError.step) {
                 setDraft((current) => ({...current, currentStep: submissionError.step!}));
             }
+
             if (submissionError.teamId) setSelectedTeamId(submissionError.teamId);
 
             if (submissionError.toastId) toast.error(submissionError.message, {id: submissionError.toastId});
@@ -1889,6 +2238,15 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         handleNurseDragEnd,
         handleShiftTypeDragEnd,
         applyUploadedFile,
+        applyUploadedFiles,
+        photoBatch,
+        retryPhotoBatch,
+        cancelPhotoAppend,
+        clearUploadFeedback,
+        resetScheduleMonth,
+        replaceScheduleCode,
+        pendingPhotoAppend,
+        resolvePhotoAppend,
         uploadStatus,
         uploadError,
         uploadWarnings: draft.importWarnings ?? [],

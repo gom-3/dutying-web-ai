@@ -215,6 +215,7 @@
     color: #625c73;
 }
 .error {
+    overflow-wrap: anywhere;
     margin-top: 10px;
     padding: 12px 16px;
     border-radius: 10px;
