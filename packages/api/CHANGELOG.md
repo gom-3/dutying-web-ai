@@ -1,5 +1,35 @@
 # @dutying/api
 
+## 1.3.61
+
+### Patch Changes
+
+- @dutying/domain@1.3.61
+
+## 1.3.60
+
+### Patch Changes
+
+- @dutying/domain@1.3.60
+
+## 1.3.59
+
+### Patch Changes
+
+- @dutying/domain@1.3.59
+
+## 1.3.58
+
+### Patch Changes
+
+- @dutying/domain@1.3.58
+
+## 1.3.57
+
+### Patch Changes
+
+- @dutying/domain@1.3.57
+
 ## 1.3.56
 
 ### Patch Changes
