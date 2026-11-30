@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.62
+
+### Patch Changes
+
+- 30fab05: 근무 약자를 3자까지 입력하고 같은 첫 글자의 후보를 선택할 수 있습니다. 사진을 선택한 순서로 간호사를 유지하고, 일본어 팀 이름·연차 화면과 시간대별 인원 조건의 번역 및 입력을 개선했습니다.
+    - @dutying/api@1.3.62
+    - @dutying/domain@1.3.62
+    - @dutying/utils@1.3.62
+
 ## 1.3.61
 
 ### Patch Changes
