@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.62 - 2026-11-30
+
+- `@dutying/app` (patch): 근무 약자를 3자까지 입력하고 같은 첫 글자의 후보를 선택할 수 있습니다. 사진을 선택한 순서로 간호사를 유지하고, 일본어 팀 이름·연차 화면과 시간대별 인원 조건의 번역 및 입력을 개선했습니다.
+
 ## 1.3.61 - 2026-11-30
 
 - `@dutying/app` (patch): 병동 설정에서 같은 달 근무표 사진을 함께 불러오고, 실패한 사진만 다시 시도하거나 잘못 읽힌 기호를 한 번에 수정할 수 있습니다.

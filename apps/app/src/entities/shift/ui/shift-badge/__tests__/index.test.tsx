@@ -34,6 +34,15 @@ describe('ShiftBadge 컴포넌트', () => {
         expect(screen.getByText(mockShiftType.shortName)).toBeInTheDocument();
     });
 
+    it.each(['D10', '日勤A', '早出1', '𠮷日A'])(
+        'keeps the complete three-character label %s visible and available as a tooltip',
+        (shortName) => {
+            render(<ShiftBadge shiftType={{...mockShiftType, shortName}} />);
+            expect(screen.getByText(shortName)).toBeInTheDocument();
+            expect(screen.getByTitle(shortName)).toHaveTextContent(shortName);
+        },
+    );
+
     it('shiftType이 비어있으면 빈칸이 렌더링되어야 함', () => {
         render(<ShiftBadge shiftType={null} />);
         expect(screen.getByText('-')).toBeInTheDocument();

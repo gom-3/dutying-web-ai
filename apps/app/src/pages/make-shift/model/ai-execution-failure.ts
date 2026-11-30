@@ -66,6 +66,32 @@ function nightRunBoundsMessage(issue: Record<string, unknown>): string | null {
     return message;
 }
 
+function monthlyRestTargetMessage(response: TAutofillResponse): string | null {
+    const issue = response.engineResult?.conflictEvidence?.find(
+        (entry) =>
+            entry?.type === 'MONTHLY_REST_TARGET_CONFLICT' &&
+            validCount(entry.minimum) &&
+            validCount(entry.availableRestDays) &&
+            validCount(entry.fixedRestDays) &&
+            entry.availableRestDays <= 31 &&
+            entry.fixedRestDays <= entry.availableRestDays &&
+            entry.availableRestDays < entry.minimum,
+    );
+    if (!issue) return null;
+
+    const name =
+        typeof issue.nurseName === 'string' && issue.nurseName.trim()
+            ? issue.nurseName.trim().slice(0, 80)
+            : i18n.t('aiAdjust.executionFailure.affectedNurse');
+    return i18n.t(issue.scopeRestricted === true
+        ? 'aiAdjust.executionFailure.scopedMonthlyRestTargetConflict'
+        : 'aiAdjust.executionFailure.monthlyRestTargetConflict', {
+        name,
+        minimum: issue.minimum,
+        available: issue.availableRestDays,
+    });
+}
+
 /** Display original-input proof beside an already-authorized consent candidate.
  * Never modifies candidate violations/delta, selection eligibility or the roster.
  */
@@ -94,6 +120,8 @@ export function conversationOperationFailure(operation: TConversationOperation):
                   i18n.t('aiAdjust.executionFailure.unknown'),
               )
             : null);
+
+    if (failure && operation.rateLimitedAdjustmentRetry) return {...failure, blocked: false, recovery: 'retry'};
 
     return failure && (operation.executionStatus === 'FAILED' || operation.result?.applicable === false)
         ? {
@@ -184,6 +212,24 @@ function requestedCountConflict(response: TAutofillResponse): TAiConversationFai
     };
 }
 
+/** A provider failure may be retried only when it did not produce a candidate or apply any changes. */
+export function isAdjustmentModelFailure(response: TAutofillResponse | null | undefined): boolean {
+    if (!response || response.operationType !== 'ADJUST' || response.applicable !== false || response.conflictReview || response.candidate)
+        return false;
+
+    return ['MODEL_CALL_FAILED', 'MODEL_TIMEOUT'].some(
+        (code) => response.failure?.reasonCode === code || response.authoringOutcome?.reasonCodes?.includes(code),
+    );
+}
+
+export function isRetryableAdjustmentOperation(operation: TConversationOperation): boolean {
+    return (
+        operation.operationType === 'ADJUST' &&
+        operation.executionStatus === 'FAILED' &&
+        (Boolean(operation.rateLimitedAdjustmentRetry) || isAdjustmentModelFailure(operation.result))
+    );
+}
+
 /** Explain a rejected result without treating an unverified result as proven infeasibility. */
 export function aiExecutionFailure(response: TAutofillResponse): TAiConversationFailure | null {
     const failure = readExecutionFailure(response);
@@ -208,6 +254,18 @@ export function aiExecutionFailure(response: TAutofillResponse): TAiConversation
 }
 
 function readExecutionFailure(response: TAutofillResponse): TAiConversationFailure | null {
+    if (isAdjustmentModelFailure(response)) {
+        const timedOut =
+            response.failure?.reasonCode === 'MODEL_TIMEOUT' || response.authoringOutcome?.reasonCodes?.includes('MODEL_TIMEOUT');
+
+        return {
+            message: i18n.t(timedOut ? 'aiAdjust.executionFailure.timeout' : 'aiAdjust.executionFailure.response'),
+            blocked: false,
+            recovery: 'retry',
+            ...(response.observation ? {observation: response.observation} : {}),
+        };
+    }
+
     const countConflict = requestedCountConflict(response);
     if (countConflict) return countConflict;
 
@@ -250,8 +308,15 @@ function readExecutionFailure(response: TAutofillResponse): TAiConversationFailu
             if (
                 reasonCodes.includes('SEARCH_MODEL_INFEASIBLE') ||
                 (outcome.solveState === 'INFEASIBLE_PROVEN' && engine?.solver?.reason === 'infeasible')
-            )
-                return {message: i18n.t('aiAdjust.executionFailure.infeasible'), blocked: false, recovery: 'revise'};
+            ) {
+                const detail = outcome.solveState === 'INFEASIBLE_PROVEN' ? monthlyRestTargetMessage(response) : null;
+                return {
+                    message: detail ?? i18n.t('aiAdjust.executionFailure.infeasible'),
+                    blocked: false,
+                    ...(detail ? {conditionConflict: true} : {}),
+                    recovery: 'revise',
+                };
+            }
 
             if (reasonCodes.includes('CANDIDATE_INCOMPLETE'))
                 return {message: i18n.t('aiAdjust.executionFailure.incomplete'), blocked: false, recovery: 'retry'};

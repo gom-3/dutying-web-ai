@@ -20,7 +20,7 @@ import {
     isDraftRevisionConflict,
     type TAiConversationFailure,
 } from '../../../model/ai-conversation-failure';
-import {conversationOperationFailure as operationFailure} from '../../../model/ai-execution-failure';
+import {conversationOperationFailure as operationFailure, isRetryableAdjustmentOperation} from '../../../model/ai-execution-failure';
 import {conversationDraftSignature as signature} from '../../../model/conversation-draft-signature';
 import {isExecutionFinished, readPendingExecution, isDefinitiveExecutionConflict} from '../../../model/conversation-pending-execution';
 import {
@@ -30,7 +30,9 @@ import {
     localizeConversationServerCopy,
     operationAttempt,
     precedingCompletedOperation,
+    requestTextForAdjustmentRetry,
     requestTextForTurn,
+    semanticRecovery,
     unexecutedRequestForRecovery,
 } from '../../../model/conversation-presentation';
 import {isConversationSuggestionCurrent, isFailureSuggestionAvailable} from '../../../model/conversation-suggestion';
@@ -789,6 +791,7 @@ export default function AiConversationSidebar({
             if (
                 [400, 403, 422, 429].includes((e as {code?: number}).code ?? 0) ||
                 (e as {serverCode?: string}).serverCode === 'CANDIDATE_EXPIRED' ||
+                (Boolean(request.retryOperationId) && (e as {serverCode?: string}).serverCode === 'SCHEDULE_RETRY_INPUT_CHANGED') ||
                 aiConversationFailure(e).blocked
             )
                 sessionStorage.removeItem(pendingKey);
@@ -804,13 +807,23 @@ export default function AiConversationSidebar({
         conflict?: TConversationOperation,
         refreshBeforeExecution = false,
         submittedText?: string,
+        retryAdjustment?: TConversationOperation,
     ) => {
+        let retryReviewError: unknown;
         await run(async () => {
             if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) throw new Error(t('aiAdjust.allFixed'));
 
-            if (selection || conflict?.result?.candidate || refreshBeforeExecution) await refresh();
+            if (selection || conflict?.result?.candidate || refreshBeforeExecution || retryAdjustment) await refresh();
 
             const current = await sync();
+
+            if (
+                retryAdjustment &&
+                (!isConversationSuggestionCurrent(current, retryAdjustment) ||
+                    current.conversation.currentVersionId !== retryAdjustment.sourceVersionId ||
+                    current.operations.some((operation) => operation.sequence > retryAdjustment.sequence))
+            )
+                throw new AiConversationInputError('staleRequest', 'ADJUST');
 
             if (
                 selection &&
@@ -861,12 +874,14 @@ export default function AiConversationSidebar({
                     : {}),
                 ...(fillPolicy ? {fillPolicy, rebuildConfirmed: fillPolicy === 'REBUILD_UNLOCKED'} : {}),
                 ...(interpretationId ? {interpretationId} : {}),
+                ...(retryAdjustment ? {retryOperationId: retryAdjustment.operationId} : {}),
                 ...(() => {
                     const turn = current.turns.find((entry) => entry.interpretationId === interpretationId);
 
                     if (!turn?.semanticPlan) return {};
 
                     if (
+                        !retryAdjustment &&
                         !conflict?.result?.candidate &&
                         (!isSemanticExecutionCurrent(current, turn, localDirty) ||
                             (turn.type !== 'SEMANTIC_PLAN_CONFIRMED' && !intentFirstEnabled))
@@ -915,7 +930,12 @@ export default function AiConversationSidebar({
 
                 const selectedPlan = latest.turns.find((turn) => turn.interpretationId === interpretationId && turn.semanticPlan);
 
-                if (!conflict?.result?.candidate && selectedPlan && !isSemanticExecutionCurrent(latest, selectedPlan, false))
+                if (
+                    !retryAdjustment &&
+                    !conflict?.result?.candidate &&
+                    selectedPlan &&
+                    !isSemanticExecutionCurrent(latest, selectedPlan, false)
+                )
                     throw new AiConversationInputError('staleRequest', operationType, canRetryGeneration);
 
                 if (conflict?.result?.candidate && !canSelectAuthoringCandidate(conflict.result, latest.conversation.currentVersionId))
@@ -942,7 +962,14 @@ export default function AiConversationSidebar({
                 }),
             );
 
-            const operation = await sendExecution(current.conversation.conversationId, request);
+            let operation: TConversationOperation;
+            try {
+                operation = await sendExecution(current.conversation.conversationId, request);
+            } catch (cause) {
+                if (!retryAdjustment || (cause as {serverCode?: string}).serverCode !== 'SCHEDULE_RETRY_INPUT_CHANGED') throw cause;
+                retryReviewError = cause;
+                return;
+            }
 
             if (isExecutionFinished(operation)) sessionStorage.removeItem(pendingKey);
 
@@ -952,6 +979,8 @@ export default function AiConversationSidebar({
             if (submittedText) setText((value) => (value.trim() === submittedText ? '' : value));
             window.dispatchEvent(new Event('dutying:commercial-usage-changed'));
         }, true);
+
+        if (retryReviewError) throw retryReviewError;
     };
     const changeModalities = async (turn: TConversationTurn, overrides: Record<string, 'HARD' | 'SOFT'>) => {
         // run() presents errors but deliberately consumes them. Track completion so the editor retains failed changes.
@@ -1323,14 +1352,26 @@ export default function AiConversationSidebar({
         rememberDeclinedSettingCandidate(chatKey, operation);
         setNotice(t('aiConversationSidebar.authoring.keep'));
     };
-    const interpret = async (request = text, reference = previousId, {removeConditionId}: {removeConditionId?: string} = {}) => {
+    const interpret = async (
+        request = text,
+        reference = previousId,
+        {
+            removeConditionId,
+            retry = false,
+            reviewBeforeExecution = false,
+        }: {
+            removeConditionId?: string;
+            retry?: boolean;
+            reviewBeforeExecution?: boolean;
+        } = {},
+    ) => {
         const message = request.trim();
 
         if (!message) return;
 
         const currentDetail = detailRef.current;
         const consent =
-            !editingRequest && !removeConditionId && !busy && !running && !preparing
+            !retry && !editingRequest && !removeConditionId && !busy && !running && !preparing
                 ? settingConsentReply(currentDetail, message, localDirty, declinedSettingCandidates.current)
                 : null;
 
@@ -1358,6 +1399,7 @@ export default function AiConversationSidebar({
             !currentDetail.operations.some((operation) => operation.interpretationId === currentDetail.conversation.latestInterpretationId);
 
         if (
+            !retry &&
             !isAutofillBlocked &&
             !editingRequest &&
             !currentDetail?.conversationState?.pendingQuestion &&
@@ -1430,7 +1472,7 @@ export default function AiConversationSidebar({
                     if (before && before.conversation.conversationId !== current.conversation.conversationId)
                         throw new AiConversationInputError('staleRequest');
 
-                    if (!state && reference && latestInterpretationId && reference !== latestInterpretationId)
+                    if ((retry || !state) && reference && latestInterpretationId && reference !== latestInterpretationId)
                         throw new AiConversationInputError('staleRequest');
 
                     if (invalidatedReference) {
@@ -1503,6 +1545,7 @@ export default function AiConversationSidebar({
                     const interpretationRequest: Parameters<typeof api.interpret>[1] = {
                         expectedRevision: current.conversation.revision,
                         text: interpretedText,
+                        ...(reviewBeforeExecution ? {reviewBeforeExecution: true} : {}),
                         clientContext: {
                             surfaceVersion: 'conversation-minimal-v1',
                             entryChoice: entryChoice ?? undefined,
@@ -1575,7 +1618,9 @@ export default function AiConversationSidebar({
 
                     const failed = interpreted.semanticPlan?.state === 'FAILED';
 
-                    if (!removeConditionId) setText(failed ? request : '');
+                    const canRetry = failed && interpreted.semanticPlan && semanticRecovery(interpreted.semanticPlan) === 'retry';
+
+                    if (!removeConditionId && !retry) setText(failed && !canRetry ? request : '');
 
                     setEditingRequest(null);
                     setPreviousId(interpreted.interpretationId ?? undefined);
@@ -2121,7 +2166,7 @@ export default function AiConversationSidebar({
             operationFailure(latestOperation) &&
             dismissedFailureId !== latestOperation.operationId &&
             !editingRequest &&
-            entryChoice !== 'modify' &&
+            (entryChoice !== 'modify' || isRetryableAdjustmentOperation(latestOperation)) &&
             !detail?.turns.some((turn) => turn.sequence > latestOperation.sequence),
     );
     const latestStoredError = visibleLocalEvents
@@ -2517,6 +2562,37 @@ export default function AiConversationSidebar({
             </button>
         );
     };
+    const retryFailedAdjustment = async (current: TConversationDetail, failure: TConversationOperation, turn: TConversationTurn) => {
+        const plan = turn.semanticPlan;
+        if (!plan) {
+            void prepareAndAdjust(turn);
+            return;
+        }
+        if (!intentFirstEnabled || plan.authoringContractVersion !== INTENT_FIRST_CONTRACT || !isRetryableAdjustmentOperation(failure)) {
+            void confirmAndAdjust(turn);
+            return;
+        }
+        if (
+            !localDirty &&
+            isConversationSuggestionCurrent(current, failure) &&
+            failure.sourceVersionId === current.conversation.currentVersionId &&
+            Date.parse(plan.planExpiresAt ?? '') > Date.now()
+        ) {
+            try {
+                await execute('ADJUST', undefined, turn.interpretationId ?? undefined, undefined, undefined, false, undefined, failure);
+                return;
+            } catch (cause) {
+                if ((cause as {serverCode?: string}).serverCode !== 'SCHEDULE_RETRY_INPUT_CHANGED') {
+                    if (mounted.current) setError(aiConversationFailure(cause));
+                    return;
+                }
+            }
+        }
+        const original = requestTextForAdjustmentRetry(current, turn);
+        if (original && original.length <= MAX_REQUEST_LENGTH)
+            void interpret(original, turn.interpretationId ?? undefined, {retry: true, reviewBeforeExecution: true});
+        else reviewRequest(turn);
+    };
     const renderTurn = (turn: TConversationTurn) => {
         if (turn.type === 'SEGMENT_START')
             return (
@@ -2632,7 +2708,7 @@ export default function AiConversationSidebar({
                                 const current = detailRef.current;
                                 const original = current ? requestTextForTurn(current, turn) : '';
 
-                                if (original) void interpret(original, turn.interpretationId ?? undefined);
+                                if (original) void interpret(original, turn.interpretationId ?? undefined, {retry: true});
                                 else editRequest(turn);
                             }}
                         />
@@ -3148,8 +3224,8 @@ export default function AiConversationSidebar({
                                                                                       event.operation.interpretationId,
                                                                               );
 
-                                                                              if (turn?.semanticPlan) void confirmAndAdjust(turn);
-                                                                              else if (turn) void prepareAndAdjust(turn);
+                                                                              if (turn)
+                                                                                  retryFailedAdjustment(detail, event.operation, turn);
                                                                           }
                                                                       }
                                                                     : undefined

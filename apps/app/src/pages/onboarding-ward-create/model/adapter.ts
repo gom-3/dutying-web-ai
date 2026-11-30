@@ -1528,6 +1528,7 @@ export const buildCreateWardPayload = (input: TOnboardingWardDraft, fallbackWard
                 shortNameAliases: _shortNameAliases,
                 protectedByPreviousSchedule: _protectedByPreviousSchedule,
                 autoSeeded: _autoSeeded,
+                isColorCustomized: _isColorCustomized,
                 mappingStatus,
                 mappingRecommendation: _mappingRecommendation,
                 ...shiftType

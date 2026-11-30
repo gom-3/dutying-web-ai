@@ -1,4 +1,5 @@
 import {type TViolation} from '@/features/shift-editor/model';
+import {WorkKeyInput} from '@/features/shift-editor/ui/work-key-input';
 import {MakeShiftCalendar} from '@/pages/make-shift/ui/steps/shared/make-shift-calendar';
 import {MakeShiftCalendarSkeleton} from '@/pages/make-shift/ui/steps/shared/make-shift-calendar-skeleton';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
@@ -170,6 +171,17 @@ export const DutyPageView = ({duty}: TDutyPageViewProps) => {
                                 onKeyDown={state.readonly ? undefined : handlers.onKeyDown}
                                 onPasteCapture={state.readonly ? undefined : handlers.onPasteCapture}
                             >
+                                {handlers.workInput && (
+                                    <WorkKeyInput
+                                        editorRef={refs.editorRef}
+                                        shiftTypes={state.shift.wardShiftTypes}
+                                        controller={handlers.workInput}
+                                        onKeyDown={handlers.onKeyDown}
+                                        onPasteCapture={handlers.onPasteCapture}
+                                        contextKey={`${state.year}:${state.month}:${state.currentShiftTeamId ?? 'none'}`}
+                                        disabled={state.readonly}
+                                    />
+                                )}
                                 <MakeShiftCalendar
                                     shift={state.shift}
                                     doc={state.doc}

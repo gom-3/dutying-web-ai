@@ -83,7 +83,7 @@ export const ko = {
             "name": "근무명",
             "save": "저장",
             "shortName": "약자",
-            "shortNameHint": "* 근무표 칸에는 입력한 약자가 그대로 표시돼요.",
+            "shortNameHint": "공백 없이 최대 3자",
             "validation": {
                 "nameRequired": "근무명을 입력해 주세요.",
                 "shortNameFirstKey": "첫 글자는 일본어, 영문, 숫자 또는 기호(- . _ 등)로 입력해 주세요.",
@@ -321,6 +321,13 @@ export const ko = {
                     "minStaffShortage": "필요 인원이 부족해요."
                 },
                 "unknown": "제약 조건을 확인해 주세요."
+            },
+            "workInput": {
+                "label": "근무 입력",
+                "candidates": "근무 후보",
+                "hint": "↑↓ 선택 · Enter 입력",
+                "noMatches": "일치하는 근무가 없어요.",
+                "placeholder": "근무 선택"
             }
         }
     },
@@ -1640,7 +1647,8 @@ export const ko = {
                     "reviewUpperBound": "최대 횟수 수정",
                     "staffCountConflict": "같은 대상·날짜·근무의 인원 조건이 서로 맞지 않아요. 겹치는 인원 조건을 하나로 정리해 주세요.",
                     "importSkippedAllNurseRules": "간호사별 근무 조건 {{count}}개는 다른 팀에 그대로 적용할 수 없어 불러오지 않았어요.",
-                    "importedWithSkippedNurseRules": "{{teamName}} 근무 조건을 불러왔어요. 간호사별 근무 조건 {{count}}개는 제외했어요."
+                    "importedWithSkippedNurseRules": "{{teamName}} 근무 조건을 불러왔어요. 간호사별 근무 조건 {{count}}개는 제외했어요.",
+                    "appliedRefreshFailed": "조건은 저장됐어요. 다시 확인해 주세요."
                 },
                 "violationCount": "{{count}}개",
                 "warning": {
@@ -1728,6 +1736,16 @@ export const ko = {
                     "label": "날짜·요일별 배정 제한",
                     "sentence": "{target}에게 {dateScope} {shift} 근무를 배정하지 않아요.",
                     "description": "선택한 근무만 제한해요. 다른 근무나 휴무는 배정될 수 있어요. 요일은 매주, 일자는 매월 반복 적용돼요."
+                },
+                "timeWindow": {
+                    "countedNurses": "집계 대상",
+                    "backupNurses": "대체 담당자",
+                    "clearSelection": "선택 해제",
+                    "validation": {
+                        "backupRequiresMinOne": "대체 담당자를 해제한 뒤 인원 조건을 바꿔 주세요.",
+                        "backupNeedsPrimary": "기본 담당자를 한 명 이상 남겨 주세요.",
+                        "backupMustBeCandidate": "대체 담당자는 집계 대상 안에서 선택해 주세요."
+                    }
                 }
             },
             "fixedShifts": {
@@ -2276,7 +2294,7 @@ export const ko = {
             "backToWardSelect": "병동 선택으로",
             "blocked": {
                 "default": "입력 정보를 확인해 주세요.",
-                "duplicateShiftType": "약자의 첫 글자가 중복돼요.",
+                "duplicateShiftType": "같은 약자가 이미 있어요.",
                 "duplicateRequiredShiftTypes": "중복된 필수 근무유형은 하나만 남겨 주세요: {{shiftTypes}}",
                 "emptyTeam": "팀을 추가하면 병동을 만들 수 있어요.",
                 "emptyTeamNurses": "간호사 없는 팀이 있어요. 간호사를 추가하거나 팀을 삭제해 주세요.",
@@ -2482,9 +2500,9 @@ export const ko = {
                 "validation": {
                     "nameDuplicate": "다른 근무명을 입력해 주세요.",
                     "nameRequired": "근무명을 입력해 주세요.",
-                    "shortNameDuplicate": "약자 첫 글자가 겹쳐요. 첫 글자를 바꿔 주세요.",
+                    "shortNameDuplicate": "같은 약자가 이미 있어요.",
                     "shortNameFirstKey": "약자는 영문·숫자·일본어·기호로 시작해 주세요.",
-                    "shortNameLength": "약자는 공백 없이 2자까지 입력해 주세요.",
+                    "shortNameLength": "약자는 공백 없이 3자까지 입력해 주세요.",
                     "shortNameRequired": "약자를 입력해 주세요.",
                     "timeFormat": "근무 시간은 07:00처럼 입력해 주세요.",
                     "timeOrder": "시작 시간과 종료 시간을 다르게 입력해 주세요.",
@@ -2513,7 +2531,8 @@ export const ko = {
                 "originalCode": "원본 표기 · {{code}}",
                 "mapToExisting": "기존 근무유형에 연결",
                 "selectType": "유형 선택",
-                "rotationMixed": "2·3교대 혼합"
+                "rotationMixed": "2·3교대 혼합",
+                "limitReached": "근무 구분은 최대 {{count}}개까지 추가할 수 있어요."
             },
             "teamTabs": {
                 "addTeam": "팀 추가하기"
@@ -3111,9 +3130,9 @@ export const ko = {
                 "validation": {
                     "nameDuplicate": "다른 근무명을 입력해 주세요.",
                     "nameRequired": "근무명을 입력해 주세요.",
-                    "shortNameDuplicate": "약자의 첫 글자가 겹치지 않게 입력해 주세요.",
+                    "shortNameDuplicate": "같은 약자가 이미 있어요.",
                     "shortNameFirstKey": "첫 글자는 일본어, 영문, 숫자 또는 기호(- . _ 등)로 입력해 주세요.",
-                    "shortNameLength": "공백 없이 2글자까지 입력해 주세요.",
+                    "shortNameLength": "공백 없이 3글자까지 입력해 주세요.",
                     "shortNameRequired": "약자를 입력해 주세요.",
                     "timeFormat": "시간은 00:00 형식으로 입력해 주세요.",
                     "timeRequired": "시간을 입력해 주세요.",
@@ -3466,7 +3485,7 @@ export const en: TLocale = {
             "name": "Shift name",
             "save": "Save",
             "shortName": "Abbr.",
-            "shortNameHint": "* The abbreviation you enter is shown in schedule cells.",
+            "shortNameHint": "Up to 3 characters, no spaces",
             "validation": {
                 "nameRequired": "Enter a shift name.",
                 "shortNameFirstKey": "Start with a Japanese character, Latin letter, number, or symbol like -, ., _.",
@@ -3704,6 +3723,13 @@ export const en: TLocale = {
                     "minStaffShortage": "Required staffing is short."
                 },
                 "unknown": "Review this constraint."
+            },
+            "workInput": {
+                "label": "Shift entry",
+                "candidates": "Matching shifts",
+                "hint": "↑↓ Choose · Enter Apply",
+                "noMatches": "No matching shifts.",
+                "placeholder": "Choose a shift"
             }
         }
     },
@@ -5023,7 +5049,8 @@ export const en: TLocale = {
                     "reviewUpperBound": "Edit maximum",
                     "staffCountConflict": "Staffing rules conflict for the same staff group, dates, and shift. Combine the overlapping rules into one.",
                     "importSkippedAllNurseRules": "No constraints were imported because {{count}} nurse-specific constraints cannot be applied to another team.",
-                    "importedWithSkippedNurseRules": "Imported constraints from {{teamName}} and skipped {{count}} nurse-specific constraints."
+                    "importedWithSkippedNurseRules": "Imported constraints from {{teamName}} and skipped {{count}} nurse-specific constraints.",
+                    "appliedRefreshFailed": "Conditions were saved. Check again."
                 },
                 "violationCount": "{{count}}",
                 "warning": {
@@ -5111,6 +5138,16 @@ export const en: TLocale = {
                     "label": "Assignment restrictions by date or weekday",
                     "sentence": "Do not assign {shift} shifts to {target} on {dateScope}.",
                     "description": "Only the selected shifts are restricted. Other shifts or days off may be assigned. Weekdays repeat weekly; day numbers repeat monthly."
+                },
+                "timeWindow": {
+                    "countedNurses": "Counted nurses",
+                    "backupNurses": "Backup staff",
+                    "clearSelection": "Clear selection",
+                    "validation": {
+                        "backupRequiresMinOne": "Clear backup staff before changing the staffing condition.",
+                        "backupNeedsPrimary": "Keep at least one primary staff member.",
+                        "backupMustBeCandidate": "Choose backup staff from the counted nurses."
+                    }
                 }
             },
             "fixedShifts": {
@@ -5659,7 +5696,7 @@ export const en: TLocale = {
             "backToWardSelect": "Back to ward selection",
             "blocked": {
                 "default": "Check the entered information.",
-                "duplicateShiftType": "Abbreviation first letters must be unique.",
+                "duplicateShiftType": "This abbreviation is already in use.",
                 "duplicateRequiredShiftTypes": "Keep only one of each duplicated required shift type: {{shiftTypes}}",
                 "emptyTeam": "Add a team before creating the ward.",
                 "emptyTeamNurses": "Some teams have no nurses. Add a nurse or delete the team.",
@@ -5865,9 +5902,9 @@ export const en: TLocale = {
                 "validation": {
                     "nameDuplicate": "Use a different shift name.",
                     "nameRequired": "Enter a shift name.",
-                    "shortNameDuplicate": "Abbreviations share the same first character. Change the first character.",
+                    "shortNameDuplicate": "This abbreviation is already in use.",
                     "shortNameFirstKey": "Start the abbreviation with a Latin letter, number, Japanese character, or symbol.",
-                    "shortNameLength": "Use up to 2 characters for the abbreviation, without spaces.",
+                    "shortNameLength": "Use up to 3 characters for the abbreviation, without spaces.",
                     "shortNameRequired": "Enter an abbreviation.",
                     "timeFormat": "Enter shift times in HH:mm format, for example 07:00.",
                     "timeOrder": "Start and end times must be different.",
@@ -5896,7 +5933,8 @@ export const en: TLocale = {
                 "originalCode": "On roster · {{code}}",
                 "mapToExisting": "Link to an existing shift type",
                 "selectType": "Select type",
-                "rotationMixed": "Mixed two- and three-shift"
+                "rotationMixed": "Mixed two- and three-shift",
+                "limitReached": "You can add up to {{count}} shift types."
             },
             "teamTabs": {
                 "addTeam": "Add team"
@@ -6494,9 +6532,9 @@ export const en: TLocale = {
                 "validation": {
                     "nameDuplicate": "Use a different shift name.",
                     "nameRequired": "Enter a shift name.",
-                    "shortNameDuplicate": "Use a different first letter.",
+                    "shortNameDuplicate": "This abbreviation is already in use.",
                     "shortNameFirstKey": "Start with a Japanese character, Latin letter, number, or symbol like -, ., _.",
-                    "shortNameLength": "Use up to 2 characters without spaces.",
+                    "shortNameLength": "Use up to 3 characters without spaces.",
                     "shortNameRequired": "Enter an abbreviation.",
                     "timeFormat": "Use the 00:00 time format.",
                     "timeRequired": "Enter the time.",
@@ -6847,7 +6885,7 @@ export const ja: TLocale = {
             "name": "勤務名",
             "save": "保存",
             "shortName": "略称",
-            "shortNameHint": "* 入力した略称が勤務表のセルにそのまま表示されます。",
+            "shortNameHint": "スペースなしで3文字まで",
             "validation": {
                 "nameRequired": "勤務名を入力してください。",
                 "shortNameFirstKey": "最初の文字は日本語、英字、数字、記号（- . _ など）で入力してください。",
@@ -7085,6 +7123,13 @@ export const ja: TLocale = {
                     "minStaffShortage": "必要人数が不足しています。"
                 },
                 "unknown": "制約条件を確認してください。"
+            },
+            "workInput": {
+                "label": "勤務入力",
+                "candidates": "勤務の候補",
+                "hint": "↑↓ 選択 · Enter 入力",
+                "noMatches": "一致する勤務がありません。",
+                "placeholder": "勤務を選択"
             }
         }
     },
@@ -8404,7 +8449,8 @@ export const ja: TLocale = {
                     "reviewUpperBound": "最大回数を編集",
                     "staffCountConflict": "同じ対象・日付・勤務の人数条件が矛盾しています。重複する人数条件を1つにまとめてください。",
                     "importSkippedAllNurseRules": "看護師別の制約条件{{count}}件は別のチームにそのまま適用できないため読み込みませんでした。",
-                    "importedWithSkippedNurseRules": "{{teamName}}の制約条件を読み込み看護師別の{{count}}件は除外しました。"
+                    "importedWithSkippedNurseRules": "{{teamName}}の制約条件を読み込み看護師別の{{count}}件は除外しました。",
+                    "appliedRefreshFailed": "条件を保存しました。もう一度確認してください。"
                 },
                 "violationCount": "{{count}}件",
                 "warning": {
@@ -8492,6 +8538,16 @@ export const ja: TLocale = {
                     "label": "日付・曜日別の勤務制限",
                     "sentence": "{target} / {dateScope} / {shift}勤務を割り当てません。",
                     "description": "選択した勤務のみ制限します。他の勤務や休みは割り当てられます。曜日は毎週、日付は毎月適用します。"
+                },
+                "timeWindow": {
+                    "countedNurses": "対象の看護師",
+                    "backupNurses": "代替担当者",
+                    "clearSelection": "選択を解除",
+                    "validation": {
+                        "backupRequiresMinOne": "代替担当者の指定を解除してから人数条件を変更してください。",
+                        "backupNeedsPrimary": "基本担当者を1人以上残してください。",
+                        "backupMustBeCandidate": "代替担当者は対象の看護師から選択してください。"
+                    }
                 }
             },
             "fixedShifts": {
@@ -9040,7 +9096,7 @@ export const ja: TLocale = {
             "backToWardSelect": "病棟選択へ",
             "blocked": {
                 "default": "入力情報を確認してください。",
-                "duplicateShiftType": "略称の最初の文字が重複しています。",
+                "duplicateShiftType": "同じ略称がすでに使われています。",
                 "duplicateRequiredShiftTypes": "重複している必須勤務区分は1つだけ残してください：{{shiftTypes}}",
                 "emptyTeam": "チームを追加すると病棟を作成できます。",
                 "emptyTeamNurses": "看護師がいないチームがあります。看護師を追加するかチームを削除してください。",
@@ -9246,9 +9302,9 @@ export const ja: TLocale = {
                 "validation": {
                     "nameDuplicate": "別の勤務名を入力してください。",
                     "nameRequired": "勤務名を入力してください。",
-                    "shortNameDuplicate": "略称の最初の文字が重複しています。最初の文字を変えてください。",
+                    "shortNameDuplicate": "同じ略称がすでに使われています。",
                     "shortNameFirstKey": "略称の先頭は英字・数字・日本語・記号にしてください。",
-                    "shortNameLength": "略称はスペースなしで2文字まで入力してください。",
+                    "shortNameLength": "略称はスペースなしで3文字まで入力してください。",
                     "shortNameRequired": "略称を入力してください。",
                     "timeFormat": "勤務時間は07:00のように入力してください。",
                     "timeOrder": "開始時間と終了時間は異なる時刻にしてください。",
@@ -9277,7 +9333,8 @@ export const ja: TLocale = {
                 "originalCode": "元の表記 · {{code}}",
                 "mapToExisting": "既存の勤務区分に割り当てる",
                 "selectType": "勤務区分を選択",
-                "rotationMixed": "2・3交代の混合"
+                "rotationMixed": "2・3交代の混合",
+                "limitReached": "勤務区分は{{count}}件まで追加できます。"
             },
             "teamTabs": {
                 "addTeam": "チームを追加"
@@ -9875,9 +9932,9 @@ export const ja: TLocale = {
                 "validation": {
                     "nameDuplicate": "別の勤務名を入力してください。",
                     "nameRequired": "勤務名を入力してください。",
-                    "shortNameDuplicate": "略称の最初の文字が重ならないようにしてください。",
+                    "shortNameDuplicate": "同じ略称がすでに使われています。",
                     "shortNameFirstKey": "最初の文字は日本語、英字、数字、記号（- . _ など）で入力してください。",
-                    "shortNameLength": "スペースなしで2文字まで入力してください。",
+                    "shortNameLength": "スペースなしで3文字まで入力してください。",
                     "shortNameRequired": "略称を入力してください。",
                     "timeFormat": "時間は00:00形式で入力してください。",
                     "timeRequired": "時間を入力してください。",
@@ -10228,7 +10285,7 @@ export const zh: TLocale = {
             "name": "作品名称",
             "save": "节省",
             "shortName": "缩写",
-            "shortNameHint": "* 您输入的缩写按原样显示在排班表列中。",
+            "shortNameHint": "最多3个字符，不含空格",
             "validation": {
                 "nameRequired": "请输入您的工作名称。",
                 "shortNameFirstKey": "首字符请输入日文、英文字母、数字或符号（如 -、.、_）。",
@@ -10466,6 +10523,13 @@ export const zh: TLocale = {
                     "minStaffShortage": "人手不足。"
                 },
                 "unknown": "请检查限制条件。"
+            },
+            "workInput": {
+                "label": "输入班次",
+                "candidates": "匹配的班次",
+                "hint": "↑↓ 选择 · Enter 输入",
+                "noMatches": "没有匹配的班次。",
+                "placeholder": "选择班次"
             }
         }
     },
@@ -11785,7 +11849,8 @@ export const zh: TLocale = {
                     "reviewUpperBound": "修改最多次数",
                     "staffCountConflict": "同一对象、日期和班次的人数规则互相冲突。请将重叠的人数规则合并为一条。",
                     "importSkippedAllNurseRules": "由于 {{count}} 条护士专属约束无法直接应用到其他小组因此未导入。",
-                    "importedWithSkippedNurseRules": "已导入 {{teamName}} 的约束并跳过 {{count}} 条护士专属约束。"
+                    "importedWithSkippedNurseRules": "已导入 {{teamName}} 的约束并跳过 {{count}} 条护士专属约束。",
+                    "appliedRefreshFailed": "条件已保存，请重新确认。"
                 },
                 "violationCount": "{{count}}",
                 "warning": {
@@ -11873,6 +11938,16 @@ export const zh: TLocale = {
                     "label": "按日期或星期限制排班",
                     "sentence": "{target}在{dateScope}不安排{shift}班次。",
                     "description": "仅限制所选班次，仍可安排其他班次或休息。星期每周重复，日期每月重复。"
+                },
+                "timeWindow": {
+                    "countedNurses": "统计对象",
+                    "backupNurses": "替补人员",
+                    "clearSelection": "清除选择",
+                    "validation": {
+                        "backupRequiresMinOne": "请先取消替补人员，再更改人数条件。",
+                        "backupNeedsPrimary": "请至少保留一名主要负责人员。",
+                        "backupMustBeCandidate": "请从统计对象中选择替补人员。"
+                    }
                 }
             },
             "fixedShifts": {
@@ -12421,7 +12496,7 @@ export const zh: TLocale = {
             "backToWardSelect": "按病区选择",
             "blocked": {
                 "default": "请检查您输入的信息。",
-                "duplicateShiftType": "缩写的第一个字母是重复的。",
+                "duplicateShiftType": "此缩写已被使用。",
                 "duplicateRequiredShiftTypes": "重复的必需班次类型请只保留一个：{{shiftTypes}}",
                 "emptyTeam": "您可以通过添加团队来创建守卫。",
                 "emptyTeamNurses": "有些团队没有护士。请添加护士或删除团队。",
@@ -12627,9 +12702,9 @@ export const zh: TLocale = {
                 "validation": {
                     "nameDuplicate": "请输入不同的职位名称。",
                     "nameRequired": "请输入您的工作名称。",
-                    "shortNameDuplicate": "缩写的首字符重复，请更换首字符。",
+                    "shortNameDuplicate": "此缩写已被使用。",
                     "shortNameFirstKey": "缩写请以英文字母、数字、日文或符号开头。",
-                    "shortNameLength": "缩写最多2个字符，请勿输入空格。",
+                    "shortNameLength": "缩写最多3个字符，请勿输入空格。",
                     "shortNameRequired": "请输入缩写。",
                     "timeFormat": "请按07:00这样的格式填写工作时间。",
                     "timeOrder": "开始时间与结束时间不能相同。",
@@ -12658,7 +12733,8 @@ export const zh: TLocale = {
                 "originalCode": "原始标记 · {{code}}",
                 "mapToExisting": "关联到已有班次",
                 "selectType": "选择班次类型",
-                "rotationMixed": "两班制与三班制混合"
+                "rotationMixed": "两班制与三班制混合",
+                "limitReached": "最多可添加{{count}}种班次。"
             },
             "teamTabs": {
                 "addTeam": "添加团队"
@@ -13256,9 +13332,9 @@ export const zh: TLocale = {
                 "validation": {
                     "nameDuplicate": "请输入不同的职位名称。",
                     "nameRequired": "请输入您的工作名称。",
-                    "shortNameDuplicate": "请输入缩写的第一个字母，不要重叠。",
+                    "shortNameDuplicate": "此缩写已被使用。",
                     "shortNameFirstKey": "首字符请输入日文、英文字母、数字或符号（如 -、.、_）。",
-                    "shortNameLength": "请输入最多 2 个字符，不含空格。",
+                    "shortNameLength": "请输入最多 3 个字符，不含空格。",
                     "shortNameRequired": "请输入缩写。",
                     "timeFormat": "请以 00:00 格式输入时间。",
                     "timeRequired": "请输入时间。",
@@ -13609,7 +13685,7 @@ export const zhTW: TLocale = {
             "name": "作品名稱",
             "save": "節省",
             "shortName": "縮寫",
-            "shortNameHint": "* 您輸入的縮寫按原樣顯示在班表列中。",
+            "shortNameHint": "最多3個字元，不含空格",
             "validation": {
                 "nameRequired": "請輸入您的工作名稱。",
                 "shortNameFirstKey": "首字元請輸入日文、英文字母、數字或符號（如 -、.、_）。",
@@ -13847,6 +13923,13 @@ export const zhTW: TLocale = {
                     "minStaffShortage": "人手不足。"
                 },
                 "unknown": "請檢查限制條件。"
+            },
+            "workInput": {
+                "label": "輸入班別",
+                "candidates": "符合的班別",
+                "hint": "↑↓ 選擇 · Enter 輸入",
+                "noMatches": "沒有符合的班別。",
+                "placeholder": "選擇班別"
             }
         }
     },
@@ -15166,7 +15249,8 @@ export const zhTW: TLocale = {
                     "reviewUpperBound": "修改最多次數",
                     "staffCountConflict": "同一對象、日期和班別的人數規則互相衝突。請將重疊的人數規則合併為一條。",
                     "importSkippedAllNurseRules": "由於 {{count}} 條護理師專屬約束無法直接應用到其他小組因此未匯入。",
-                    "importedWithSkippedNurseRules": "已匯入 {{teamName}} 的約束並跳過 {{count}} 條護理師專屬約束。"
+                    "importedWithSkippedNurseRules": "已匯入 {{teamName}} 的約束並跳過 {{count}} 條護理師專屬約束。",
+                    "appliedRefreshFailed": "條件已儲存，請重新確認。"
                 },
                 "violationCount": "{{count}}",
                 "warning": {
@@ -15254,6 +15338,16 @@ export const zhTW: TLocale = {
                     "label": "按日期或星期限制排班",
                     "sentence": "{target}在{dateScope}不安排{shift}班次。",
                     "description": "僅限制所選班次，仍可安排其他班次或休息。星期每週重複，日期每月重複。"
+                },
+                "timeWindow": {
+                    "countedNurses": "統計對象",
+                    "backupNurses": "備援人員",
+                    "clearSelection": "清除選取",
+                    "validation": {
+                        "backupRequiresMinOne": "請先取消備援人員，再變更人數條件。",
+                        "backupNeedsPrimary": "請至少保留一名主要負責人員。",
+                        "backupMustBeCandidate": "請從統計對象中選擇備援人員。"
+                    }
                 }
             },
             "fixedShifts": {
@@ -15802,7 +15896,7 @@ export const zhTW: TLocale = {
             "backToWardSelect": "按病房選擇",
             "blocked": {
                 "default": "請檢查您輸入的資訊。",
-                "duplicateShiftType": "縮寫的第一個字母是重複的。",
+                "duplicateShiftType": "此縮寫已被使用。",
                 "duplicateRequiredShiftTypes": "重複的必需班次型別請只保留一個：{{shiftTypes}}",
                 "emptyTeam": "您可以透過新增團隊來建立守衛。",
                 "emptyTeamNurses": "有些團隊沒有護理師。請新增護理師或刪除團隊。",
@@ -16008,9 +16102,9 @@ export const zhTW: TLocale = {
                 "validation": {
                     "nameDuplicate": "請輸入不同的職位名稱。",
                     "nameRequired": "請輸入您的工作名稱。",
-                    "shortNameDuplicate": "縮寫的首字元重複，請更換首字元。",
+                    "shortNameDuplicate": "此縮寫已被使用。",
                     "shortNameFirstKey": "縮寫請以英文字母、數字、日文或符號開頭。",
-                    "shortNameLength": "縮寫最多2個字元，請勿輸入空格。",
+                    "shortNameLength": "縮寫最多3個字元，請勿輸入空格。",
                     "shortNameRequired": "請輸入縮寫。",
                     "timeFormat": "請依07:00這樣的格式填寫工作時間。",
                     "timeOrder": "開始時間與結束時間不能相同。",
@@ -16039,7 +16133,8 @@ export const zhTW: TLocale = {
                 "originalCode": "原始標記 · {{code}}",
                 "mapToExisting": "連結至現有班別",
                 "selectType": "選擇班別類型",
-                "rotationMixed": "兩班制與三班制混合"
+                "rotationMixed": "兩班制與三班制混合",
+                "limitReached": "最多可新增{{count}}種班別。"
             },
             "teamTabs": {
                 "addTeam": "新增團隊"
@@ -16637,9 +16732,9 @@ export const zhTW: TLocale = {
                 "validation": {
                     "nameDuplicate": "請輸入不同的職位名稱。",
                     "nameRequired": "請輸入您的工作名稱。",
-                    "shortNameDuplicate": "請輸入縮寫的第一個字母，不要重疊。",
+                    "shortNameDuplicate": "此縮寫已被使用。",
                     "shortNameFirstKey": "首字元請輸入日文、英文字母、數字或符號（如 -、.、_）。",
-                    "shortNameLength": "請輸入最多 2 個字元，不含空格。",
+                    "shortNameLength": "請輸入最多 3 個字元，不含空格。",
                     "shortNameRequired": "請輸入縮寫。",
                     "timeFormat": "請以 00:00 格式輸入時間。",
                     "timeRequired": "請輸入時間。",
@@ -16990,7 +17085,7 @@ export const th: TLocale = {
             "name": "เปลี่ยนชื่อ",
             "save": "บันทึก",
             "shortName": "คำย่อ",
-            "shortNameHint": "* ตัวย่อที่คุณป้อนจะแสดงอยู่ในเซลล์กำหนดการ",
+            "shortNameHint": "ไม่เกิน 3 ตัวอักษร ไม่เว้นวรรค",
             "validation": {
                 "nameRequired": "ป้อนชื่อกะ",
                 "shortNameFirstKey": "ขึ้นต้นด้วยอักษรญี่ปุ่น อักษรละติน ตัวเลข หรือสัญลักษณ์ เช่น -, ., _",
@@ -17228,6 +17323,13 @@ export const th: TLocale = {
                     "minStaffShortage": "บุคลากรที่จำเป็นมีน้อย"
                 },
                 "unknown": "ตรวจสอบข้อจำกัดนี้"
+            },
+            "workInput": {
+                "label": "ป้อนเวร",
+                "candidates": "เวรที่ตรงกัน",
+                "hint": "↑↓ เลือก · Enter ป้อน",
+                "noMatches": "ไม่พบเวรที่ตรงกัน",
+                "placeholder": "เลือกเวร"
             }
         }
     },
@@ -18547,7 +18649,8 @@ export const th: TLocale = {
                     "reviewUpperBound": "แก้ไขจำนวนสูงสุด",
                     "staffCountConflict": "กฎจำนวนคนของกลุ่ม วันที่ และเวรเดียวกันขัดแย้งกัน โปรดรวมกฎที่ซ้ำซ้อนให้เหลือข้อเดียว",
                     "importSkippedAllNurseRules": "ไม่ได้นำเข้า เพราะข้อจำกัดรายพยาบาล {{count}} รายการใช้กับทีมอื่นโดยตรงไม่ได้.",
-                    "importedWithSkippedNurseRules": "นำเข้าข้อจำกัดจาก {{teamName}} และข้ามข้อจำกัดรายพยาบาล {{count}} รายการ."
+                    "importedWithSkippedNurseRules": "นำเข้าข้อจำกัดจาก {{teamName}} และข้ามข้อจำกัดรายพยาบาล {{count}} รายการ.",
+                    "appliedRefreshFailed": "บันทึกเงื่อนไขแล้ว โปรดตรวจสอบอีกครั้ง"
                 },
                 "violationCount": "{{count}}",
                 "warning": {
@@ -18635,6 +18738,16 @@ export const th: TLocale = {
                     "label": "จำกัดการจัดเวรตามวันที่หรือวันในสัปดาห์",
                     "sentence": "ไม่จัดเวร {shift} ให้ {target} ใน {dateScope}",
                     "description": "จำกัดเฉพาะเวรที่เลือก ยังจัดเวรอื่นหรือวันหยุดได้ วันในสัปดาห์มีผลทุกสัปดาห์ ส่วนวันที่มีผลทุกเดือน"
+                },
+                "timeWindow": {
+                    "countedNurses": "พยาบาลที่นับรวม",
+                    "backupNurses": "บุคลากรสำรอง",
+                    "clearSelection": "ล้างการเลือก",
+                    "validation": {
+                        "backupRequiresMinOne": "ยกเลิกบุคลากรสำรองก่อนเปลี่ยนเงื่อนไขจำนวนคน",
+                        "backupNeedsPrimary": "คงบุคลากรหลักไว้อย่างน้อย 1 คน",
+                        "backupMustBeCandidate": "เลือกบุคลากรสำรองจากพยาบาลที่นับรวมเท่านั้น"
+                    }
                 }
             },
             "fixedShifts": {
@@ -19183,7 +19296,7 @@ export const th: TLocale = {
             "backToWardSelect": "กลับไปที่การเลือกวอร์ด",
             "blocked": {
                 "default": "ตรวจสอบข้อมูลที่ป้อน",
-                "duplicateShiftType": "ตัวอักษรย่อตัวแรกจะต้องไม่ซ้ำกัน",
+                "duplicateShiftType": "มีการใช้ตัวย่อนี้แล้ว",
                 "duplicateRequiredShiftTypes": "โปรดเก็บประเภทกะที่จำเป็นซึ่งซ้ำกันไว้เพียงหนึ่งรายการ: {{shiftTypes}}",
                 "emptyTeam": "เพิ่มทีมก่อนสร้างวอร์ด",
                 "emptyTeamNurses": "บางทีมไม่มีพยาบาล เพิ่มพยาบาลหรือลบทีม",
@@ -19389,9 +19502,9 @@ export const th: TLocale = {
                 "validation": {
                     "nameDuplicate": "ใช้ชื่อกะอื่น",
                     "nameRequired": "ป้อนชื่อกะ",
-                    "shortNameDuplicate": "อักษรตัวแรกของคำย่อซ้ำกัน โปรดเปลี่ยนอักษรตัวแรก",
+                    "shortNameDuplicate": "มีการใช้ตัวย่อนี้แล้ว",
                     "shortNameFirstKey": "คำย่อต้องขึ้นต้นด้วยอักษรละติน ตัวเลข อักษรญี่ปุ่น หรือสัญลักษณ์",
-                    "shortNameLength": "คำย่อใช้ได้ไม่เกิน 2 ตัวอักษร โดยไม่เว้นวรรค",
+                    "shortNameLength": "คำย่อใช้ได้ไม่เกิน 3 ตัวอักษร โดยไม่เว้นวรรค",
                     "shortNameRequired": "ป้อนคำย่อ",
                     "timeFormat": "กรอกเวลาเวรในรูปแบบ เช่น 07:00",
                     "timeOrder": "เวลาเริ่มและสิ้นสุดต้องไม่ตรงกัน",
@@ -19420,7 +19533,8 @@ export const th: TLocale = {
                 "originalCode": "รหัสในต้นฉบับ · {{code}}",
                 "mapToExisting": "เชื่อมกับประเภทเวรที่มีอยู่",
                 "selectType": "เลือกประเภทกะ",
-                "rotationMixed": "ผสม 2 และ 3 ผลัด"
+                "rotationMixed": "ผสม 2 และ 3 ผลัด",
+                "limitReached": "เพิ่มประเภทกะได้สูงสุด {{count}} ประเภท"
             },
             "teamTabs": {
                 "addTeam": "เพิ่มทีม"
@@ -20018,9 +20132,9 @@ export const th: TLocale = {
                 "validation": {
                     "nameDuplicate": "ใช้ชื่อกะอื่น",
                     "nameRequired": "ป้อนชื่อกะ",
-                    "shortNameDuplicate": "ใช้อักษรตัวแรกอื่น",
+                    "shortNameDuplicate": "มีการใช้ตัวย่อนี้แล้ว",
                     "shortNameFirstKey": "ขึ้นต้นด้วยอักษรญี่ปุ่น อักษรละติน ตัวเลข หรือสัญลักษณ์ เช่น -, ., _",
-                    "shortNameLength": "ใช้ได้ถึง 2 ตัวอักษรโดยไม่ต้องเว้นวรรค",
+                    "shortNameLength": "ใช้ได้ถึง 3 ตัวอักษรโดยไม่ต้องเว้นวรรค",
                     "shortNameRequired": "ป้อนคำย่อ",
                     "timeFormat": "ใช้รูปแบบเวลา 00:00",
                     "timeRequired": "ป้อนเวลา",
@@ -20371,7 +20485,7 @@ export const vi: TLocale = {
             "name": "Tên ca",
             "save": "Lưu",
             "shortName": "Viết nghỉ",
-            "shortNameHint": "* Chữ viết nghỉ bạn nhập được hiển thị trong các ô lịch.",
+            "shortNameHint": "Tối đa 3 ký tự, không dấu cách",
             "validation": {
                 "nameRequired": "Nhập tên ca.",
                 "shortNameFirstKey": "Bắt đầu bằng ký tự tiếng Nhật, chữ cái Latinh, số hoặc ký hiệu như -, ., _.",
@@ -20609,6 +20723,13 @@ export const vi: TLocale = {
                     "minStaffShortage": "Số lượng nhân sự cần thiết còn hạn chế."
                 },
                 "unknown": "Xem lại hạn chế này."
+            },
+            "workInput": {
+                "label": "Nhập ca",
+                "candidates": "Ca phù hợp",
+                "hint": "↑↓ Chọn · Enter Nhập",
+                "noMatches": "Không có ca phù hợp.",
+                "placeholder": "Chọn ca"
             }
         }
     },
@@ -21928,7 +22049,8 @@ export const vi: TLocale = {
                     "reviewUpperBound": "Sửa số lần tối đa",
                     "staffCountConflict": "Các quy tắc số người cho cùng nhóm, ngày và ca làm mâu thuẫn nhau. Hãy gộp các quy tắc chồng chéo thành một.",
                     "importSkippedAllNurseRules": "Không nhập vì {{count}} ràng buộc theo điều dưỡng không thể áp dụng trực tiếp cho nhóm khác.",
-                    "importedWithSkippedNurseRules": "Đã nhập ràng buộc từ {{teamName}} và bỏ qua {{count}} ràng buộc theo điều dưỡng."
+                    "importedWithSkippedNurseRules": "Đã nhập ràng buộc từ {{teamName}} và bỏ qua {{count}} ràng buộc theo điều dưỡng.",
+                    "appliedRefreshFailed": "Đã lưu điều kiện. Vui lòng kiểm tra lại."
                 },
                 "violationCount": "{{count}}",
                 "warning": {
@@ -22016,6 +22138,16 @@ export const vi: TLocale = {
                     "label": "Hạn chế phân ca theo ngày hoặc thứ",
                     "sentence": "Không phân ca {shift} cho {target} vào {dateScope}.",
                     "description": "Chỉ hạn chế ca đã chọn. Vẫn có thể phân ca khác hoặc ngày nghỉ. Thứ áp dụng hằng tuần; ngày lặp lại hằng tháng."
+                },
+                "timeWindow": {
+                    "countedNurses": "Điều dưỡng được tính",
+                    "backupNurses": "Nhân sự dự phòng",
+                    "clearSelection": "Bỏ chọn",
+                    "validation": {
+                        "backupRequiresMinOne": "Bỏ chọn nhân sự dự phòng trước khi đổi điều kiện số người.",
+                        "backupNeedsPrimary": "Giữ lại ít nhất một nhân sự chính.",
+                        "backupMustBeCandidate": "Chỉ chọn nhân sự dự phòng trong nhóm điều dưỡng được tính."
+                    }
                 }
             },
             "fixedShifts": {
@@ -22564,7 +22696,7 @@ export const vi: TLocale = {
             "backToWardSelect": "Quay lại lựa chọn khoa",
             "blocked": {
                 "default": "Kiểm tra thông tin đã nhập.",
-                "duplicateShiftType": "Chữ viết nghỉ đầu tiên phải là duy nhất.",
+                "duplicateShiftType": "Chữ viết tắt này đã được sử dụng.",
                 "duplicateRequiredShiftTypes": "Chỉ giữ lại một loại cho mỗi ca bắt buộc bị trùng: {{shiftTypes}}",
                 "emptyTeam": "Thêm đội trước khi tạo khoa.",
                 "emptyTeamNurses": "Một số đội không có điều dưỡng. Thêm điều dưỡng hoặc xóa nhóm.",
@@ -22770,9 +22902,9 @@ export const vi: TLocale = {
                 "validation": {
                     "nameDuplicate": "Sử dụng tên ca khác.",
                     "nameRequired": "Nhập tên ca.",
-                    "shortNameDuplicate": "Các viết tắt trùng ký tự đầu. Hãy đổi ký tự đầu.",
+                    "shortNameDuplicate": "Chữ viết tắt này đã được sử dụng.",
                     "shortNameFirstKey": "Bắt đầu viết tắt bằng chữ Latinh, số, ký tự tiếng Nhật hoặc ký hiệu.",
-                    "shortNameLength": "Nhập viết tắt tối đa 2 ký tự, không có dấu cách.",
+                    "shortNameLength": "Nhập viết tắt tối đa 3 ký tự, không có dấu cách.",
                     "shortNameRequired": "Nhập một từ viết nghỉ.",
                     "timeFormat": "Nhập giờ ca theo dạng như 07:00.",
                     "timeOrder": "Giờ bắt đầu và kết thúc phải khác nhau.",
@@ -22801,7 +22933,8 @@ export const vi: TLocale = {
                 "originalCode": "Ký hiệu gốc · {{code}}",
                 "mapToExisting": "Liên kết với loại ca hiện có",
                 "selectType": "Chọn loại ca",
-                "rotationMixed": "Kết hợp 2 và 3 kíp"
+                "rotationMixed": "Kết hợp 2 và 3 kíp",
+                "limitReached": "Bạn có thể thêm tối đa {{count}} loại ca."
             },
             "teamTabs": {
                 "addTeam": "Thêm đội"
@@ -23399,9 +23532,9 @@ export const vi: TLocale = {
                 "validation": {
                     "nameDuplicate": "Sử dụng tên ca khác.",
                     "nameRequired": "Nhập tên ca.",
-                    "shortNameDuplicate": "Sử dụng chữ cái đầu tiên khác.",
+                    "shortNameDuplicate": "Chữ viết tắt này đã được sử dụng.",
                     "shortNameFirstKey": "Bắt đầu bằng ký tự tiếng Nhật, chữ cái Latinh, số hoặc ký hiệu như -, ., _.",
-                    "shortNameLength": "Sử dụng tối đa 2 ký tự không có dấu cách.",
+                    "shortNameLength": "Sử dụng tối đa 3 ký tự không có dấu cách.",
                     "shortNameRequired": "Nhập một từ viết nghỉ.",
                     "timeFormat": "Sử dụng định dạng thời gian 00:00.",
                     "timeRequired": "Nhập thời gian.",

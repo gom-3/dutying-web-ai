@@ -29,6 +29,7 @@ const mockParseOnboardingWardExcel = vi.fn();
 const mockSearchHospitals = vi.fn();
 
 let latestSavedDraftPayload: unknown = null;
+let translationLanguage: 'ko' | 'ja' = 'ko';
 
 const render = (element: ReactElement) =>
     renderWithQueryClient(<MemoryRouter initialEntries={['/onboarding/ward-create']}>{element}</MemoryRouter>);
@@ -114,13 +115,13 @@ vi.mock('@/features/auth', () => ({
 }));
 
 vi.mock('@/shared/hook/use-typed-translation', async () => {
-    const {ko} = await vi.importActual<typeof I18nResourcesModule>('@/shared/i18n/resources.generated');
+    const resources = await vi.importActual<typeof I18nResourcesModule>('@/shared/i18n/resources.generated');
     const getCatalogValue = (key: string) => {
         const value = key.split('.').reduce<unknown>((current, part) => {
             if (!current || typeof current !== 'object') return undefined;
 
             return (current as Record<string, unknown>)[part];
-        }, ko);
+        }, resources[translationLanguage]);
 
         return typeof value === 'string' ? value : undefined;
     };
@@ -348,6 +349,7 @@ describe('OnboardingWardCreatePage', () => {
         mockParseOnboardingWardExcel.mockReset();
         mockSearchHospitals.mockReset().mockResolvedValue([]);
         latestSavedDraftPayload = null;
+        translationLanguage = 'ko';
         window.localStorage.clear();
         window.sessionStorage.clear();
         document.getElementById('tutorial')?.remove();
@@ -1415,6 +1417,17 @@ describe('OnboardingWardCreatePage', () => {
         expect(screen.queryByDisplayValue('E')).not.toBeInTheDocument();
     });
 
+    it('uses dark gray for OFF even when the roster has no slash code', async () => {
+        await renderScheduleReviewStep();
+
+        fireEvent.paste(screen.getByLabelText('1행 간호사 이름'), {
+            clipboardData: {getData: () => '김하늘\tD\tOFF'},
+        });
+
+        expect(screen.getByLabelText('1행 2일 근무').style.backgroundColor).toBe('rgb(85, 90, 100)');
+        expect(screen.getByLabelText('1행 2일 근무').style.color).toBe('rgb(255, 255, 255)');
+    });
+
     it('uses fixed D/E/N/O colors, stable custom pastel colors, and fixed dark gray for slash', async () => {
         await renderScheduleReviewStep();
 
@@ -1772,6 +1785,22 @@ describe('OnboardingWardCreatePage', () => {
         expect(toastError).toHaveBeenCalledWith(expect.stringContaining('다음 유형을 추가해 주세요'));
     });
 
+    it('allows distinct abbreviations sharing a first character on the shift type step', async () => {
+        const user = userEvent.setup();
+
+        render(<OnboardingWardCreatePage />);
+        await moveToShiftTypeStep(user);
+
+        const input = screen.getAllByPlaceholderText('-')[1] as HTMLInputElement;
+
+        await user.clear(input);
+        await user.type(input, 'D1');
+
+        expect(input).toHaveValue('D1');
+        expect(screen.queryByText('같은 약자가 이미 있어요.')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', {name: '다음'})).toHaveAttribute('aria-disabled', 'false');
+    });
+
     it('disables next in step 3 when shift abbreviations are duplicated', async () => {
         const user = userEvent.setup();
 
@@ -1784,7 +1813,7 @@ describe('OnboardingWardCreatePage', () => {
         await user.clear(shiftShortNameInputs[1] as HTMLInputElement);
         await user.type(shiftShortNameInputs[1] as HTMLInputElement, 'D');
 
-        expect(screen.getAllByText('약자 첫 글자가 겹쳐요. 첫 글자를 바꿔 주세요.')).toHaveLength(2);
+        expect(screen.getAllByText('같은 약자가 이미 있어요.')).toHaveLength(2);
         expect(screen.getByRole('button', {name: '다음'})).toHaveAttribute('aria-disabled', 'true');
     });
 
@@ -1936,24 +1965,62 @@ describe('OnboardingWardCreatePage', () => {
         expect(screen.getByRole('button', {name: '다음'})).toHaveAttribute('aria-disabled', 'true');
     });
 
-    it('prevents adding more than 10 shift types', async () => {
+    it.each([
+        {language: 'ko' as const, addLabel: '근무 유형 추가하기', namePlaceholder: '근무명'},
+        {language: 'ja' as const, addLabel: '勤務区分を追加', namePlaceholder: '勤務名'},
+    ])('adds and edits the eleventh and twelfth shift types in $language', async ({language, addLabel, namePlaceholder}) => {
         const user = userEvent.setup();
+        const initial = createInitialDraft();
+        const draft = {
+            ...initial,
+            hospitalName: TEST_HOSPITAL_NAME,
+            wardName: TEST_WARD_NAME,
+            shiftTypes: [
+                ...initial.shiftTypes,
+                ...Array.from({length: 10 - initial.shiftTypes.length}, (_, index) => ({
+                    ...initial.shiftTypes[0]!,
+                    id: `restored-custom-${index}`,
+                    shortName: `X${index}`,
+                    name: `既存勤務${index}`,
+                    isDefault: false,
+                    classification: 'OTHER_WORK' as const,
+                    rotationSystem: 'NONE' as const,
+                    autoSeeded: false,
+                })),
+            ],
+        };
 
+        translationLanguage = language;
+        latestSavedDraftPayload = {
+            flowVersion: 2,
+            draft: goToStep(draft, 4),
+            draftWardId: 10,
+            selectedTeamId: draft.teams[0]!.id,
+            sortMode: 'manual',
+        };
         render(<OnboardingWardCreatePage />);
 
-        await moveToShiftTypeStep(user);
-
-        const addShiftButton = screen.getByRole('button', {name: '근무 유형 추가하기'});
-
-        for (let index = 0; index < 6; index += 1) {
-            await user.click(addShiftButton);
-        }
+        const addShiftButton = await screen.findByRole('button', {name: addLabel});
 
         expect(screen.getAllByPlaceholderText('-')).toHaveLength(10);
-
         await user.click(addShiftButton);
+        expect(screen.getAllByPlaceholderText('-')).toHaveLength(11);
+        await user.click(addShiftButton);
+        expect(screen.getAllByPlaceholderText('-')).toHaveLength(12);
 
-        expect(screen.getAllByPlaceholderText('-')).toHaveLength(10);
+        const shortNames = screen.getAllByPlaceholderText('-');
+        const names = screen.getAllByPlaceholderText(namePlaceholder);
+
+        fireEvent.change(shortNames[10]!, {target: {value: '早出1'}});
+        fireEvent.change(names[10]!, {target: {value: '早出勤務1'}});
+        fireEvent.change(shortNames[11]!, {target: {value: '早出2'}});
+        fireEvent.change(names[11]!, {target: {value: '早出勤務2'}});
+
+        expect(shortNames[10]).toHaveValue('早出1');
+        expect(shortNames[11]).toHaveValue('早出2');
+        expect(names[10]).toHaveValue('早出勤務1');
+        expect(names[11]).toHaveValue('早出勤務2');
+        expect(toastError).not.toHaveBeenCalled();
     });
 
     it('removes empty teams before completion instead of blocking submit', async () => {

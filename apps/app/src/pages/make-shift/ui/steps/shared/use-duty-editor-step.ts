@@ -314,7 +314,6 @@ export function useDutyEditorStep({
     const commands = useShiftEditorCommands();
     const editorRef = useRef<HTMLDivElement>(null);
     const workKeyMap = useMemo(() => buildWorkKeyMap(dutyQuery.data), [dutyQuery.data]);
-    const {onKeyDown, onPasteCapture} = useShiftEditorKeyBindings({workKeyMap, disabled: editorInputDisabled});
     const {violationMap, teamViolations} = useViolationMap(editorDoc);
     const hydratedContextKeyRef = useRef<string | null>(null);
     const initialHydrationDoneRef = useRef(false);
@@ -336,6 +335,11 @@ export function useDutyEditorStep({
         !isWaitingForEditorSources &&
         hydratedEditorContextKey !== currentContextKey;
     const isHydratingEditor = isWaitingForEditorSources || isAwaitingEditorHydration;
+    const {onKeyDown, onPasteCapture, workInput} = useShiftEditorKeyBindings({
+        workKeyMap,
+        disabled: editorInputDisabled || isHydratingEditor || hasEditorSourceError,
+        contextKey: currentContextKey,
+    });
     const retryEditorSources = () =>
         Promise.all([dutyQuery.refetch(), workspaceQuery.refetch(), ...(needsLegacyPreviousQuery ? [previousDutyQuery.refetch()] : [])]);
 
@@ -555,6 +559,7 @@ export function useDutyEditorStep({
         editorRef,
         onKeyDown,
         onPasteCapture,
+        workInput,
         violationMap,
         teamViolations,
         focusEditor,

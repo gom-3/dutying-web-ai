@@ -61,6 +61,15 @@ const hiddenRule = {
 };
 const editorProps = {wardId: 1, shiftTeamId: 10, shiftTeams: [], year: 2026, month: 6, variant: 'dialog' as const};
 const clients: QueryClient[] = [];
+const errorTranslations = [
+    ['ko', '다시 시도', '조건은 저장됐어요. 다시 확인해 주세요.'],
+    ['en', 'Retry', 'Conditions were saved. Check again.'],
+    ['ja', '再試行', '条件を保存しました。もう一度確認してください。'],
+    ['zh', '再试一次', '条件已保存，请重新确认。'],
+    ['zh-TW', '再試一次', '條件已儲存，請重新確認。'],
+    ['th', 'ลองอีกครั้ง', 'บันทึกเงื่อนไขแล้ว โปรดตรวจสอบอีกครั้ง'],
+    ['vi', 'Thử lại', 'Đã lưu điều kiện. Vui lòng kiểm tra lại.'],
+] as const;
 
 function renderEditor(element: ReactElement) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}, mutations: {retry: false}}});
@@ -438,7 +447,23 @@ describe('Constraints dialog editor', () => {
         ]);
     });
 
-    it('retries only context refresh when the PUT succeeded but onApplied failed', async () => {
+    it.each(errorTranslations)('localizes failed rule loading and retry in %s', async (language, retry) => {
+        await i18n.changeLanguage(language);
+        api.getShiftConstraintRules.mockRejectedValueOnce(new Error('network error'));
+        const stateChanged = vi.fn();
+
+        renderEditor(<Constraints {...editorProps} onEditorStateChange={stateChanged} />);
+        const retryButton = await screen.findByRole('button', {name: retry});
+
+        expect(retryButton).toBeVisible();
+        await userEvent.click(retryButton);
+        await ready(stateChanged);
+        expect(api.getShiftConstraintRules).toHaveBeenCalledTimes(2);
+        expect(api.updateShiftConstraintRules).not.toHaveBeenCalled();
+    });
+
+    it.each(errorTranslations)('retries only context refresh after a saved PUT failure in %s', async (language, _retry, message) => {
+        await i18n.changeLanguage(language);
         const ref = createRef<TConstraintsEditorHandle>();
         const stateChanged = vi.fn();
         const onApplied = vi.fn().mockRejectedValueOnce(new Error('context refresh failed')).mockResolvedValueOnce(undefined);
@@ -451,6 +476,7 @@ describe('Constraints dialog editor', () => {
         expect(await apply(ref)).toBe(false);
         expect(api.updateShiftConstraintRules).toHaveBeenCalledOnce();
         expect(latestState(stateChanged)).toMatchObject({dirty: false, refreshPending: true, saving: false});
+        expect(screen.getByRole('alert')).toHaveTextContent(message);
         expect(await apply(ref)).toBe(true);
         expect(api.updateShiftConstraintRules).toHaveBeenCalledOnce();
         expect(onApplied).toHaveBeenCalledTimes(2);

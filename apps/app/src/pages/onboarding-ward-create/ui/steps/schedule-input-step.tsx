@@ -19,13 +19,16 @@ import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {getLocaleForLanguage} from '@/shared/i18n/locale';
 import {getDivisionCustomName} from '@/shared/lib/division-label';
 import {NURSE_NAME_MAX_LENGTH, sanitizeNurseNameInput} from '@/shared/lib/nurse-name';
+import {getShiftCodeTextSize} from '@/shared/lib/shift-code-text-size';
 import {
     assignImportedShiftColors,
     getAvailableOnboardingShiftColor,
     getDefaultShiftTypeColor,
     groupItemsByDivision,
+    isOnboardingDarkOffShiftCode,
     isOnboardingShiftMappingResolved,
     normalizeOnboardingShiftCode,
+    ONBOARDING_OFF_COLOR_WORDS,
     SCHEDULE_SLASH_COLOR,
     type TOnboardingNurseDraft,
     type TOnboardingScheduleRowDraft,
@@ -133,7 +136,7 @@ const SHIFT_TERM_TEXT_COLOR = '#384255';
 const FIXED_SHIFT_TEXT_COLOR = '#FFFFFF';
 const CORE_SHIFT_TERMS = new Set(['D', 'E', 'N', 'O']);
 const SYMBOL_OFF_SHIFT_TERMS = new Set(['/', '-']);
-const OFF_SHIFT_TERMS = new Set(['OFF', '\uC624\uD504', '\uD734', '\uD734\uBB34']);
+const OFF_SHIFT_TERMS = new Set<string>(ONBOARDING_OFF_COLOR_WORDS);
 const getMonthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
 const getDaysInMonth = (year: number, month: number) => new Date(year, month, 0).getDate();
 const RECENT_SCHEDULE_LABEL = '\uCD5C\uADFC \uADFC\uBB34\uD45C';
@@ -246,7 +249,10 @@ const getCanonicalShiftColorTerm = (value: string) => {
 const isCoreShiftTerm = (value: string) => CORE_SHIFT_TERMS.has(getCanonicalShiftColorTerm(value));
 const getScheduleShiftColors = (value: string, termColorMap: ReadonlyMap<string, string>) => {
     const term = getCanonicalShiftColorTerm(value);
-    const backgroundColor = termColorMap.get(value) ?? termColorMap.get(term) ?? FALLBACK_SHIFT_COLOR;
+    const backgroundColor =
+        termColorMap.get(value) ??
+        termColorMap.get(normalizeShiftCode(value)) ??
+        (isOnboardingDarkOffShiftCode(value) ? SCHEDULE_SLASH_COLOR : (termColorMap.get(term) ?? FALLBACK_SHIFT_COLOR));
     const isCoreColor = CORE_SHIFT_TERMS.has(term) && termColorMap.get(term) === backgroundColor;
 
     return {
@@ -319,7 +325,7 @@ const buildShiftTermColorMap = (shiftTypes: TOnboardingWardDraft['shiftTypes'], 
         }
     });
 
-    const offColor = termColorMap.get('O') ?? getDefaultShiftTypeColor('O', 3);
+    const offColor = shiftTypes.find((type) => type.shortName === 'O' && type.isColorCustomized)?.color ?? SCHEDULE_SLASH_COLOR;
 
     OFF_SHIFT_TERMS.forEach((term) => setTermColor(term, offColor));
     SYMBOL_OFF_SHIFT_TERMS.forEach((term) => setTermColor(term, SCHEDULE_SLASH_COLOR));
@@ -1672,7 +1678,7 @@ function ShiftCell({
             }}
             onDoubleClick={() => onFocusCell(rowIndex, colIndex, true)}
         >
-            <span className={cn(SHIFT_BADGE_CELL_WRAP, 'group/shift-code')}>
+            <span className={cn(SHIFT_BADGE_CELL_WRAP, 'group/shift-code', Array.from(value).length === 3 && '@container w-full max-w-8')}>
                 <input
                     ref={(element) => {
                         inputRefByCell.current[`${rowIndex}:${colIndex}`] = element;
@@ -1683,7 +1689,7 @@ function ShiftCell({
                     title={value || undefined}
                     maxLength={Math.max(MAX_SHIFT_CELL_LENGTH, value.length)}
                     className={cn(SHIFT_INPUT_CLASS, isActive && 'outline outline-2 outline-main-1')}
-                    style={getScheduleShiftColors(value, termColorMap)}
+                    style={{...getScheduleShiftColors(value, termColorMap), fontSize: getShiftCodeTextSize(value)}}
                     onFocus={() => {
                         onShowSelection();
                         onSetSelection({start: cell, end: cell});

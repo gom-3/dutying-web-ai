@@ -1,5 +1,5 @@
 import {v4 as uuidv4} from 'uuid';
-import {getShiftShortNameEntryKey} from '@/shared/lib/shift-short-name';
+import {getShiftShortNameValueKey} from '@/shared/lib/shift-short-name';
 import {applyParsedWardData, type TOnboardingParsedWardData} from './adapter';
 import {
     assignImportedShiftColors,
@@ -9,6 +9,7 @@ import {
     ensureOnboardingAnnualLeave,
     getScheduleInputDraft,
     getScheduleMonthKey,
+    getScheduleSourceCodes,
     isOnboardingShiftTypeActive,
     normalizeNurseNameForRequest,
     normalizeOnboardingShiftCode,
@@ -94,7 +95,7 @@ function restoreDefaultShiftTypes(draft: TOnboardingWardDraft, labels?: TOnboard
         const hasEquivalent = shiftTypes.some(
             (existing) =>
                 existing.id === type.id ||
-                getShiftShortNameEntryKey(existing.shortName) === getShiftShortNameEntryKey(type.shortName) ||
+                getShiftShortNameValueKey(existing.shortName) === getShiftShortNameValueKey(type.shortName) ||
                 (isOnboardingShiftTypeActive(existing) &&
                     existing.classification === type.classification &&
                     resolveOnboardingRotationSystem(existing) === resolveOnboardingRotationSystem(type)),
@@ -128,9 +129,7 @@ function writeSchedule(
     const monthKey = getScheduleMonthKey(schedule.year, schedule.month);
     const previous = getMonth(source, teamId, schedule);
     const scheduleInputs = {...source.scheduleInputs, [teamId]: {...source.scheduleInputs[teamId], [monthKey]: schedule}};
-    const rawCodes = new Set(
-        [...source.shiftTypes, ...draft.shiftTypes, ...addedTypes].flatMap((type) => (type.importedCode ? [type.importedCode] : [])),
-    );
+    const rawCodes = getScheduleSourceCodes([...source.shiftTypes, ...draft.shiftTypes, ...addedTypes]);
     const datePrefix = `${monthKey}-`;
     const shiftsByNurse = new Map<string, TOnboardingNurseDraft['initialShifts']>();
     const changedDatesByNurse = new Map<string, Set<string>>();
@@ -349,7 +348,7 @@ function getIncomingShiftTypes(
 // Drafts imported with only known codes can still be waiting for server preview. Once a raw
 // symbol is present that preview is skipped, so retain every earlier grid cell locally.
 function fillMissingInitialShifts(draft: TOnboardingWardDraft) {
-    const rawCodes = new Set(getScheduleInputDraft(draft).shiftTypes.flatMap((type) => (type.importedCode ? [type.importedCode] : [])));
+    const rawCodes = getScheduleSourceCodes(getScheduleInputDraft(draft).shiftTypes);
     const nurses = new Map(draft.nurses.map((nurse) => [nurse.id, nurse]));
     const additions = new Map<string, Map<string, string>>();
 

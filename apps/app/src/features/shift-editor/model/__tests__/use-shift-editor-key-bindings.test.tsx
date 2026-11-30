@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {renderHook} from '@/shared/util/test-utils';
+import {act, renderHook} from '@/shared/util/test-utils';
 import type {TClipboardPayload} from '../types';
 import {useShiftEditorKeyBindings} from '../use-shift-editor-key-bindings';
 
@@ -97,6 +97,180 @@ describe('useShiftEditorKeyBindings', () => {
 
         expect(event.preventDefault).toHaveBeenCalled();
         expect(commands.moveSelection).toHaveBeenCalledWith('right', true, true);
+    });
+
+    it('keeps an exact one-letter shift pending when it is also a prefix and accepts its full two-letter alternative', async () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D', 'D2']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('D')));
+        expect(result.current.workInput.pending).toMatchObject({query: 'd', candidates: ['D', 'D1', 'D2'], activeIndex: 0});
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+        expect(commands.moveSelection).not.toHaveBeenCalled();
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('２')));
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith('D2');
+        expect(commands.moveSelection).toHaveBeenCalledExactlyOnceWith('right', false, false);
+        expect(result.current.workInput.pending).toBeNull();
+    });
+
+    it('keeps a two-character code pending while three-character extensions remain available', async () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D10', 'D11']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent('1')));
+        expect(result.current.workInput.pending).toMatchObject({query: 'd1', candidates: ['D1', 'D10', 'D11'], activeIndex: 0});
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('０')));
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith('D10');
+        expect(commands.moveSelection).toHaveBeenCalledExactlyOnceWith('right', false, false);
+    });
+
+    it.each(['Enter', 'Tab'])('confirms D1 explicitly without committing its D10 extension using %s', async (key) => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D10']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent('1')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent(key)));
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith('D1');
+    });
+
+    it('waits for the complete three-character Japanese code during composition', () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {早: ['早出', '早出1']}}));
+
+        act(() => result.current.workInput.onTextInput('早出'));
+        expect(result.current.workInput.pending?.candidates).toEqual(['早出', '早出1']);
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+        act(() => result.current.workInput.onTextInput('早出1'));
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith('早出1');
+    });
+
+    it.each(['Enter', 'Tab'])('confirms an explicitly typed full one-letter code with %s', async (key) => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D', 'D1']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent(key)));
+
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith('D');
+        expect(result.current.workInput.pending).toBeNull();
+    });
+
+    it('requires choosing a candidate when the typed prefix has no full match and keeps Tab navigation', async () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D2']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent('Enter')));
+
+        expect(result.current.workInput.pending?.activeIndex).toBe(-1);
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('Tab')));
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+        expect(commands.moveSelection).toHaveBeenCalledExactlyOnceWith('right', false, false);
+        expect(result.current.workInput.pending).toBeNull();
+    });
+
+    it('chooses with arrows and confirms Shift+Tab to the previous cell without writing during navigation', async () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D2']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent('ArrowDown')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent('ArrowDown')));
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+        expect(commands.moveSelection).not.toHaveBeenCalled();
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('Tab', {shiftKey: true})));
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith('D2');
+        expect(commands.moveSelection).toHaveBeenCalledExactlyOnceWith('left', false, false);
+    });
+
+    it('cancels invalid queries without clearing the existing value and edits the pending buffer with Backspace', async () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D2']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        await act(() => result.current.onKeyDown(createKeyboardEvent('x')));
+        expect(result.current.workInput.pending?.candidates).toEqual([]);
+        await act(() => result.current.onKeyDown(createKeyboardEvent('Backspace')));
+        expect(result.current.workInput.pending?.candidates).toEqual(['D1', 'D2']);
+        await act(() => result.current.onKeyDown(createKeyboardEvent('Escape')));
+
+        expect(result.current.workInput.pending).toBeNull();
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+        expect(commands.clearSelectionCells).not.toHaveBeenCalled();
+    });
+
+    it('uses completed Japanese composition text and ignores composing Enter and repeated shortcut keydown', async () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {日: ['日勤', '日短']}}));
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('Enter', {isComposing: true})));
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+
+        act(() => result.current.workInput.onTextInput('日'));
+        await act(() => result.current.onKeyDown(createKeyboardEvent('日', {repeat: true})));
+        expect(result.current.workInput.pending?.query).toBe('日');
+        act(() => result.current.workInput.onTextInput('日短'));
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith('日短');
+    });
+
+    it('cancels a pending choice when disabled or when the catalogue changes', async () => {
+        const {result, rerender} = renderHook(({disabled, workKeyMap}) => useShiftEditorKeyBindings({disabled, workKeyMap}), {
+            initialProps: {disabled: false, workKeyMap: {d: ['D1', 'D2']}},
+        });
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        rerender({disabled: true, workKeyMap: {d: ['D1', 'D2']}});
+        expect(result.current.workInput.pending).toBeNull();
+        act(() => result.current.workInput.choose('D1'));
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+
+        rerender({disabled: false, workKeyMap: {d: ['D1', 'D2']}});
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        rerender({disabled: false, workKeyMap: {d: ['D2']}});
+        expect(result.current.workInput.pending).toBeNull();
+    });
+
+    it('preserves Korean composition shortcuts and pastes only full-code matches from a native input', async () => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D2'], 日: ['日勤', '日短']}}));
+
+        act(() => result.current.workInput.onTextInput('ㅇ'));
+        expect(result.current.workInput.pending?.candidates).toEqual(['D1', 'D2']);
+
+        const input = document.createElement('input');
+
+        input.setAttribute('data-shift-work-input', '');
+        const event = {...createPasteEvent('Ｄ２\td1\tD\t日短'), target: input};
+
+        act(() => result.current.onPasteCapture(event));
+        expect(commands.paste).toHaveBeenCalledExactlyOnceWith({width: 4, height: 1, cells: [['D2', 'D1', 'D', '日短']]});
+        expect(result.current.workInput.pending).toBeNull();
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [{r: 'OFF'}, 'OFF'],
+        [{r: null}, null],
+    ])('preserves injected scalar alias maps during Korean composition: %j', (workKeyMap, value) => {
+        const {result} = renderHook(() => useShiftEditorKeyBindings({workKeyMap}));
+
+        act(() => result.current.workInput.onTextInput('ㄱ'));
+
+        expect(commands.setSelectionValue).toHaveBeenCalledExactlyOnceWith(value);
+        expect(commands.moveSelection).toHaveBeenCalledExactlyOnceWith('right', false, false);
+        expect(result.current.workInput.pending).toBeNull();
+    });
+
+    it('cancels a pending candidate immediately when changing the schedule context', async () => {
+        const {result, rerender} = renderHook(({contextKey}) => useShiftEditorKeyBindings({workKeyMap: {d: ['D1', 'D2']}, contextKey}), {
+            initialProps: {contextKey: 'ward:teamA:2026:11'},
+        });
+
+        await act(() => result.current.onKeyDown(createKeyboardEvent('d')));
+        const staleChoice = result.current.workInput.choose;
+
+        rerender({contextKey: 'ward:teamB:2026:11'});
+        expect(result.current.workInput.pending).toBeNull();
+        act(() => staleChoice('D1'));
+        expect(commands.setSelectionValue).not.toHaveBeenCalled();
     });
 
     it('handles select-all, undo/redo, and delete shortcuts', async () => {

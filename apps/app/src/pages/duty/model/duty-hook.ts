@@ -126,7 +126,11 @@ export function useDutyHook() {
         refetchOnWindowFocus: false,
     });
     const workKeyMap = useMemo(() => buildWorkKeyMap(shift ?? undefined), [shift]);
-    const {onKeyDown, onPasteCapture} = useShiftEditorKeyBindings({workKeyMap});
+    const {onKeyDown, onPasteCapture, workInput} = useShiftEditorKeyBindings({
+        workKeyMap,
+        disabled: readonly,
+        contextKey: `${wardId ?? 'none'}:${currentShiftTeamId ?? 'none'}:${year}:${month}`,
+    });
     const {isExporting: isExportingExcel, exportExcel} = useShiftExcelExport({
         month,
         shift,
@@ -355,6 +359,7 @@ export function useDutyHook() {
             retry: handleRetry,
             onKeyDown,
             onPasteCapture,
+            workInput,
         },
     };
 }

@@ -272,7 +272,9 @@ export const annualLeaveKo = {
     },
 };
 
-export const annualLeaveEn = {
+export type TAnnualLeaveTranslations = typeof annualLeaveKo;
+
+export const annualLeaveEn: TAnnualLeaveTranslations = {
     bulkDeduct: {
         title: 'Remove leave in bulk',
         hint: 'Remove days from each selected person’s remaining leave. Used leave stays unchanged.',
@@ -421,7 +423,7 @@ export const annualLeaveEn = {
     confirmed: 'Confirmed schedule',
     calculating: 'Calculating…',
     manage: 'Open annual leave settings',
-    negative: 'Allocated leave exceeds registered days. Check whether advance leave is approved.',
+    negative: 'Allocated leave exceeds registered days. Check for leave taken in advance.',
     method: 'What would you like to change?',
     initialize: 'Enter remaining leave',
     GRANT: 'Add leave',
@@ -430,6 +432,7 @@ export const annualLeaveEn = {
     SET_BALANCE: 'Adjust remaining leave',
     DAY_USAGE: 'Leave for a specific date',
     REVERT: 'Reverse record',
+    PREVIOUS_USAGE: 'Record previous usage',
     OPENING: 'Opening days',
     SCHEDULE: 'Schedule update',
     CONTROL: 'Settings record',

@@ -51,6 +51,7 @@ import {
     getScheduleMonthKey,
     getStepValidation,
     getScheduleInputDraft,
+    getScheduleSourceCodes,
     goNextStep as goNextStepDraft,
     goPreviousStep as goPreviousStepDraft,
     hasScheduleInputDraft,
@@ -79,7 +80,7 @@ import {
 } from './draft';
 import {applyRosterAvailability} from './nurse-availability';
 import {withOnboardingEdit, withOnboardingImport, normalizeOnboardingSignals} from './onboarding-measurement';
-import {applyPhotoBatchPage, type TPendingPhotoAppend, type TPhotoAppendInput} from './onboarding-photo-batch';
+import {applyPhotoBatchPage, orderPhotoBatchDraft, type TPendingPhotoAppend, type TPhotoAppendInput} from './onboarding-photo-batch';
 import {prepareOnboardingPhoto} from './prepare-onboarding-photo';
 import {prepareOnboardingPhotoAppend, replaceOnboardingScheduleCode, resetOnboardingScheduleMonth} from './schedule-import-recovery';
 import {normalizeOnboardingScheduleFile, parseOnboardingScheduleTemplate} from './schedule-template-parser';
@@ -105,9 +106,11 @@ export type TOnboardingPhotoBatchProgress = {
     applied: number;
     failures: {fileName: string; message: string}[];
 };
-type TPhotoPage = {file: File; parsed?: TOnboardingParseDraftInjection};
+type TPhotoPage = {file: File; parsed?: TOnboardingParseDraftInjection; nurseIds?: string[]};
 type TPhotoBatch = {
     total: number;
+    pages: TPhotoPage[];
+    existingNurseIds: string[];
     hasUnidentifiedTeam?: boolean;
     year: number;
     month: number;
@@ -1222,7 +1225,8 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
         if (
             (draft.scheduleInputState?.initialized && !draft.scheduleInputState.needsImport && !draft.scheduleInputState.replaceOnEntry) ||
-            inputDraft.shiftTypes.some((type) => type.importedCode)
+            inputDraft.shiftTypes.some((type) => type.importedCode) ||
+            getScheduleSourceCodes(inputDraft.shiftTypes).has('OFF')
         ) {
             return saveAndReloadDraft(goNextStepDraft(draft));
         }
@@ -2040,7 +2044,13 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
                     if (latestDraftRef.current !== current) continue;
 
-                    const next = withOnboardingImport(result.draft, 'PHOTO');
+                    const nurseIds = [
+                        ...session.existingNurseIds,
+                        ...session.pages.flatMap((sourcePage) => (sourcePage === page ? result.nurseIds : (sourcePage.nurseIds ?? []))),
+                    ];
+                    const next = withOnboardingImport(orderPhotoBatchDraft(result.draft, nurseIds, session.year, session.month), 'PHOTO');
+
+                    page.nurseIds = result.nurseIds;
 
                     latestDraftRef.current = next;
                     markDraftTouched();
@@ -2114,14 +2124,22 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
             return false;
         }
 
-        const session: TPhotoBatch = {total: files.length, year, month, appendTeamId, applied: 0, busy: false, failedPages: []};
+        const pages = files.map((file) => ({file}));
+        const session: TPhotoBatch = {
+            total: files.length,
+            pages,
+            existingNurseIds: appendTeamId ? latestDraftRef.current.nurses.map((nurse) => nurse.id) : [],
+            year,
+            month,
+            appendTeamId,
+            applied: 0,
+            busy: false,
+            failedPages: [],
+        };
 
         photoBatchRef.current = session;
 
-        return runPhotoBatch(
-            session,
-            files.map((file) => ({file})),
-        );
+        return runPhotoBatch(session, pages);
     };
     const retryPhotoBatch = () => {
         const session = photoBatchRef.current;

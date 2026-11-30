@@ -80,6 +80,10 @@ export const aiAdjustJa = {
             '{{date}}・{{shift}}：固定した勤務を維持すると、指定した対象から割り当てられるのは最大{{maximum}}人です。指定人数はちょうど{{minimum}}人です。この日の人数条件をどう変更しますか？',
         monthlyShiftBoundsConflict:
             '同じ月に最低{{minimum}}回と最大{{maximum}}回を同時に満たせません。月間勤務回数のどちらの条件を変更しますか？',
+        scopedMonthlyRestTargetConflict:
+            '{{name}}：指定範囲外の勤務を維持すると、休みは最大{{available}}日です。必要な休みは最低{{minimum}}日です。編集範囲を広げますか、それとも月の休み目標を見直しますか？',
+        monthlyRestTargetConflict:
+            '{{name}}：固定の勤務を維持すると、今月の休日は最大{{available}}日となり、最低{{minimum}}日の条件を満たせません。月間休日の目標と固定の勤務を確認してください。',
         monthlyRestTargetStaffingShortfall:
             '対象の看護師{{groupCount}}人の月間休日目標を維持すると、勤務は最大{{maximum}}回までです。指定の人員を満たすには最低{{required}}回必要なため、{{shortage}}回不足します。',
         staffingConflict: '{{date}}・{{shift}}：同じ対象に最低{{minimum}}名と最大{{maximum}}名が同時に指定されています。',
