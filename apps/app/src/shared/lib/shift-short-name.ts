@@ -1,6 +1,6 @@
 import {normalizeInputWidth} from './input-width';
 
-export const SHIFT_SHORT_NAME_MAX_LENGTH = 2;
+export const SHIFT_SHORT_NAME_MAX_LENGTH = 3;
 
 const SHIFT_SHORT_NAME_ENTRY_KEY_REGEX = /^[!-~ⓓⓝ\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]$/u;
 
@@ -28,7 +28,8 @@ export function getShiftShortNameEntryKey(value: string) {
 }
 
 export function getShiftShortNameValueKey(value: string) {
-    return normalizeShiftShortNameInput(value.trim());
+    // Stored codes may predate the input length limit, so compare their complete value.
+    return uppercaseAscii(normalizeInputWidth(value)).replace(/\s/g, '');
 }
 
 export function hasInvalidShiftShortNameEntryKey(value: string) {

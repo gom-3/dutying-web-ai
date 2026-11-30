@@ -12,6 +12,7 @@ import {
     DEFAULT_SHIFT_TYPE_COLORS,
     deleteTeamDraft,
     deleteShiftTypeDraft,
+    ensureOnboardingAnnualLeave,
     getOnboardingInitialScheduleTarget,
     getOnboardingInitialScheduleTargets,
     getStepValidation,
@@ -507,7 +508,7 @@ describe('OnboardingWardCreatePage model', () => {
         expect(canGoNext(duplicateDraft)).toBe(false);
     });
 
-    it('blocks shift short names that share the same keyboard entry key', () => {
+    it('allows shift short names that share the same keyboard entry key', () => {
         const initialDraft = createInitialDraft();
         const firstShift = initialDraft.shiftTypes[0];
         const secondShift = initialDraft.shiftTypes[1];
@@ -529,16 +530,38 @@ describe('OnboardingWardCreatePage model', () => {
         );
         const validation = getStepValidation(duplicateDraft, 4);
 
-        expect(validation.issues).toEqual(
-            expect.arrayContaining([
-                {code: 'duplicate-shift-short-name', step: 4, targetId: firstShift.id},
-                {code: 'duplicate-shift-short-name', step: 4, targetId: secondShift.id},
-            ]),
-        );
-        expect(canGoNext(duplicateDraft)).toBe(false);
+        expect(validation.issues).not.toContainEqual(expect.objectContaining({code: 'duplicate-shift-short-name'}));
+        expect(canGoNext(duplicateDraft)).toBe(true);
     });
 
-    it('allows two-character keyboard abbreviations and blocks invalid first keys', () => {
+    it.each([
+        {existingCode: 'A1', expectedAnnualLeave: 'A'},
+        {existingCode: 'A', expectedAnnualLeave: 'L'},
+    ])('reserves complete existing codes when restoring annual leave: $existingCode', ({existingCode, expectedAnnualLeave}) => {
+        const initial = createInitialDraft();
+        const customShift = {
+            ...initial.shiftTypes[0]!,
+            id: 'custom-shift',
+            name: 'Custom',
+            shortName: existingCode,
+            classification: 'OTHER_WORK' as const,
+            rotationSystem: 'NONE' as const,
+            autoSeeded: false,
+        };
+        const initialShifts = [{date: '2026-11-01', shiftShortName: existingCode}];
+        const draft = {
+            ...initial,
+            shiftTypes: [...initial.shiftTypes.filter((shift) => shift.classification !== 'ANNUAL_LEAVE'), customShift],
+            nurses: initial.nurses.map((nurse) => ({...nurse, initialShifts})),
+        };
+        const restored = ensureOnboardingAnnualLeave(draft);
+
+        expect(restored.shiftTypes.find((shift) => shift.classification === 'ANNUAL_LEAVE')?.shortName).toBe(expectedAnnualLeave);
+        expect(restored.shiftTypes.find((shift) => shift.id === customShift.id)).toEqual(customShift);
+        expect(restored.nurses.map((nurse) => nurse.initialShifts)).toEqual(draft.nurses.map((nurse) => nurse.initialShifts));
+    });
+
+    it('allows three-character keyboard abbreviations and blocks invalid first keys', () => {
         const initialDraft = createInitialDraft();
         const firstShift = initialDraft.shiftTypes[0];
 
@@ -552,7 +575,7 @@ describe('OnboardingWardCreatePage model', () => {
                 currentStep: 4,
             },
             firstShift.id,
-            {shortName: '_1'},
+            {shortName: '_10'},
         );
 
         expect(getStepValidation(symbolDraft, 4).issues).not.toEqual(
@@ -565,27 +588,146 @@ describe('OnboardingWardCreatePage model', () => {
             expect.arrayContaining([{code: 'invalid-shift-short-name', step: 4, targetId: firstShift.id}]),
         );
 
-        const tooLongDraft = updateShiftTypeDraft(symbolDraft, firstShift.id, {shortName: 'ABC'});
+        const tooLongDraft = updateShiftTypeDraft(symbolDraft, firstShift.id, {shortName: 'ABCD'});
 
         expect(getStepValidation(tooLongDraft, 4).issues).toEqual(
             expect.arrayContaining([{code: 'invalid-shift-short-name', step: 4, targetId: firstShift.id}]),
         );
     });
 
-    it('limits shift types to the maximum count', () => {
-        const draft = createInitialDraft();
+    it('preserves an explicitly configured OFF abbreviation through edits and final payloads', () => {
+        const initial = createInitialDraft();
+        const teamId = initial.teams[0]!.id;
+        const off = initial.shiftTypes.find((type) => type.classification === 'OFF')!;
+        const schedule = {
+            year: 2026,
+            month: 11,
+            rows: [{id: 'row', nurseId: null, name: '佐藤 美咲', divisionNum: 1, shifts: {'1': 'O', '2': 'D'}}],
+        };
+        const entered = applyScheduleInputDraft(initial, teamId, schedule);
+        const renamed = updateShiftTypeDraft(entered, off.id, {shortName: 'OFF'});
+        const restoredSchedule = renamed.scheduleInputs[teamId]!['2026-11']!;
+        const updated = applyScheduleInputDraft(renamed, teamId, {
+            ...restoredSchedule,
+            rows: restoredSchedule.rows.map((row) => ({...row, shifts: {...row.shifts, '1': 'OFF'}})),
+        });
 
-        let maxShiftDraft = draft;
+        expect(updated.scheduleInputs[teamId]!['2026-11']!.rows[0]!.shifts).toEqual({'1': 'OFF', '2': 'D'});
+        expect(updated.nurses[0]!.initialShifts).toEqual([
+            {date: '2026-11-01', shiftShortName: 'OFF'},
+            {date: '2026-11-02', shiftShortName: 'D'},
+        ]);
+        expect(updated.shiftTypes.filter((type) => type.classification === 'OFF')).toEqual([
+            expect.objectContaining({id: off.id, shortName: 'OFF'}),
+        ]);
 
-        for (let index = draft.shiftTypes.length; index < MAX_ONBOARDING_SHIFT_TYPES; index += 1) {
-            maxShiftDraft = addShiftTypeDraft(maxShiftDraft);
+        const payload = buildCreateWardPayload(updated);
+
+        expect(payload.wardShiftTypes).toContainEqual(expect.objectContaining({shortName: 'OFF', classification: 'OFF'}));
+        expect(payload.shiftTeams[0]!.nurses?.[0]?.initialShifts).toEqual(updated.nurses[0]!.initialShifts);
+    });
+
+    it('keeps the legacy raw OFF alias normalized to O until an explicit OFF type exists', () => {
+        const initial = createInitialDraft();
+        const teamId = initial.teams[0]!.id;
+        const updated = applyScheduleInputDraft(initial, teamId, {
+            year: 2026,
+            month: 11,
+            rows: [{id: 'raw-row', nurseId: null, name: '佐藤 美咲', divisionNum: 1, shifts: {'1': 'OFF'}}],
+        });
+
+        expect(updated.nurses[0]!.initialShifts).toEqual([{date: '2026-11-01', shiftShortName: 'O'}]);
+        expect(updated.shiftTypes.find((type) => type.classification === 'OFF')?.shortName).toBe('O');
+    });
+
+    it('distinguishes an explicitly configured OFF work code from the O rest code', () => {
+        const initial = addShiftTypeDraft(createInitialDraft());
+        const custom = initial.shiftTypes.find((type) => !type.shortName)!;
+        const configured = updateShiftTypeDraft(initial, custom.id, {
+            shortName: 'OFF',
+            name: 'サポート',
+            classification: 'OTHER_WORK',
+            rotationSystem: 'NONE',
+            startTime: '09:00',
+            endTime: '18:00',
+        });
+        const teamId = configured.teams[0]!.id;
+        const entered = applyScheduleInputDraft(configured, teamId, {
+            year: 2026,
+            month: 11,
+            rows: [{id: 'row', nurseId: null, name: '佐藤 美咲', divisionNum: 1, shifts: {'1': 'OFF', '2': 'O'}}],
+        });
+        const payload = buildCreateWardPayload(entered);
+
+        expect(payload.wardShiftTypes).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({shortName: 'OFF', classification: 'OTHER_WORK'}),
+                expect.objectContaining({shortName: 'O', classification: 'OFF'}),
+            ]),
+        );
+        expect(payload.shiftTeams[0]?.nurses?.[0]?.initialShifts).toEqual([
+            {date: '2026-11-01', shiftShortName: 'OFF'},
+            {date: '2026-11-02', shiftShortName: 'O'},
+        ]);
+    });
+
+    it('adds more than twenty shift types while preserving nurses and their existing schedules', () => {
+        const initial = createInitialDraft();
+        const draft = {
+            ...initial,
+            nurses: initial.nurses.map((nurse) => ({
+                ...nurse,
+                initialShifts: [{date: '2026-11-01', shiftShortName: 'D'}],
+            })),
+        };
+        let next = draft;
+
+        for (let count = draft.shiftTypes.length; count < 25; count += 1) {
+            next = addShiftTypeDraft(next);
+            expect(next.shiftTypes).toHaveLength(count + 1);
         }
 
-        expect(maxShiftDraft.shiftTypes).toHaveLength(MAX_ONBOARDING_SHIFT_TYPES);
+        const addedIds = next.shiftTypes.slice(draft.shiftTypes.length).map((type) => type.id);
 
-        const afterExceeded = addShiftTypeDraft(maxShiftDraft);
+        expect(new Set(next.shiftTypes.map((type) => type.id)).size).toBe(25);
+        expect(next.shiftTypes.slice(0, draft.shiftTypes.length)).toEqual(draft.shiftTypes);
+        expect(next.nurses).toEqual(
+            draft.nurses.map((nurse) => ({...nurse, possibleShiftTypeIds: [...nurse.possibleShiftTypeIds, ...addedIds]})),
+        );
+        expect(draft.shiftTypes).toHaveLength(initial.shiftTypes.length);
+        expect(draft.nurses[0]?.possibleShiftTypeIds).toEqual(initial.nurses[0]?.possibleShiftTypeIds);
+    });
 
-        expect(afterExceeded.shiftTypes).toHaveLength(MAX_ONBOARDING_SHIFT_TYPES);
+    it('allows one hundred active shift types and keeps the draft intact at the shared limit', () => {
+        expect(MAX_ONBOARDING_SHIFT_TYPES).toBe(100);
+        let draft = createInitialDraft();
+
+        for (let count = draft.shiftTypes.length; count < MAX_ONBOARDING_SHIFT_TYPES; count += 1) {
+            draft = addShiftTypeDraft(draft);
+        }
+
+        expect(draft.shiftTypes).toHaveLength(100);
+        expect(addShiftTypeDraft(draft)).toBe(draft);
+    });
+
+    it('can add a shift after importing more than ten source codes without changing imported cells', () => {
+        const shifts = Object.fromEntries(Array.from({length: 16}, (_, index) => [String(index + 1), `X${index}`]));
+        const {draft: imported} = applyUploadedScheduleTemplateDraft(prepareManualEntryDraft(createInitialDraft()), {
+            fileName: 'many-shift-types.xlsx',
+            year: 2026,
+            month: 11,
+            teamSchedules: [{teamName: '病棟', rows: [{name: '佐藤美咲', shifts}]}],
+        });
+        const added = addShiftTypeDraft(imported);
+        const newType = added.shiftTypes[added.shiftTypes.length - 1]!;
+
+        expect(imported.shiftTypes.length).toBeGreaterThan(10);
+        expect(added.shiftTypes).toHaveLength(imported.shiftTypes.length + 1);
+        expect(added.shiftTypes.slice(0, -1)).toEqual(imported.shiftTypes);
+        expect(added.scheduleInputs).toEqual(imported.scheduleInputs);
+        expect(added.nurses).toEqual(
+            imported.nurses.map((nurse) => ({...nurse, possibleShiftTypeIds: [...nurse.possibleShiftTypeIds, newType.id]})),
+        );
     });
 
     it('uses dedicated default colors for core and newly added shift types', () => {

@@ -41,6 +41,12 @@ export const shiftToExcel = async (month: number, shift: TShift) => {
             Array.from(shiftNurse.name).reduce((width, char) => width + (char.charCodeAt(0) > 255 ? 2 : 1), 2),
         ),
     );
+    const dayWidth = Math.max(
+        3,
+        ...shift.wardShiftTypes
+            .filter((type) => Array.from(type.shortName).length === 3)
+            .map((type) => Array.from(type.shortName).reduce((width, character) => width + (character.charCodeAt(0) > 255 ? 2 : 1), 0)),
+    );
 
     worksheet.columns = [
         {key: 'name', width: nameWidth, style: {alignment: {horizontal: 'center', vertical: 'middle'}}},
@@ -51,7 +57,7 @@ export const shiftToExcel = async (month: number, shift: TShift) => {
         },
         ...(shift.days.map((day) => ({
             key: day.day.toString(),
-            width: 3,
+            width: dayWidth,
             style: {alignment: {horizontal: 'center', vertical: 'middle'}},
         })) as any),
         ...(shift.wardShiftTypes.map((x) => ({

@@ -4,7 +4,12 @@ import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {CancelIcon} from '@/shared/assets/svg';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
-import {getShiftShortNameEntryKey, hasInvalidShiftShortNameEntryKey, normalizeShiftShortNameInput} from '@/shared/lib/shift-short-name';
+import {
+    getShiftShortNameValueKey,
+    hasInvalidShiftShortNameEntryKey,
+    hasInvalidShiftShortNameLengthInput,
+    normalizeShiftShortNameInput,
+} from '@/shared/lib/shift-short-name';
 import Button from '@/shared/ui/form-controls/Button';
 import CompositionInput from '@/shared/ui/form-controls/CompositionInput';
 import TimeInput from '@/shared/ui/form-controls/TimeInput';
@@ -69,24 +74,30 @@ function CreateShiftModal({open, shiftType, close, onSubmit, onDelete, existingS
             return;
         }
 
+        if (hasInvalidShiftShortNameLengthInput(writeShift.shortName)) {
+            setValidationMessage(t('page.wardSettings.shiftTypes.validation.shortNameLength'));
+
+            return;
+        }
+
         if (hasInvalidShiftShortNameEntryKey(shortName)) {
             setValidationMessage(t('feature.createShiftModal.validation.shortNameFirstKey'));
 
             return;
         }
 
-        const shortNameEntryKey = getShiftShortNameEntryKey(shortName);
-        const hasDuplicateEntryKey = existingShortNames.some((existingShortName) => {
-            const normalizedExistingShortName = normalizeShiftShortNameInput(existingShortName);
+        const shortNameValueKey = getShiftShortNameValueKey(shortName);
+        const hasDuplicateShortName = existingShortNames.some((existingShortName) => {
+            const normalizedExistingShortName = getShiftShortNameValueKey(existingShortName);
 
-            if (shiftType && normalizedExistingShortName === normalizeShiftShortNameInput(shiftType.shortName)) {
+            if (shiftType && normalizedExistingShortName === getShiftShortNameValueKey(shiftType.shortName)) {
                 return false;
             }
 
-            return getShiftShortNameEntryKey(normalizedExistingShortName) === shortNameEntryKey;
+            return getShiftShortNameValueKey(normalizedExistingShortName) === shortNameValueKey;
         });
 
-        if (hasDuplicateEntryKey) {
+        if (hasDuplicateShortName) {
             setValidationMessage(t('page.wardSettings.shiftTypes.validation.shortNameDuplicate'));
 
             return;
@@ -241,6 +252,13 @@ function CreateShiftModal({open, shiftType, close, onSubmit, onDelete, existingS
                                   value={writeShift.shortName}
                                   readOnly={writeShift.isDefault}
                                   onValueChange={(value) => {
+                                      if (hasInvalidShiftShortNameLengthInput(value)) {
+                                          setWriteShift({...writeShift, shortName: value});
+                                          setValidationMessage(t('page.wardSettings.shiftTypes.validation.shortNameLength'));
+
+                                          return;
+                                      }
+
                                       const shortName = normalizeShiftShortNameInput(value);
 
                                       setWriteShift({...writeShift, shortName});

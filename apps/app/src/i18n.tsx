@@ -22,6 +22,11 @@ import {aiAutofillPageKo, aiAutofillPageEn, aiAutofillPageJa} from '@/shared/loc
 import {aiAutofillUiKo, aiAutofillUiEn, aiAutofillUiJa} from '@/shared/locales/ai-autofill-ui';
 import {aiConversationSidebarKo, aiConversationSidebarEn, aiConversationSidebarJa} from '@/shared/locales/ai-conversation-sidebar';
 import {annualLeaveKo, annualLeaveEn} from '@/shared/locales/annual-leave';
+import {annualLeaveJa} from '@/shared/locales/annual-leave-ja';
+import {annualLeaveTh} from '@/shared/locales/annual-leave-th';
+import {annualLeaveVi} from '@/shared/locales/annual-leave-vi';
+import {annualLeaveZh} from '@/shared/locales/annual-leave-zh';
+import {annualLeaveZhTW} from '@/shared/locales/annual-leave-zh-tw';
 import {en} from '@/shared/locales/en';
 import {ja} from '@/shared/locales/ja';
 import {ko} from '@/shared/locales/ko';
@@ -170,7 +175,7 @@ const resources = {
         translation: {
             requestCapacity: requestCapacityJa,
             ...fillMissingTranslations(generatedJa, ja),
-            annualLeave: annualLeaveEn,
+            annualLeave: annualLeaveJa,
             aiAdjust: aiAdjustJa,
             aiAutofillPage: aiAutofillPageJa,
             aiAutofillUi: aiAutofillUiJa,
@@ -181,7 +186,7 @@ const resources = {
         translation: {
             requestCapacity: requestCapacityZh,
             ...fillMissingTranslations(generatedZh, zh),
-            annualLeave: annualLeaveEn,
+            annualLeave: annualLeaveZh,
             aiAdjust: aiChatZh.aiAdjust,
             aiAutofillPage: aiChatZh.aiAutofillPage,
             aiAutofillUi: aiChatZh.aiAutofillUi,
@@ -192,13 +197,14 @@ const resources = {
         translation: {
             ...fillMissingTranslations(generatedZhTW, zhTWSupplemental),
             ...aiChatZhTW,
+            annualLeave: annualLeaveZhTW,
         },
     },
     th: {
         translation: {
             requestCapacity: requestCapacityTh,
             ...fillMissingTranslations(generatedTh, th),
-            annualLeave: annualLeaveEn,
+            annualLeave: annualLeaveTh,
             aiAdjust: aiChatTh.aiAdjust,
             aiAutofillPage: aiChatTh.aiAutofillPage,
             aiAutofillUi: aiChatTh.aiAutofillUi,
@@ -209,7 +215,7 @@ const resources = {
         translation: {
             requestCapacity: requestCapacityVi,
             ...fillMissingTranslations(generatedVi, vi),
-            annualLeave: annualLeaveEn,
+            annualLeave: annualLeaveVi,
             aiAdjust: aiChatVi.aiAdjust,
             aiAutofillPage: aiChatVi.aiAutofillPage,
             aiAutofillUi: aiChatVi.aiAutofillUi,

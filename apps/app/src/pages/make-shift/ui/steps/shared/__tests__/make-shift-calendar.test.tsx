@@ -1,12 +1,19 @@
 import {createEvent, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {act} from 'react';
+import {act, useRef} from 'react';
 import toast from 'react-hot-toast';
 import {MemoryRouter, Route, Routes} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {type TShift} from '@/entities';
 import {useUIConfigStore} from '@/entities/ui/useUIConfig/store';
-import {type TDutyDoc, type TViolation, useShiftEditorStore} from '@/features/shift-editor/model';
+import {
+    buildWorkKeyMap,
+    type TDutyDoc,
+    type TViolation,
+    useShiftEditorKeyBindings,
+    useShiftEditorStore,
+} from '@/features/shift-editor/model';
+import {WorkKeyInput} from '@/features/shift-editor/ui/work-key-input';
 import i18n from '@/i18n';
 import {MakeShiftCalendar} from '../make-shift-calendar';
 
@@ -67,6 +74,35 @@ const doc: TDutyDoc = {
     fixedCells: {},
     requestCells: {},
 };
+
+function KeyboardCalendarFixture() {
+    const editorRef = useRef<HTMLDivElement>(null);
+    const editorDoc = useShiftEditorStore((state) => state.doc);
+    const ambiguousShift: TShift = {
+        ...shift,
+        wardShiftTypes: [...shift.wardShiftTypes, {...shift.wardShiftTypes[0], wardShiftTypeId: 11, shortName: 'D1', name: 'Day one'}],
+    };
+    const {onKeyDown, onPasteCapture, workInput} = useShiftEditorKeyBindings({workKeyMap: buildWorkKeyMap(ambiguousShift)});
+
+    return (
+        <div ref={editorRef} tabIndex={0} onKeyDown={onKeyDown} onPasteCapture={onPasteCapture}>
+            <WorkKeyInput
+                editorRef={editorRef}
+                shiftTypes={ambiguousShift.wardShiftTypes}
+                controller={workInput}
+                onKeyDown={onKeyDown}
+                onPasteCapture={onPasteCapture}
+            />
+            <MakeShiftCalendar
+                shift={ambiguousShift}
+                doc={editorDoc}
+                violationMap={new Map()}
+                showFaults={false}
+                onCellClick={() => editorRef.current?.focus()}
+            />
+        </div>
+    );
+}
 
 describe('MakeShiftCalendar', () => {
     beforeEach(async () => {
@@ -1090,6 +1126,31 @@ describe('MakeShiftCalendar', () => {
 
         expect(useShiftEditorStore.getState().doc.rows[0]?.cells[0]).toBe('D');
         expect(screen.queryByRole('listbox', {name: '근무유형 선택'})).not.toBeInTheDocument();
+    });
+
+    it('hands an open mouse dropdown to the keyboard chooser before an ambiguous key is committed', () => {
+        act(() => {
+            useShiftEditorStore.getState().setDoc(doc);
+        });
+
+        const {container} = render(<KeyboardCalendarFixture />);
+        const trigger = container.querySelector('[data-row-index="0"] [data-day-index="0"]')!;
+
+        fireEvent.doubleClick(trigger);
+        expect(screen.getByRole('listbox', {name: '근무유형 선택'})).toBeInTheDocument();
+
+        const input = screen.getByRole('combobox');
+
+        expect(document.activeElement).toBe(input);
+        fireEvent.keyDown(input, {key: 'D'});
+
+        expect(screen.queryByRole('listbox', {name: '근무유형 선택'})).not.toBeInTheDocument();
+        expect(screen.getAllByRole('listbox')).toHaveLength(1);
+        expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual([null, 'D']);
+        fireEvent.keyDown(input, {key: 'ArrowDown'});
+        fireEvent.keyDown(input, {key: 'Enter'});
+        expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual(['D1', 'D']);
+        expect(useShiftEditorStore.getState().history.past).toHaveLength(1);
     });
 
     it('shows a fix action at the top of the shift type dropdown and fixes the current cell', async () => {

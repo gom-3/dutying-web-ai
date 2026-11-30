@@ -1,3 +1,4 @@
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import i18n from '@/i18n';
@@ -149,6 +150,90 @@ const twoShiftConstraintTemplates = ['TWO_SHIFT_MAX_LINES', 'CORE_MIN_REST_HOURS
     supportedInValidator: true,
     slots: [],
 }));
+
+const nurseParam = (nurseId: number) => ({type: 'NURSE', nurseId});
+
+function mockTimeWindowConstraint(params: Record<string, unknown> = {}) {
+    const nurses = Array.from({length: 6}, (_, index) => ({
+        type: 'NURSE',
+        nurseId: index + 1,
+        label: `Nurse ${String.fromCharCode(65 + index)}`,
+    }));
+
+    wardApiMocks.getShiftTypes.mockResolvedValueOnce([...threeShiftWardShiftTypes, ...twoShiftWardShiftTypes] as never);
+    wardApiMocks.getShiftTeamNurses.mockResolvedValueOnce(
+        nurses.map((nurse) => ({...nurse, name: nurse.label, isPreceptor: false, nurseShiftTypes: []})) as never,
+    );
+    wardApiMocks.getShiftConstraintRuleCandidates.mockResolvedValueOnce({
+        schemaVersion: 1,
+        wardId: 1,
+        shiftTeamId: 10,
+        rotationMode: 'MIXED',
+        options: {nurses},
+        templates: [
+            {
+                templateCode: 'TIME_WINDOW_STAFF_COUNT',
+                category: 'STAFFING_COUNT',
+                displayTemplate: '{dateScope} {startTime} {endTime} {operator} {count}',
+                severity: 'HARD',
+                allowedSeverities: ['HARD'],
+                supportedInGenerator: false,
+                supportedInValidator: true,
+                slots: [
+                    {key: 'dateScope', label: 'Date', inputType: 'SELECT', optionGroup: 'dateScopes'},
+                    {key: 'nurseIds', label: '집계할 간호사', inputType: 'MULTI_SELECT', optionGroup: 'nurses', required: false},
+                    {key: 'backupNurseIds', label: '대체 팀차지', inputType: 'MULTI_SELECT', optionGroup: 'nurses', required: false},
+                    {key: 'startTime', label: '시작 시간', inputType: 'TIME'},
+                    {key: 'endTime', label: '종료 시간', inputType: 'TIME'},
+                    {key: 'operator', label: 'Operator', inputType: 'SELECT', optionGroup: 'staffCountOperators'},
+                    {key: 'count', label: 'Count', inputType: 'NUMBER', min: 1, max: 20},
+                ],
+            },
+        ],
+    });
+    wardApiMocks.getShiftConstraintRules.mockResolvedValueOnce({
+        schemaVersion: 1,
+        wardId: 1,
+        shiftTeamId: 10,
+        rules: [
+            {
+                shiftConstraintRuleId: 400,
+                templateCode: 'TIME_WINDOW_STAFF_COUNT',
+                category: 'STAFFING_COUNT',
+                severity: 'HARD',
+                sortOrder: 1,
+                selected: true,
+                isImportant: true,
+                params: {
+                    dateScope: {type: 'EVERYDAY'},
+                    startTime: '08:30',
+                    endTime: '16:30',
+                    operator: {type: 'MIN'},
+                    count: 1,
+                    nurseIds: [nurseParam(1), nurseParam(2)],
+                    ...params,
+                },
+            },
+        ],
+    });
+}
+
+async function renderSavedTimeWindowConstraint(params: Record<string, unknown> = {}) {
+    mockTimeWindowConstraint(params);
+    const client = new QueryClient({defaultOptions: {queries: {retry: false, gcTime: 0}}});
+
+    render(
+        <QueryClientProvider client={client}>
+            <Constraints wardId={1} shiftTeamId={10} shiftTeams={[]} year={2026} month={6} variant="settings" />
+        </QueryClientProvider>,
+    );
+
+    return await waitFor(() => {
+        const row = document.getElementById('constraint-rule-saved-400');
+        expect(row).toBeInTheDocument();
+        return row as HTMLElement;
+    });
+}
 
 describe('Constraints', () => {
     beforeEach(() => {
@@ -2121,6 +2206,210 @@ describe('Constraints', () => {
         });
     });
 
+    it('hides unsupported backup entry for a five-person time-window rule without changing the required count', async () => {
+        const row = await renderSavedTimeWindowConstraint({count: 5, nurseIds: [1, 2, 3, 4, 5, 6].map(nurseParam)});
+
+        expect(within(row).getByRole('spinbutton')).toHaveValue(5);
+        expect(within(row).queryByRole('button', {name: /대체 팀차지:|대체 담당자:/})).not.toBeInTheDocument();
+        expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
+    });
+
+    it('localizes time-window optional fields and accessible names in Japanese despite Korean server labels', async () => {
+        await i18n.changeLanguage('ja');
+        const row = await renderSavedTimeWindowConstraint();
+
+        expect(row.textContent).not.toMatch(/[가-힣]/);
+        expect(within(row).getByRole('button', {name: /時間帯別の必要人数: 対象の看護師:/})).toBeInTheDocument();
+        expect(within(row).getByRole('button', {name: /時間帯別の必要人数: 代替担当者:/})).toBeInTheDocument();
+        const addButton = document.getElementById('make_constraint_add_button') as HTMLButtonElement;
+
+        await userEvent.click(addButton);
+        const dialog = await screen.findByRole('dialog');
+        const card = dialog.querySelector('[data-constraint-template-card="TIME_WINDOW_STAFF_COUNT"]') as HTMLElement;
+
+        expect(card).toBeInTheDocument();
+        expect(card.textContent).not.toMatch(/[가-힣]/);
+        expect(within(card).getByRole('button', {name: /時間帯別の必要人数: 対象の看護師:/})).toBeInTheDocument();
+        expect(within(card).getByRole('button', {name: /^制約条件を追加:/})).toHaveAttribute(
+            'aria-label',
+            expect.not.stringMatching(/[가-힣]/),
+        );
+    });
+
+    it('offers time-window backups only after two explicit counted nurses are selected', async () => {
+        const row = await renderSavedTimeWindowConstraint({nurseIds: [nurseParam(1)]});
+
+        expect(within(row).queryByRole('button', {name: /대체 담당자:/})).not.toBeInTheDocument();
+        await userEvent.click(within(row).getByRole('button', {name: /집계 대상:/}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse B'}));
+
+        expect(within(row).getByRole('button', {name: /대체 담당자:/})).toBeInTheDocument();
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params.nurseIds).toEqual([nurseParam(1), nurseParam(2)]));
+    });
+
+    it('limits time-window backups to counted nurses and keeps at least one primary before saving', async () => {
+        const row = await renderSavedTimeWindowConstraint();
+
+        await userEvent.click(within(row).getByRole('button', {name: /대체 담당자:/}));
+        const listbox = await screen.findByRole('listbox');
+
+        expect(within(listbox).queryByRole('option', {name: 'Nurse C'})).not.toBeInTheDocument();
+        await userEvent.click(within(listbox).getByRole('option', {name: 'Nurse B'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params.backupNurseIds).toEqual([nurseParam(2)]));
+        const savedCalls = wardApiMocks.updateShiftConstraintRules.mock.calls.length;
+
+        const lastPrimary = within(listbox).getByRole('option', {name: /^Nurse A/});
+
+        expect(lastPrimary).toBeDisabled();
+        await userEvent.click(lastPrimary);
+        expect(lastPrimary).toHaveAttribute('aria-selected', 'false');
+        expect(wardApiMocks.updateShiftConstraintRules).toHaveBeenCalledTimes(savedCalls);
+
+        await userEvent.click(within(listbox).getByRole('option', {name: 'Nurse B'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+        expect(getLastUpdatePayload()?.rules?.[0]?.params.nurseIds).toEqual([nurseParam(1), nurseParam(2)]);
+    });
+
+    it.each([
+        {format: 'numeric', nurseIds: [1, 2], backupNurseIds: [2]},
+        {format: 'plain nurse objects', nurseIds: [{nurseId: 1}, {nurseId: 2}], backupNurseIds: [{nurseId: 2}]},
+        {format: 'spaced strings', nurseIds: [' 1 ', ' 2 '], backupNurseIds: [' 2 ']},
+        {format: 'string nurse objects', nurseIds: [{nurseId: '1'}, {nurseId: '2'}], backupNurseIds: [{nurseId: '2'}]},
+    ])(
+        'shows and clears legacy $format time-window nurse references without losing the counted pool',
+        async ({nurseIds, backupNurseIds}) => {
+            const row = await renderSavedTimeWindowConstraint({nurseIds, backupNurseIds});
+
+            expect(within(row).getByRole('button', {name: /집계 대상:/})).toHaveTextContent('Nurse A, Nurse B');
+            const backup = within(row).getByRole('button', {name: /대체 담당자:/});
+
+            expect(backup).toHaveTextContent('Nurse B');
+            await userEvent.click(backup);
+            const selected = within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse B'});
+
+            expect(selected).toHaveAttribute('aria-selected', 'true');
+            await userEvent.click(selected);
+            await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+            const values = getLastUpdatePayload()?.rules?.[0]?.params.nurseIds as Array<number | string | {nurseId: number | string}>;
+
+            expect(values.map((value) => Number(typeof value === 'object' ? value.nurseId : value))).toEqual([1, 2]);
+        },
+    );
+
+    it.each([{type: ' min '}, ' min '])('canonicalizes a legacy time-window operator %j when clearing backups', async (operator) => {
+        const row = await renderSavedTimeWindowConstraint({operator, backupNurseIds: [nurseParam(2)]});
+
+        await userEvent.click(within(row).getByRole('button', {name: /대체 담당자:/}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse B'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+        expect(getLastUpdatePayload()?.rules?.[0]?.params.operator).toEqual({type: 'MIN'});
+        expect(getLastUpdatePayload()?.rules?.[0]?.params.count).toBe(1);
+    });
+
+    it('omits legacy null time-window optional nurse fields when editing and saving a staffing count', async () => {
+        const row = await renderSavedTimeWindowConstraint({nurseIds: null, backupNurseIds: null});
+        const count = within(row).getByRole('spinbutton');
+
+        expect(count).toHaveValue(1);
+        fireEvent.change(count, {target: {value: '2'}});
+        fireEvent.blur(count);
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params.count).toBe(2));
+        expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('nurseIds');
+        expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds');
+        expect(count).toHaveValue(2);
+    });
+
+    it('lets a stale unknown backup be cleared without changing the staffing requirement or counted pool', async () => {
+        const row = await renderSavedTimeWindowConstraint({
+            count: 5,
+            nurseIds: [1, 2, 3, 4, 5, 6].map(nurseParam),
+            backupNurseIds: [nurseParam(999)],
+        });
+
+        await userEvent.click(within(row).getByRole('button', {name: /대체 담당자:/}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: '선택 해제'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+        expect(getLastUpdatePayload()?.rules?.[0]?.params).toMatchObject({count: 5, nurseIds: [1, 2, 3, 4, 5, 6].map(nurseParam)});
+        expect(within(row).getByRole('spinbutton')).toHaveValue(5);
+        expect(within(row).queryByRole('button', {name: /대체 담당자:/})).not.toBeInTheDocument();
+    });
+
+    it('allows clearing a pre-existing invalid backup without weakening a five-person requirement', async () => {
+        const row = await renderSavedTimeWindowConstraint({
+            count: 5,
+            nurseIds: [1, 2, 3, 4, 5, 6].map(nurseParam),
+            backupNurseIds: [nurseParam(2)],
+        });
+
+        expect(within(row).getByRole('spinbutton')).toHaveValue(5);
+        await userEvent.click(within(row).getByRole('button', {name: /대체 담당자:/}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse B'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+        expect(getLastUpdatePayload()?.rules?.[0]?.params.count).toBe(5);
+        expect(within(row).getByRole('spinbutton')).toHaveValue(5);
+        expect(within(row).queryByRole('button', {name: /대체 담당자:/})).not.toBeInTheDocument();
+    });
+
+    it('blocks increasing a time-window count with backups and allows it after explicitly clearing them', async () => {
+        const row = await renderSavedTimeWindowConstraint({nurseIds: [1, 2, 3, 4, 5, 6].map(nurseParam), backupNurseIds: [nurseParam(2)]});
+        const count = within(row).getByRole('spinbutton');
+
+        fireEvent.change(count, {target: {value: '5'}});
+        fireEvent.blur(count);
+        expect(count).toHaveValue(1);
+        expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalled();
+
+        await userEvent.click(within(row).getByRole('button', {name: /대체 담당자:/}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse B'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+
+        fireEvent.change(count, {target: {value: '5'}});
+        fireEvent.blur(count);
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params.count).toBe(5));
+        expect(within(row).queryByRole('button', {name: /대체 담당자:/})).not.toBeInTheDocument();
+    });
+
+    it.each(['최대', '정확히'])('blocks switching to %s with time-window backups and allows it after clearing them', async (label) => {
+        const row = await renderSavedTimeWindowConstraint({backupNurseIds: [nurseParam(2)]});
+
+        await userEvent.click(within(row).getByRole('button', {name: '최소'}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: label}));
+        expect(within(row).getByRole('button', {name: '최소'})).toBeInTheDocument();
+        expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalled();
+
+        await userEvent.click(within(row).getByRole('button', {name: /대체 담당자:/}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse B'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+        await userEvent.click(within(row).getByRole('button', {name: '최소'}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: label}));
+        await waitFor(() =>
+            expect(getLastUpdatePayload()?.rules?.[0]?.params.operator).toEqual({type: label === '최대' ? 'MAX' : 'EXACT'}),
+        );
+        expect(within(row).queryByRole('button', {name: /대체 담당자:/})).not.toBeInTheDocument();
+    });
+
+    it('keeps a primary nurse when the counted pool is edited and allows removal after backups are cleared', async () => {
+        const row = await renderSavedTimeWindowConstraint({backupNurseIds: [nurseParam(2)]});
+
+        await userEvent.click(within(row).getByRole('button', {name: /집계 대상:/}));
+        let listbox = await screen.findByRole('listbox');
+        await userEvent.click(within(listbox).getByRole('option', {name: 'Nurse A'}));
+        expect(within(listbox).getByRole('option', {name: 'Nurse A'})).toHaveAttribute('aria-selected', 'true');
+        expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalled();
+
+        await userEvent.click(within(row).getByRole('button', {name: /대체 담당자:/}));
+        listbox = await screen.findByRole('listbox');
+        await userEvent.click(within(listbox).getByRole('option', {name: 'Nurse B'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).not.toHaveProperty('backupNurseIds'));
+        await userEvent.click(within(row).getByRole('button', {name: /집계 대상:/}));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse A'}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params.nurseIds).toEqual([nurseParam(2)]));
+        expect(within(row).queryByRole('button', {name: /대체 담당자:/})).not.toBeInTheDocument();
+    });
+
     it.each([false, true])('preserves optional time-window candidates when configured=%s', async (configured) => {
         wardApiMocks.getShiftTypes.mockResolvedValueOnce([...threeShiftWardShiftTypes, ...twoShiftWardShiftTypes] as never);
         wardApiMocks.getShiftConstraintRuleCandidates.mockResolvedValueOnce({
@@ -2175,11 +2464,11 @@ describe('Constraints', () => {
         expect(screen.getByLabelText('시간대별 필요 인원: 종료 시각')).toHaveValue('15:00');
 
         if (configured) {
-            const candidates = screen.getByRole('button', {name: /시간대별 필요 인원: 집계할 간호사/});
+            const candidates = screen.getByRole('button', {name: /시간대별 필요 인원: 집계 대상:/});
             await userEvent.click(candidates);
             await userEvent.click(screen.getByRole('option', {name: 'Nurse A'}));
             await userEvent.click(screen.getByRole('option', {name: 'Nurse B'}));
-            const backup = screen.getByRole('button', {name: /시간대별 필요 인원: 대체 팀차지/});
+            const backup = screen.getByRole('button', {name: /시간대별 필요 인원: 대체 담당자:/});
             await userEvent.click(backup);
             await userEvent.click(screen.getByRole('option', {name: 'Nurse B'}));
         }

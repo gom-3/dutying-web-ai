@@ -917,6 +917,30 @@ describe('@dutying/api public entry', () => {
 });
 
 describe('versioned web name writes', () => {
+    it('creates a localized team through V2 in one request without changing its returned name', async () => {
+        const client = createClient();
+        const post = client.post as ReturnType<typeof vi.fn>;
+        const team = {shiftTeamId: 22, name: '看護師2チーム', nurses: [], divisions: []};
+
+        post.mockResolvedValue({data: team});
+
+        await expect(createWardApi(client, {versionedNames: true}).createShiftTeam(7)).resolves.toEqual(team);
+        expect(post).toHaveBeenCalledExactlyOnceWith('/wards/7/shift-teams/v2');
+        expect(client.patch).not.toHaveBeenCalled();
+    });
+
+    it('keeps the existing team creation endpoint and stored names for clients without V2', async () => {
+        const client = createClient();
+        const post = client.post as ReturnType<typeof vi.fn>;
+        const team = {shiftTeamId: 22, name: '간호사 2팀', nurses: [], divisions: []};
+
+        post.mockResolvedValue({data: team});
+
+        await expect(createWardApi(client).createShiftTeam(7)).resolves.toEqual(team);
+        expect(post).toHaveBeenCalledExactlyOnceWith('/wards/7/shift-teams');
+        expect(client.patch).not.toHaveBeenCalled();
+    });
+
     it('uses V2 for nurse, ward and onboarding writes only when requested', async () => {
         const client = createClient();
         const post = client.post as ReturnType<typeof vi.fn>;

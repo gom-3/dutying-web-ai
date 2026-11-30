@@ -38,6 +38,7 @@ import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {getLocaleForLanguage} from '@/shared/i18n/locale';
 import {getDivisionDisplayLabel} from '@/shared/lib/division-label';
+import {getShiftCodeTextSize} from '@/shared/lib/shift-code-text-size';
 import {CalendarNurseName} from './calendar-nurse-name';
 import {formatNurseDisplayName} from './format-nurse-display-name';
 
@@ -199,10 +200,17 @@ const SUMMARY_GAP = 'clamp(2px,0.22cqw,6px)';
 const SUMMARY_CELL_HEIGHT = 'h-[clamp(16px,1.4cqw,22px)]';
 const SUMMARY_CELL_WIDTH = 'w-full';
 const SUMMARY_CELL_SIZE = 'clamp(14px,1.05cqw,18px)';
+const THREE_CHARACTER_SUMMARY_CELL_SIZE = 'clamp(28px,2.2cqw,36px)';
+const getSummaryCellSize = (type: Pick<TWardShiftType, 'shortName'>) =>
+    Array.from(type.shortName).length === 3 ? THREE_CHARACTER_SUMMARY_CELL_SIZE : SUMMARY_CELL_SIZE;
 const ANNUAL_LEAVE_COL = 'clamp(20px,1.35cqw,24px)';
-const getSummaryGridTemplateColumns = (count: number, showRestCheckColumn: boolean, annualLeaveColumnCount = 0) =>
+const getSummaryGridTemplateColumns = (types: TWardShiftType[], showRestCheckColumn: boolean, annualLeaveColumnCount = 0) =>
     [
-        count > 0 ? `repeat(${count}, minmax(${SUMMARY_CELL_SIZE}, 1fr))` : null,
+        types.some((type) => Array.from(type.shortName).length === 3)
+            ? types.map((type) => `minmax(${getSummaryCellSize(type)}, 1fr)`).join(' ')
+            : types.length > 0
+              ? `repeat(${types.length}, minmax(${SUMMARY_CELL_SIZE}, 1fr))`
+              : null,
         showRestCheckColumn ? REST_CHECK_COL : null,
         ...Array.from({length: annualLeaveColumnCount}, () => ANNUAL_LEAVE_COL),
     ]
@@ -213,10 +221,10 @@ const getSummaryGridTemplateColumns = (count: number, showRestCheckColumn: boole
  * 콘텐츠의 intrinsic width에 맡기면 좁은 화면에서 소수점 반올림 차이가 생길 수 있다.
  * 동일한 최소 track + gap + padding을 하나의 폭으로 공유해 좌측 날짜 그리드의 끝을 고정한다.
  */
-const getSummaryGridWidth = (count: number, showRestCheckColumn: boolean, annualLeaveColumnCount = 0) => {
-    const columnCount = count + (showRestCheckColumn ? 1 : 0) + annualLeaveColumnCount;
+const getSummaryGridWidth = (types: TWardShiftType[], showRestCheckColumn: boolean, annualLeaveColumnCount = 0) => {
+    const columnCount = types.length + (showRestCheckColumn ? 1 : 0) + annualLeaveColumnCount;
     const terms = [
-        ...Array.from({length: count}, () => SUMMARY_CELL_SIZE),
+        ...types.map(getSummaryCellSize),
         ...(showRestCheckColumn ? [REST_CHECK_COL] : []),
         ...Array.from({length: annualLeaveColumnCount}, () => ANNUAL_LEAVE_COL),
         ...Array.from({length: Math.max(0, columnCount - 1)}, () => SUMMARY_GAP),
@@ -295,8 +303,10 @@ const DIVISION_PADDING_Y = '0px';
 const SHIFT_BADGE_SUMMARY_ROW =
     'shrink-0 size-[clamp(16px,1.4cqw,22px)] text-[clamp(10px,0.82cqw,14px)] leading-none rounded-[clamp(3px,0.35cqw,6px)]';
 const SHIFT_BADGE_CELL_MAX_SIZE = 'clamp(22px,1.45vw,26px)';
+const THREE_CHARACTER_CELL_MAX_SIZE = 'clamp(24px,2cqw,34px)';
 /** 위반 테두리·안쪽 그림자와 활성 배지의 1.04배 확대까지 들어갈 여백. */
 const SHIFT_BADGE_CELL_VIOLATION_MAX_SIZE = `min(${SHIFT_BADGE_CELL_MAX_SIZE}, calc(clamp(28px,2.4cqw,40px) - ${VIOLATION_INSET} - ${VIOLATION_INSET} - 6px))`;
+const THREE_CHARACTER_CELL_VIOLATION_MAX_SIZE = `min(${THREE_CHARACTER_CELL_MAX_SIZE}, calc(clamp(28px,2.4cqw,40px) - ${VIOLATION_INSET} - ${VIOLATION_INSET} - 6px))`;
 /** 일자 그리드 셀 래퍼: 한 변 = min(셀 안쪽 폭, 기존 화면 기준 크기, 필요한 세로 여백). */
 /** violation 오버레이(z-[5]~[8])보다 위 — 배지 배경색이 위반 하이라이트에 가리지 않도록 */
 const SHIFT_BADGE_CELL_WRAP =
@@ -1108,17 +1118,26 @@ function ShiftTypeDropdown({
             onClose();
         };
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
+            if (event.key === 'Escape' || (event.target instanceof HTMLElement && event.target.hasAttribute('data-shift-work-input'))) {
+                onClose();
+            }
+        };
+        const closeForWorkInput = (event: Event) => {
+            if (event.target instanceof HTMLElement && event.target.hasAttribute('data-shift-work-input')) onClose();
         };
 
         document.addEventListener('pointerdown', handlePointerDown);
-        document.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('keydown', handleKeyDown, true);
+        document.addEventListener('compositionstart', closeForWorkInput, true);
+        document.addEventListener('focusin', closeForWorkInput);
         window.addEventListener('resize', onReposition);
         window.addEventListener('scroll', onReposition, true);
 
         return () => {
             document.removeEventListener('pointerdown', handlePointerDown);
-            document.removeEventListener('keydown', handleKeyDown);
+            document.removeEventListener('keydown', handleKeyDown, true);
+            document.removeEventListener('compositionstart', closeForWorkInput, true);
+            document.removeEventListener('focusin', closeForWorkInput);
             window.removeEventListener('resize', onReposition);
             window.removeEventListener('scroll', onReposition, true);
         };
@@ -1645,7 +1664,7 @@ export function MakeShiftCalendar({
         ? getLeftGridTemplateColumnsSimplified(nameColumnWidth, showDragHandleColumn)
         : getLeftGridTemplateColumns(nameColumnWidth, showCarryColumn, showDragHandleColumn);
     const shimmerInsetLeft = getShimmerInsetLeft(nameColumnWidth, isSimplified, showCarryColumn, showDragHandleColumn);
-    const summaryGridWidth = getSummaryGridWidth(summaryShiftTypes.length, showRestCheckColumn, annualLeaveColumnCount);
+    const summaryGridWidth = getSummaryGridWidth(summaryShiftTypes, showRestCheckColumn, annualLeaveColumnCount);
     const lastVisibleDivisionLevel = shift.divisionShiftNurses.reduce(
         (lastLevel, division, level) => (division.some((row) => row.shiftNurse.isWorker) ? level : lastLevel),
         -1,
@@ -1844,7 +1863,7 @@ export function MakeShiftCalendar({
                         style={{
                             width: summaryGridWidth,
                             gridTemplateColumns: getSummaryGridTemplateColumns(
-                                summaryShiftTypes.length,
+                                summaryShiftTypes,
                                 showRestCheckColumn,
                                 annualLeaveColumnCount,
                             ),
@@ -1859,13 +1878,16 @@ export function MakeShiftCalendar({
                                         key={type.wardShiftTypeId}
                                         className={cn(
                                             'make-shift-calendar__type-summary-badge',
-                                            'grid place-items-center font-poppins text-[clamp(10px,0.82cqw,14px)] leading-none font-medium',
+                                            '@container grid place-items-center font-poppins text-[clamp(10px,0.82cqw,14px)] leading-none font-medium',
                                             SUMMARY_CELL_HEIGHT,
                                             SUMMARY_CELL_WIDTH,
                                         )}
                                         style={{color: type.color}}
+                                        title={type.shortName}
                                     >
-                                        {type.shortName}
+                                        <span className="whitespace-nowrap" style={{fontSize: getShiftCodeTextSize(type.shortName)}}>
+                                            {type.shortName}
+                                        </span>
                                     </div>
                                 );
 
@@ -1877,7 +1899,7 @@ export function MakeShiftCalendar({
                                         data-preserve-duty-selection="true"
                                         title={t('page.wardSettings.tabs.shiftTypes')}
                                         aria-label={`${type.name || type.shortName} · ${t('page.wardSettings.tabs.shiftTypes')}`}
-                                        className="rounded-md hover:bg-main-4 focus-visible:outline-2 focus-visible:outline-main-1"
+                                        className="w-full rounded-md hover:bg-main-4 focus-visible:outline-2 focus-visible:outline-main-1"
                                     >
                                         {label}
                                     </Link>
@@ -2756,7 +2778,16 @@ function CalendarRowLeft({
                                 )}
                                 <span
                                     data-active-violation-shift-badge={activeCellViolation ? 'true' : undefined}
-                                    style={{maxWidth: showFaults ? SHIFT_BADGE_CELL_VIOLATION_MAX_SIZE : SHIFT_BADGE_CELL_MAX_SIZE}}
+                                    style={{
+                                        maxWidth:
+                                            Array.from(shiftType?.shortName ?? reqType?.shortName ?? '').length === 3
+                                                ? showFaults
+                                                    ? THREE_CHARACTER_CELL_VIOLATION_MAX_SIZE
+                                                    : THREE_CHARACTER_CELL_MAX_SIZE
+                                                : showFaults
+                                                  ? SHIFT_BADGE_CELL_VIOLATION_MAX_SIZE
+                                                  : SHIFT_BADGE_CELL_MAX_SIZE,
+                                    }}
                                     className={cn(
                                         SHIFT_BADGE_CELL_WRAP,
                                         'transition-[filter,transform] duration-150 ease-out',
@@ -2930,7 +2961,7 @@ function CalendarRowSummary({
             )}
             style={{
                 width: '100%',
-                gridTemplateColumns: getSummaryGridTemplateColumns(summaryShiftTypes.length, showRestCheckColumn, annualLeaveColumnCount),
+                gridTemplateColumns: getSummaryGridTemplateColumns(summaryShiftTypes, showRestCheckColumn, annualLeaveColumnCount),
                 gap: SUMMARY_GAP,
                 paddingInline: SUMMARY_PADDING_X,
             }}
@@ -3066,12 +3097,18 @@ function DailySummary({
                             <div
                                 className={cn(
                                     'make-shift-daily-summary__label-badge',
-                                    'grid place-items-center font-poppins font-semibold',
+                                    '@container grid place-items-center font-poppins font-semibold',
                                     SHIFT_BADGE_SUMMARY_ROW,
                                 )}
-                                style={{color: type.color}}
+                                style={{
+                                    color: type.color,
+                                    width: Array.from(type.shortName).length === 3 ? THREE_CHARACTER_SUMMARY_CELL_SIZE : undefined,
+                                }}
+                                title={type.shortName}
                             >
-                                {type.shortName}
+                                <span className="whitespace-nowrap" style={{fontSize: getShiftCodeTextSize(type.shortName)}}>
+                                    {type.shortName}
+                                </span>
                             </div>
                         </div>
                         <div
@@ -3099,7 +3136,7 @@ function DailySummary({
             </div>
 
             <DailySummarySpacer
-                count={summaryShiftTypes.length}
+                summaryShiftTypes={summaryShiftTypes}
                 showRestCheckColumn={showRestCheckColumn}
                 annualLeaveColumnCount={annualLeaveColumnCount}
                 summaryGridWidth={summaryGridWidth}
@@ -3116,12 +3153,12 @@ function DailySummary({
  * row-summary와 daily-summary가 같은 summaryShiftTypes를 표시하므로 spacer도 동일 폭을 갖는다.
  */
 function DailySummarySpacer({
-    count,
+    summaryShiftTypes,
     showRestCheckColumn,
     annualLeaveColumnCount = 0,
     summaryGridWidth,
 }: {
-    count: number;
+    summaryShiftTypes: TWardShiftType[];
     showRestCheckColumn: boolean;
     annualLeaveColumnCount?: number;
     summaryGridWidth: string;
@@ -3131,13 +3168,13 @@ function DailySummarySpacer({
             className="make-shift-daily-summary__spacer grid shrink-0 items-center justify-center justify-items-center"
             style={{
                 width: summaryGridWidth,
-                gridTemplateColumns: getSummaryGridTemplateColumns(count, showRestCheckColumn, annualLeaveColumnCount),
+                gridTemplateColumns: getSummaryGridTemplateColumns(summaryShiftTypes, showRestCheckColumn, annualLeaveColumnCount),
                 gap: SUMMARY_GAP,
                 paddingInline: SUMMARY_PADDING_X,
             }}
             aria-hidden
         >
-            {Array.from({length: count}).map((_, i) => (
+            {summaryShiftTypes.map((_, i) => (
                 <div key={i} className={cn(SUMMARY_CELL_HEIGHT, SUMMARY_CELL_WIDTH)} />
             ))}
             {showRestCheckColumn ? <div className={cn(SUMMARY_CELL_HEIGHT)} /> : null}

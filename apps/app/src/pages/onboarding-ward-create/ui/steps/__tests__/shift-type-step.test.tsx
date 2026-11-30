@@ -1,9 +1,10 @@
 import {fireEvent, screen} from '@testing-library/react';
 import {useState} from 'react';
+import toast from 'react-hot-toast';
 import {describe, expect, it, vi} from 'vitest';
 import {render, userEvent} from '@/shared/util/test-utils';
 import type {TOnboardingWardShiftType} from '../../../model';
-import {createInitialDraft} from '../../../model';
+import {createInitialDraft, MAX_ONBOARDING_SHIFT_TYPES} from '../../../model';
 import {ShiftTypeStep, ShiftTypeRequirements} from '../shift-type-step';
 
 const createUnassignedNightShiftType = (): TOnboardingWardShiftType => ({
@@ -26,6 +27,41 @@ const createUnassignedNightShiftType = (): TOnboardingWardShiftType => ({
 });
 
 describe('ShiftTypeStep', () => {
+    it('adds below one hundred active types and reports the limit instead of silently ignoring a click', () => {
+        const error = vi.spyOn(toast, 'error').mockReturnValue('shift-type-limit');
+        const onAdd = vi.fn();
+        const base = createUnassignedNightShiftType();
+        const types = Array.from({length: MAX_ONBOARDING_SHIFT_TYPES}, (_, index) => ({
+            ...base,
+            id: `shift-${index}`,
+            shortName: `X${index}`,
+            name: `勤務${index}`,
+            protectedByPreviousSchedule: false,
+            mappingStatus: 'CONFIRMED' as const,
+        }));
+        const props = {rotationMode: 'THREE' as const, onChange: vi.fn(), onDelete: vi.fn(), onAdd, onDragEnd: vi.fn()};
+
+        try {
+            const {rerender} = render(<ShiftTypeStep {...props} shiftTypes={types.slice(0, -1)} />);
+
+            expect(screen.getByRole('button', {name: '근무 유형 추가하기'})).toHaveAttribute('aria-disabled', 'false');
+            fireEvent.click(screen.getByRole('button', {name: '근무 유형 추가하기'}));
+            expect(onAdd).toHaveBeenCalledOnce();
+            expect(error).not.toHaveBeenCalled();
+
+            rerender(<ShiftTypeStep {...props} shiftTypes={types} />);
+            onAdd.mockClear();
+            expect(screen.getByRole('button', {name: '근무 유형 추가하기'})).toHaveAttribute('aria-disabled', 'true');
+            fireEvent.click(screen.getByRole('button', {name: '근무 유형 추가하기'}));
+
+            expect(onAdd).not.toHaveBeenCalled();
+            expect(error).toHaveBeenCalledOnce();
+            expect(error).toHaveBeenCalledWith(expect.stringContaining('100'));
+        } finally {
+            error.mockRestore();
+        }
+    });
+
     it('allows correcting imported abbreviations without displaying source details', () => {
         const original = '별도·야간지원★보조전담근무';
         const imported = {...createUnassignedNightShiftType(), name: original, shortName: original, importedCode: original};
@@ -39,7 +75,7 @@ describe('ShiftTypeStep', () => {
             onDelete: vi.fn(),
         };
         const {rerender} = render(<ShiftTypeStep {...props} shiftTypes={[day, imported]} />);
-        const code = screen.getByRole('textbox', {name: '약자', description: '약자는 공백 없이 2자까지 입력해 주세요.'});
+        const code = screen.getByRole('textbox', {name: '약자', description: '약자는 공백 없이 3자까지 입력해 주세요.'});
 
         expect(screen.queryByText(`원본 표기 · ${original}`)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', {name: '사진 표기 보기'})).not.toBeInTheDocument();
@@ -194,9 +230,9 @@ describe('ShiftTypeStep', () => {
         fireEvent.compositionStart(shortName);
         fireEvent.change(shortName, {target: {value: 'にっきん'}});
         expect(onChange).not.toHaveBeenCalled();
-        fireEvent.change(shortName, {target: {value: '日勤'}});
+        fireEvent.change(shortName, {target: {value: '日勤A'}});
         fireEvent.compositionEnd(shortName);
-        expect(onChange).toHaveBeenCalledWith(shift.id, {shortName: '日勤'});
+        expect(onChange).toHaveBeenCalledWith(shift.id, {shortName: '日勤A'});
         fireEvent.compositionStart(time);
         fireEvent.change(time, {target: {value: '０９：３０'}});
         fireEvent.compositionEnd(time);

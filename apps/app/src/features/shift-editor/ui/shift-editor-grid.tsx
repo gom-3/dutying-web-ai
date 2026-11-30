@@ -1,7 +1,8 @@
-import {useMemo} from 'react';
+import {useMemo, useRef} from 'react';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {useScheduleDisplayViolations, useShiftEditorCommands, useShiftEditorKeyBindings, useShiftEditorStore} from '../model';
 import {normalizeSelection} from '../model/selection';
+import {WorkKeyInput} from './work-key-input';
 
 export function ShiftEditorGrid() {
     const {t} = useTypedTranslation();
@@ -9,7 +10,8 @@ export function ShiftEditorGrid() {
     const selection = useShiftEditorStore((s) => s.selection);
     const violations = useScheduleDisplayViolations();
     const commands = useShiftEditorCommands();
-    const {onKeyDown, onPasteCapture} = useShiftEditorKeyBindings({
+    const editorRef = useRef<HTMLDivElement>(null);
+    const {onKeyDown, onPasteCapture, workInput} = useShiftEditorKeyBindings({
         // TODO: Inject per-user keyboard settings.
         workKeyMap: {d: 'D', e: 'E', n: 'N', o: 'O'},
     });
@@ -30,11 +32,13 @@ export function ShiftEditorGrid() {
 
     return (
         <div
+            ref={editorRef}
             className="flex w-full flex-col gap-2 overflow-auto outline-none"
             tabIndex={0}
             onKeyDown={onKeyDown}
             onPasteCapture={onPasteCapture}
         >
+            <WorkKeyInput editorRef={editorRef} controller={workInput} onKeyDown={onKeyDown} onPasteCapture={onPasteCapture} />
             <div className="flex items-center gap-2">
                 <button
                     className="box-border h-9 rounded-lg px-3 py-0 font-apple text-sm leading-none text-sub-2.5"

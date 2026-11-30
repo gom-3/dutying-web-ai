@@ -36,6 +36,7 @@ import {adjustLockedCellKeys} from '@/features/shift-editor/model/schedule-autho
 import {localizeScheduleValidationMessage} from '@/features/shift-editor/model/schedule-violations/format-validation-message';
 import {getCellsInSelection} from '@/features/shift-editor/model/selection';
 import {docToSnapshotCellsDTO} from '@/features/shift-editor/model/shift-adapter';
+import {WorkKeyInput} from '@/features/shift-editor/ui/work-key-input';
 import i18n from '@/i18n';
 import {useScheduleDisplay} from '@/pages/make-shift/model/use-schedule-display';
 import {useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
@@ -542,6 +543,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         editorDoc: hydratedDoc,
         onKeyDown,
         onPasteCapture,
+        workInput,
         violationMap,
         teamViolations,
         focusEditor,
@@ -2946,6 +2948,24 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 onPasteCapture={preparationStep || isRequestBusy ? undefined : onPasteCapture}
                 tabIndex={0}
             >
+                {workInput && (
+                    <WorkKeyInput
+                        editorRef={editorRef}
+                        shiftTypes={orderedShift?.wardShiftTypes}
+                        controller={workInput}
+                        onKeyDown={onKeyDown}
+                        onPasteCapture={onPasteCapture}
+                        contextKey={`${wardId ?? 'none'}:${currentShiftTeamId ?? 'none'}:${year}:${month}`}
+                        disabled={
+                            Boolean(preparationStep) ||
+                            isRequestBusy ||
+                            isAiGenerating ||
+                            isAiLoadingOverlayFinishing ||
+                            isHydratingEditor ||
+                            hasEditorSourceError
+                        }
+                    />
+                )}
                 <AiPlanNotice hasResult={hasCompletedAiFill} />
                 {conversationEnabled && isAiExecutionDismissed && !isConversationOpen && (aiExecution !== null || isAiGenerating) && (
                     <AiExecutionDock
