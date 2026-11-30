@@ -14,7 +14,6 @@ import {
     getSelectableRotationSystemsForClassification,
 } from '@/shared/lib/shift-rotation-selection';
 import {
-    getShiftShortNameEntryKey,
     getShiftShortNameValueKey,
     hasInvalidShiftShortNameEntryKey,
     hasInvalidShiftShortNameLengthInput,
@@ -47,6 +46,7 @@ export type TOnboardingWardShiftType = TCreateWardDTO['wardShiftTypes'][number] 
     shortNameAliases?: string[];
     protectedByPreviousSchedule?: boolean;
     autoSeeded?: boolean;
+    isColorCustomized?: boolean;
     mappingStatus?: TOnboardingShiftMappingStatus;
     mappingRecommendation?: TOnboardingShiftMappingRecommendation;
 };
@@ -231,7 +231,8 @@ const MAX_STEP = 5;
 
 export const MAX_ONBOARDING_TEAMS = 8;
 export const ONBOARDING_SHIFT_NAME_MAX_LENGTH = 12;
-export const MAX_ONBOARDING_SHIFT_TYPES = 10;
+// Match the maximum active shift catalog accepted by the AI intent context.
+export const MAX_ONBOARDING_SHIFT_TYPES = 100;
 export const MAX_ONBOARDING_NURSES = 40;
 export const MAX_ONBOARDING_NURSE_NAME_LENGTH = NURSE_NAME_MAX_LENGTH;
 export const DEFAULT_ONBOARDING_DIVISION_NUM = 1;
@@ -250,7 +251,9 @@ export const DEFAULT_SHIFT_TYPE_COLORS = [
 export const DEFAULT_OFF_SHIFT_TYPE_COLOR = DEFAULT_SHIFT_TYPE_COLORS[3];
 export const CUSTOM_SHIFT_TYPE_COLORS = DEFAULT_SHIFT_TYPE_COLORS.slice(4);
 export const SCHEDULE_SLASH_COLOR = '#555A64';
+export const ONBOARDING_OFF_COLOR_WORDS = ['OFF', '오프', '휴', '휴무', '休', '休み', '休日', '公休'] as const;
 
+const DARK_OFF_SHIFT_TERMS = new Set<string>(['/', ...ONBOARDING_OFF_COLOR_WORDS]);
 const IMPORTED_SHIFT_COLOR_HINTS = new Map([
     ['N', '#AC94E1'],
     ['D', '#F8D878'],
@@ -310,6 +313,7 @@ export const getDefaultTeamName = (teamNumber: number, labels: TOnboardingDraftL
 const normalizeColor = (color: string) => color.trim().toUpperCase();
 
 export const normalizeOnboardingShiftCode = normalizePreviousScheduleShiftCode;
+export const isOnboardingDarkOffShiftCode = (value: string) => DARK_OFF_SHIFT_TERMS.has(normalizeOnboardingShiftCode(value));
 export const isOnboardingShiftTypeActive = (shiftType: TOnboardingWardShiftType) => shiftType.isActive !== false;
 
 export const getScheduleInputDraft = (draft: TOnboardingWardDraft): TOnboardingWardDraft =>
@@ -442,7 +446,9 @@ export const getAvailableOnboardingShiftColor = (usedColors: Iterable<string>, f
 
 export const assignImportedShiftColors = (types: TOnboardingWardShiftType[]): TOnboardingWardShiftType[] => {
     const pendingTypes = new Set(types.filter((type) => type.importedCode && !isOnboardingShiftMappingResolved(type.mappingStatus)));
-    const slashTypes = new Set(types.filter((type) => type.shortName === '/'));
+    const darkOffTypes = new Set(
+        types.filter((type) => type.shortName === '/' || (!type.isColorCustomized && isOnboardingDarkOffShiftCode(type.shortName))),
+    );
     const colors = new Map<TOnboardingWardShiftType, string>();
     const claimed = new Set<string>();
     const used = new Set<string>(DEFAULT_SHIFT_TYPE_COLORS.slice(0, 4));
@@ -458,12 +464,12 @@ export const assignImportedShiftColors = (types: TOnboardingWardShiftType[]): TO
         used.add(normalizeColor(color));
     };
 
-    slashTypes.forEach((type) => reserve(type, SCHEDULE_SLASH_COLOR));
+    darkOffTypes.forEach((type) => reserve(type, SCHEDULE_SLASH_COLOR));
 
     // Recognized photo codes can arrive with duplicate colors too. Reserve their
     // distinct saved colors first, keeping the standard D/E/N/O colors for their owners.
     for (const type of types) {
-        if (pendingTypes.has(type) || slashTypes.has(type) || !type.color) continue;
+        if (pendingTypes.has(type) || darkOffTypes.has(type) || !type.color) continue;
 
         const color = normalizeColor(type.color);
         const owner = coreCodeByColor.get(color);
@@ -774,7 +780,7 @@ export const ensureOnboardingAnnualLeave = (
     // Reserve archived codes and aliases too: old schedules must keep their meaning.
     const usedKeys = new Set(
         ['D', 'E', 'N', 'O', ...draft.shiftTypes.flatMap((shiftType) => [shiftType.shortName, ...(shiftType.shortNameAliases ?? [])])].map(
-            getShiftShortNameEntryKey,
+            getShiftShortNameValueKey,
         ),
     );
     const candidates = [
@@ -784,7 +790,7 @@ export const ensureOnboardingAnnualLeave = (
         ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
         ...Array.from({length: 94}, (_, index) => String.fromCharCode(33 + index)),
     ];
-    const shortName = candidates.find((code) => !usedKeys.has(getShiftShortNameEntryKey(code)));
+    const shortName = candidates.find((code) => !usedKeys.has(getShiftShortNameValueKey(code)));
 
     if (!shortName) return draft;
 
@@ -1295,14 +1301,23 @@ export const getShiftTypesForNewUpload = (types: TOnboardingWardShiftType[]) =>
         return [configured];
     });
 
-const getImportedCodes = (types: TOnboardingWardShiftType[]) =>
-    new Set(types.flatMap((type) => (type.importedCode ? [type.importedCode] : [])));
+export const getScheduleSourceCodes = (types: TOnboardingWardShiftType[]) =>
+    new Set(
+        types.flatMap((type) => [
+            ...(type.importedCode ? [type.importedCode] : []),
+            ...(isOnboardingShiftMappingResolved(type.mappingStatus) && getShiftShortNameValueKey(type.shortName) === 'OFF'
+                ? [type.shortName, 'OFF']
+                : []),
+        ]),
+    );
 const shiftCodeKey = (value: string, importedCodes?: Set<string>) =>
     importedCodes?.has(value) ? value : normalizeOnboardingShiftCode(value);
 const normalizeScheduleShiftShortName = (value: string, importedCodes?: Set<string>): string | null => {
     if (importedCodes?.has(value)) return value;
 
     const normalized = normalizeOnboardingShiftCode(value);
+
+    if (importedCodes?.has(normalized)) return normalized;
 
     return normalized === 'OFF' ? DEFAULT_SCHEDULE_OFF_SHIFT_SHORT_NAME : normalized || null;
 };
@@ -1313,7 +1328,7 @@ const normalizeShiftCodeToRemap = (value: string | undefined) => {
 };
 const getShiftTypeRemapCodes = (shiftType: TOnboardingWardShiftType, shiftTypes: TOnboardingWardShiftType[]) => {
     const codes = new Set<string>();
-    const importedCodes = getImportedCodes(shiftTypes);
+    const importedCodes = getScheduleSourceCodes(shiftTypes);
     const oldShortName = shiftCodeKey(shiftType.shortName, importedCodes);
     const oldShortNameIsDuplicated = shiftTypes.some(
         (candidate) =>
@@ -1342,13 +1357,13 @@ const hasDuplicateShiftShortName = (shiftTypes: TOnboardingWardShiftType[], shif
         return false;
     }
 
-    const shortNameKey = getShiftShortNameEntryKey(shortName);
+    const shortNameKey = getShiftShortNameValueKey(shortName);
 
     if (!shortNameKey) {
         return false;
     }
 
-    return shiftTypes.some((shiftType) => shiftType.id !== shiftTypeId && getShiftShortNameEntryKey(shiftType.shortName) === shortNameKey);
+    return shiftTypes.some((shiftType) => shiftType.id !== shiftTypeId && getShiftShortNameValueKey(shiftType.shortName) === shortNameKey);
 };
 const remapScheduleInputsShiftCode = (
     scheduleInputs: TOnboardingWardDraft['scheduleInputs'],
@@ -1431,30 +1446,39 @@ const getScheduleInputOffShiftShortName = (scheduleInputs: TOnboardingWardDraft[
         })[0]?.[0] ?? DEFAULT_SCHEDULE_OFF_SHIFT_SHORT_NAME
     );
 };
-const isShiftShortNameReferencedByScheduleInputs = (scheduleInputs: TOnboardingWardDraft['scheduleInputs'], shortName: string | null) => {
+const isShiftShortNameReferencedByScheduleInputs = (
+    scheduleInputs: TOnboardingWardDraft['scheduleInputs'],
+    shortName: string | null,
+    sourceCodes: Set<string>,
+) => {
     if (!shortName) {
         return false;
     }
 
     return Object.values(scheduleInputs ?? {}).some((teamScheduleInputs) =>
         Object.values(teamScheduleInputs ?? {}).some((schedule) =>
-            schedule?.rows.some((row) => Object.values(row.shifts).some((value) => normalizeScheduleShiftShortName(value) === shortName)),
+            schedule?.rows.some((row) =>
+                Object.values(row.shifts).some((value) => normalizeScheduleShiftShortName(value, sourceCodes) === shortName),
+            ),
         ),
     );
 };
-const isShiftShortNameReferencedByInitialShifts = (nurses: TOnboardingNurseDraft[], shortName: string | null) => {
+const isShiftShortNameReferencedByInitialShifts = (nurses: TOnboardingNurseDraft[], shortName: string | null, sourceCodes: Set<string>) => {
     if (!shortName) {
         return false;
     }
 
-    return nurses.some((nurse) => nurse.initialShifts.some((shift) => normalizeScheduleShiftShortName(shift.shiftShortName) === shortName));
+    return nurses.some((nurse) =>
+        nurse.initialShifts.some((shift) => normalizeScheduleShiftShortName(shift.shiftShortName, sourceCodes) === shortName),
+    );
 };
 const isShiftTypeReferencedByInitialSchedules = (draft: TOnboardingWardDraft, shiftType: TOnboardingWardShiftType) => {
     const shortName = normalizeShiftCodeToRemap(shiftType.shortName);
+    const sourceCodes = getScheduleSourceCodes([...draft.shiftTypes, ...(draft.scheduleInputState?.shiftTypes ?? [])]);
 
     return (
-        isShiftShortNameReferencedByScheduleInputs(draft.scheduleInputs, shortName) ||
-        isShiftShortNameReferencedByInitialShifts(draft.nurses, shortName)
+        isShiftShortNameReferencedByScheduleInputs(draft.scheduleInputs, shortName, sourceCodes) ||
+        isShiftShortNameReferencedByInitialShifts(draft.nurses, shortName, sourceCodes)
     );
 };
 const replacePossibleShiftTypeId = (shiftTypeIds: string[], fromShiftTypeId: string, toShiftTypeId: string) => {
@@ -1525,7 +1549,7 @@ export const syncScheduleInputShiftTypes = (
     scheduleInputs: TOnboardingWardDraft['scheduleInputs'],
     rotationMode: TOnboardingRotationMode,
 ): TOnboardingWardShiftType[] => {
-    const importedCodes = getImportedCodes(shiftTypes);
+    const importedCodes = getScheduleSourceCodes(shiftTypes);
     const observedScheduleShortNames = collectObservedScheduleCodes(scheduleInputs, importedCodes);
     const scheduleShortNames = new Set(observedScheduleShortNames);
 
@@ -1716,7 +1740,7 @@ export const applyScheduleInputDraft = (
         [teamId]: updatedTeamScheduleInputs,
     };
 
-    const importedCodes = getImportedCodes(draft.shiftTypes);
+    const importedCodes = getScheduleSourceCodes(draft.shiftTypes);
     const primaryOffShortName = getScheduleInputOffShiftShortName(nextScheduleInputs, importedCodes);
     const offAliases = new Set(
         Array.from(SCHEDULE_OFF_SHIFT_ALIASES)
@@ -1726,6 +1750,10 @@ export const applyScheduleInputDraft = (
 
     for (const code of importedCodes) offAliases.delete(code);
 
+    const hasDarkOffAlias = schedule.rows.some((row) =>
+        Object.values(row.shifts).some((value) => !importedCodes.has(value) && isOnboardingDarkOffShiftCode(value)),
+    );
+
     nextScheduleInputs = remapScheduleInputsShiftCode(nextScheduleInputs, offAliases, primaryOffShortName, importedCodes);
     updatedTeamScheduleInputs = nextScheduleInputs[teamId] ?? updatedTeamScheduleInputs;
 
@@ -1734,7 +1762,11 @@ export const applyScheduleInputDraft = (
     const existingNurseById = new Map(existingTeamNurses.map((nurse) => [nurse.id, nurse]));
     const nextNurseById = new Map<string, TOnboardingNurseDraft>();
     const nextNurseIdByName = new Map<string, string>();
-    const nextShiftTypes = syncScheduleInputShiftTypes(draft.shiftTypes, nextScheduleInputs, draft.rotationMode);
+    const nextShiftTypes = syncScheduleInputShiftTypes(draft.shiftTypes, nextScheduleInputs, draft.rotationMode).map((type) =>
+        hasDarkOffAlias && normalizeOnboardingShiftCode(type.shortName) === primaryOffShortName && !type.isColorCustomized
+            ? {...type, color: SCHEDULE_SLASH_COLOR}
+            : type,
+    );
     const possibleShiftTypeIds = nextShiftTypes
         .filter((shiftType) => isOnboardingShiftTypeActive(shiftType) && !shiftType.isOff)
         .map((shiftType) => shiftType.id);
@@ -2138,7 +2170,7 @@ export const applyUploadedScheduleTemplateDraft = (
 
     // Populate assignments locally as part of the same import. The legacy preview API
     // accepts normalized abbreviations and cannot represent unresolved photo readings.
-    const importedCodes = getImportedCodes(draft.shiftTypes);
+    const importedCodes = getScheduleSourceCodes(draft.shiftTypes);
 
     if (importedCodes.size) {
         const nursesById = new Map(nurses.map((nurse) => [nurse.id, nurse]));
@@ -2203,7 +2235,7 @@ export const mergeImportedShiftTypeDraft = (draft: TOnboardingWardDraft, sourceI
     )
         return draft;
 
-    const importedCodes = getImportedCodes(draft.shiftTypes);
+    const importedCodes = getScheduleSourceCodes(draft.shiftTypes);
     const fromCodes = getShiftTypeRemapCodes(source, draft.shiftTypes);
 
     return {
@@ -2243,6 +2275,11 @@ export const updateShiftTypeDraft = (
         return draft;
 
     const effectiveUpdater = {...updater};
+
+    if (Object.prototype.hasOwnProperty.call(effectiveUpdater, 'color')) {
+        effectiveUpdater.isColorCustomized = true;
+    }
+
     const isSemanticUpdate =
         Object.prototype.hasOwnProperty.call(effectiveUpdater, 'classification') ||
         Object.prototype.hasOwnProperty.call(effectiveUpdater, 'isOff') ||
@@ -2390,7 +2427,7 @@ export const updateShiftTypeDraft = (
     return {
         ...draft,
         shiftTypes,
-        nurses: remapNurseInitialShiftCode(nurses, remapCodes, nextShortName, getImportedCodes(draft.shiftTypes)),
+        nurses: remapNurseInitialShiftCode(nurses, remapCodes, nextShortName, getScheduleSourceCodes(draft.shiftTypes)),
     };
 };
 
@@ -2804,7 +2841,7 @@ export const reorderShiftTypes = (
 
 const validateShiftTypes = (draft: TOnboardingWardDraft): TOnboardingValidationIssue[] => {
     const issues: TOnboardingValidationIssue[] = [];
-    const shiftShortNameCountByEntryKey = new Map<string, number>();
+    const shiftShortNameCountByValueKey = new Map<string, number>();
     const step: TOnboardingStep = 4;
     const activeShiftTypes = draft.shiftTypes.filter(isOnboardingShiftTypeActive);
     const mappedShiftTypes = activeShiftTypes.filter((shiftType) => isOnboardingShiftMappingResolved(shiftType.mappingStatus));
@@ -2843,10 +2880,10 @@ const validateShiftTypes = (draft: TOnboardingWardDraft): TOnboardingValidationI
     }
 
     activeShiftTypes.forEach((shiftType) => {
-        const normalizedShortName = getShiftShortNameEntryKey(shiftType.shortName);
+        const normalizedShortName = getShiftShortNameValueKey(shiftType.shortName);
 
         if (normalizedShortName) {
-            shiftShortNameCountByEntryKey.set(normalizedShortName, (shiftShortNameCountByEntryKey.get(normalizedShortName) ?? 0) + 1);
+            shiftShortNameCountByValueKey.set(normalizedShortName, (shiftShortNameCountByValueKey.get(normalizedShortName) ?? 0) + 1);
         }
     });
 
@@ -2866,7 +2903,7 @@ const validateShiftTypes = (draft: TOnboardingWardDraft): TOnboardingValidationI
 
         const normalizedName = shiftType.name.trim();
         const normalizedShortName = shiftType.shortName.trim().toLocaleUpperCase();
-        const normalizedShortNameDuplicateKey = getShiftShortNameEntryKey(shiftType.shortName);
+        const normalizedShortNameDuplicateKey = getShiftShortNameValueKey(shiftType.shortName);
 
         if (isActive && !isOnboardingShiftMappingResolved(shiftType.mappingStatus)) {
             issues.push({code: 'unmapped-shift-type', step, targetId: shiftType.id});
@@ -2888,7 +2925,7 @@ const validateShiftTypes = (draft: TOnboardingWardDraft): TOnboardingValidationI
             issues.push({code: 'missing-shift-short-name', step, targetId: shiftType.id});
         } else if (hasInvalidShiftShortNameLengthInput(shiftType.shortName) || hasInvalidShiftShortNameEntryKey(normalizedShortName)) {
             issues.push({code: 'invalid-shift-short-name', step, targetId: shiftType.id});
-        } else if (isActive && (shiftShortNameCountByEntryKey.get(normalizedShortNameDuplicateKey) ?? 0) > 1) {
+        } else if (isActive && (shiftShortNameCountByValueKey.get(normalizedShortNameDuplicateKey) ?? 0) > 1) {
             issues.push({code: 'duplicate-shift-short-name', step, targetId: shiftType.id});
         }
 

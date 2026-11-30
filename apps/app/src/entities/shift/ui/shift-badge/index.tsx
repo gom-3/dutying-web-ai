@@ -2,6 +2,7 @@ import React, {type Ref} from 'react';
 import {twMerge} from 'tailwind-merge';
 import {useUIConfigStore} from '@/entities/ui/useUIConfig/store';
 import {type TWardShiftType} from '@/entities/ward';
+import {getShiftCodeTextSize} from '@/shared/lib/shift-code-text-size';
 
 interface IShiftBadgeProps extends React.DetailedHTMLProps<React.HTMLAttributes<HTMLDivElement>, HTMLDivElement> {
     shiftType: Pick<TWardShiftType, 'color' | 'shortName'> | null | undefined;
@@ -12,6 +13,7 @@ interface IShiftBadgeProps extends React.DetailedHTMLProps<React.HTMLAttributes<
 
 function ShiftBadge({shiftType, className, forwardRef, isOnlyRequest, borderless = false, ...props}: IShiftBadgeProps) {
     const shiftTypeColorStyle = useUIConfigStore((state) => state.shiftTypeColorStyle);
+    const textSize = getShiftCodeTextSize(shiftType?.shortName ?? '');
 
     return (
         <div
@@ -21,8 +23,10 @@ function ShiftBadge({shiftType, className, forwardRef, isOnlyRequest, borderless
                 'flex size-[clamp(16px,1.45vw,26px)] items-center justify-center rounded-[.375rem] text-center font-poppins text-[clamp(9px,0.82vw,18px)] leading-none text-white',
                 isOnlyRequest && 'opacity-60',
                 className,
+                textSize && '@container',
             )}
             ref={forwardRef}
+            title={textSize ? shiftType?.shortName : undefined}
             style={
                 shiftTypeColorStyle === 'background'
                     ? {
@@ -37,7 +41,15 @@ function ShiftBadge({shiftType, className, forwardRef, isOnlyRequest, borderless
             }
             {...props}
         >
-            {shiftType ? shiftType.shortName : '-'}
+            {textSize ? (
+                <span className="whitespace-nowrap" style={{fontSize: textSize}}>
+                    {shiftType?.shortName}
+                </span>
+            ) : shiftType ? (
+                shiftType.shortName
+            ) : (
+                '-'
+            )}
         </div>
     );
 }

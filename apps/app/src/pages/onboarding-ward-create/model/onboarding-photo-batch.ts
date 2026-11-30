@@ -21,7 +21,7 @@ export type TPendingPhotoAppend = {
 };
 
 type TPageResult =
-    | {status: 'ready'; draft: TOnboardingWardDraft; activeTeamId?: string; hasUnidentifiedTeam?: boolean}
+    | {status: 'ready'; draft: TOnboardingWardDraft; nurseIds: string[]; activeTeamId?: string; hasUnidentifiedTeam?: boolean}
     | {status: 'invalid' | 'ambiguous' | 'cancelled' | 'teamLimit'};
 
 const teamKey = (name: string) => normalizeNurseNameForRequest(name).toLowerCase();
@@ -43,6 +43,39 @@ function findTeam(draft: TOnboardingWardDraft, incoming: TOnboardingUploadedTeam
     );
 
     return matches.size === 1 ? [...matches][0] : undefined;
+}
+
+/** A retried page keeps its original place, without replacing edits or moving unrelated rows. */
+export function orderPhotoBatchDraft(draft: TOnboardingWardDraft, nurseIds: readonly string[], year: number, month: number) {
+    const rankByNurseId = new Map([...new Set(nurseIds)].map((id, index) => [id, index]));
+    const reorder = <T>(items: T[], getNurseId: (item: T) => string | null) => {
+        const imported = items
+            .flatMap((item) => {
+                const rank = rankByNurseId.get(getNurseId(item) ?? '');
+
+                return rank === undefined ? [] : [{item, rank}];
+            })
+            .sort((left, right) => left.rank - right.rank);
+        let index = 0;
+
+        return items.map((item) => (rankByNurseId.has(getNurseId(item) ?? '') ? imported[index++]!.item : item));
+    };
+    const monthKey = getScheduleMonthKey(year, month);
+
+    return {
+        ...draft,
+        nurses: reorder(draft.nurses, (nurse) => nurse.id),
+        scheduleInputs: Object.fromEntries(
+            Object.entries(draft.scheduleInputs).map(([teamId, months]) => {
+                const schedule = months?.[monthKey];
+
+                return [
+                    teamId,
+                    schedule ? {...months, [monthKey]: {...schedule, rows: reorder(schedule.rows, (row) => row.nurseId)}} : months,
+                ];
+            }),
+        ),
+    };
 }
 
 /** Stage every team on this page together. A failed or cancelled page never partially changes the draft. */
@@ -101,6 +134,7 @@ export async function applyPhotoBatchPage(
         return {
             status: 'ready',
             draft: next,
+            nurseIds: next.nurses.map((nurse) => nurse.id),
             activeTeamId: next.teams[0]?.id,
             hasUnidentifiedTeam: teamSchedules.some((team) => !team.teamName),
         };
@@ -112,6 +146,7 @@ export async function applyPhotoBatchPage(
 
     const seen = new Set<string>();
     const addedTeams = new Set<string>();
+    const nurseIds: string[] = [];
 
     for (const team of teamSchedules) {
         let teamId = appendTeamId ?? findTeam(next, team);
@@ -156,6 +191,16 @@ export async function applyPhotoBatchPage(
         } else {
             next = result.draft;
         }
+
+        const nurseIdByName = new Map(
+            next.nurses.filter((nurse) => nurse.teamId === teamId).map((nurse) => [normalizeNurseNameForRequest(nurse.name), nurse.id]),
+        );
+
+        for (const row of team.rows) {
+            const nurseId = nurseIdByName.get(normalizeNurseNameForRequest(row.name));
+
+            if (nurseId) nurseIds.push(nurseId);
+        }
     }
 
     if (addedTeams.size) {
@@ -170,5 +215,5 @@ export async function applyPhotoBatchPage(
         next = {...next, scheduleInputState: {...next.scheduleInputState, replaceOnEntry: true}};
     }
 
-    return {status: 'ready', draft: {...next, importWarnings: [...new Set([...(next.importWarnings ?? []), ...warnings])]}};
+    return {status: 'ready', draft: {...next, importWarnings: [...new Set([...(next.importWarnings ?? []), ...warnings])]}, nurseIds};
 }

@@ -15,7 +15,7 @@ import {
     type TSelectableShiftRotationSystem,
 } from '@/shared/lib/shift-rotation-selection';
 import {
-    getShiftShortNameEntryKey,
+    getShiftShortNameValueKey,
     hasInvalidShiftShortNameEntryKey,
     hasInvalidShiftShortNameLengthInput,
     normalizeShiftShortNameInput,
@@ -24,6 +24,7 @@ import CompositionInput from '@/shared/ui/form-controls/CompositionInput';
 import ShiftClassificationDropdown from '@/shared/ui/ShiftClassificationDropdown';
 import {
     DEFAULT_SHIFT_TYPE_COLORS,
+    MAX_ONBOARDING_SHIFT_TYPES,
     ONBOARDING_SHIFT_NAME_MAX_LENGTH,
     getAutomaticPreviousScheduleShiftMapping,
     isLastOnboardingAnnualLeave,
@@ -355,6 +356,7 @@ export function ShiftTypeStep({
     );
     const openedColorContainerRef = useRef<HTMLDivElement | null>(null);
     const reviewRequiredCount = shiftTypes.filter((shiftType) => !isOnboardingShiftMappingResolved(shiftType.mappingStatus)).length;
+    const isShiftTypeLimitReached = shiftTypes.filter(isOnboardingShiftTypeActive).length >= MAX_ONBOARDING_SHIFT_TYPES;
     const showRotationSystemColumn = rotationMode === 'MIXED';
     const showProtectedDeleteToast = () => {
         toast.error(t('page.onboardingWardCreate.toast.previousScheduleDeleteLocked'));
@@ -394,7 +396,7 @@ export function ShiftTypeStep({
         const countByShortNameKey = new Map<string, number>();
 
         shiftTypes.forEach((shiftType) => {
-            const normalizedShortNameKey = getShiftShortNameEntryKey(shiftType.shortName);
+            const normalizedShortNameKey = getShiftShortNameValueKey(shiftType.shortName);
 
             if (!normalizedShortNameKey) return;
 
@@ -422,7 +424,7 @@ export function ShiftTypeStep({
             return t('page.onboardingWardCreate.shiftType.validation.shortNameFirstKey');
         }
 
-        if (duplicatedShiftShortNameKeys.has(getShiftShortNameEntryKey(normalizedShortName))) {
+        if (duplicatedShiftShortNameKeys.has(getShiftShortNameValueKey(normalizedShortName))) {
             return t('page.onboardingWardCreate.shiftType.validation.shortNameDuplicate');
         }
 
@@ -978,7 +980,20 @@ export function ShiftTypeStep({
                     </Droppable>
                 </DragDropContext>
                 <div className="mt-4 flex justify-center">
-                    <button type="button" className={`${styles.add} font-apple`} onClick={onAdd}>
+                    <button
+                        type="button"
+                        className={`${styles.add} font-apple aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+                        aria-disabled={isShiftTypeLimitReached}
+                        onClick={() => {
+                            if (isShiftTypeLimitReached) {
+                                toast.error(t('page.onboardingWardCreate.shiftType.limitReached', {count: MAX_ONBOARDING_SHIFT_TYPES}));
+
+                                return;
+                            }
+
+                            onAdd();
+                        }}
+                    >
                         <span className={styles.addIcon}>
                             <Plus className="h-[11px] w-[11px] text-white" aria-hidden="true" />
                         </span>

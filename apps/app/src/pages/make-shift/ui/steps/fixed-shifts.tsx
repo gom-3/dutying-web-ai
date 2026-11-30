@@ -6,6 +6,7 @@ import {wardQueryOptions} from '@/entities/ward/model/queries';
 import useAuth from '@/features/auth';
 import {docToFixedWardShiftsDTO, useShiftEditorStore} from '@/features/shift-editor';
 import {type TViolation} from '@/features/shift-editor/model';
+import {WorkKeyInput} from '@/features/shift-editor/ui/work-key-input';
 import i18n from '@/i18n';
 import {useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
 import WardAPI from '@/shared/api/ward';
@@ -80,12 +81,14 @@ export function FixedShifts() {
         editorRef,
         onKeyDown,
         onPasteCapture,
+        workInput,
         focusEditor,
         isHydratingEditor,
         hasEditorSourceError,
         retryEditorSources,
     } = useDutyEditorStep({
         hydratePreviousLastShifts: true,
+        editorInputDisabled: isSaving || isReorderingRows || transitioning !== null,
     });
     const orderedShift = useMemo(
         () => sortScheduleByTeamNurseOrder(dutyQuery.data, currentTeamNurses),
@@ -173,6 +176,17 @@ export function FixedShifts() {
             onPasteCapture={onPasteCapture}
             tabIndex={0}
         >
+            {workInput && (
+                <WorkKeyInput
+                    editorRef={editorRef}
+                    shiftTypes={orderedShift?.wardShiftTypes}
+                    controller={workInput}
+                    onKeyDown={onKeyDown}
+                    onPasteCapture={onPasteCapture}
+                    contextKey={`${wardId ?? 'none'}:${currentShiftTeamId ?? 'none'}:${year}:${month}`}
+                    disabled={isSaving || isReorderingRows || transitioning !== null || isHydratingEditor || hasEditorSourceError}
+                />
+            )}
             <div className={`fixed-shifts-toolbar ${MAKE_SHIFT_STEP_TOOLBAR_CLASS}`}>
                 <div className={MAKE_SHIFT_STEP_HEADING_BLOCK_CLASS}>
                     <h1 className={`fixed-shifts-toolbar__title ${MAKE_SHIFT_STEP_TITLE_CLASS}`}>

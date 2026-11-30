@@ -420,7 +420,9 @@ export const createWardApi = (client: IApiClient, options: TCreateWardApiOptions
                 normalizeShiftTeamResponse,
             ),
         createShiftTeam: async (wardId: number) =>
-            normalizeShiftTeamResponse((await client.post<TShiftTeamResponse>(wardPath(`/${wardId}/shift-teams`))).data),
+            normalizeShiftTeamResponse(
+                (await client.post<TShiftTeamResponse>(wardPath(`/${wardId}/shift-teams${options.versionedNames ? '/v2' : ''}`))).data,
+            ),
         buildShiftTeam: async (wardId: number, shiftTeamId: number, year: number, month: number) =>
             normalizeShiftTeamResponse(
                 (await client.post<TShiftTeamResponse>(wardPath(`/${wardId}/shift-teams/${shiftTeamId}?${toYearMonthQuery(year, month)}`)))

@@ -1,11 +1,12 @@
 import type {TSnapshotCellDTO, TSnapshotRowOrderDTO, TWardShiftsDTO} from '@dutying/api/ward';
 import type {TShift, TWardShiftType} from '@/entities';
-import {getShiftShortNameEntryKey} from '@/shared/lib/shift-short-name';
+import {getShiftShortNameEntryKey, getShiftShortNameValueKey} from '@/shared/lib/shift-short-name';
 import type {TCellValue, TDutyDoc, TDutyShiftTypeRef, TWorkKeyMap} from './types';
 
 type TWardShiftTypeMaps = {
     idToType: Map<number, TWardShiftType>;
     shortNameToType: Map<string, TWardShiftType>;
+    normalizedShortNameToType: Map<string, TWardShiftType | null>;
 };
 
 export const LAST_SHIFT_CONTEXT_COUNT = 4;
@@ -25,13 +26,18 @@ function formatDateKey(year: number, month: number, day: number): string {
 export function buildWardShiftTypeMaps(shift: TShift): TWardShiftTypeMaps {
     const idToType = new Map<number, TWardShiftType>();
     const shortNameToType = new Map<string, TWardShiftType>();
+    const normalizedShortNameToType = new Map<string, TWardShiftType | null>();
 
     for (const t of shift.wardShiftTypes) {
         idToType.set(t.wardShiftTypeId, t);
         shortNameToType.set(t.shortName, t);
+        const key = getShiftShortNameValueKey(t.shortName);
+        const existing = normalizedShortNameToType.get(key);
+
+        normalizedShortNameToType.set(key, existing === undefined || existing?.wardShiftTypeId === t.wardShiftTypeId ? t : null);
     }
 
-    return {idToType, shortNameToType};
+    return {idToType, shortNameToType, normalizedShortNameToType};
 }
 
 export function buildDutyShiftTypeRefs(shift: TShift): TDutyShiftTypeRef[] {
@@ -209,7 +215,7 @@ export function isDutyDocInScheduleScope(doc: TDutyDoc, shift: TShift, year: num
 function cellToWardShiftTypeId(cell: TCellValue, maps: TWardShiftTypeMaps): number | null {
     if (cell === null || cell === '') return null;
 
-    const type = maps.shortNameToType.get(cell);
+    const type = maps.shortNameToType.get(cell) ?? maps.normalizedShortNameToType.get(getShiftShortNameValueKey(cell));
 
     return type?.wardShiftTypeId ?? null;
 }
@@ -427,9 +433,16 @@ export function buildWorkKeyMap(shift?: TShift): TWorkKeyMap {
             const normalizedShortName = shiftType.shortName.trim();
             const key = getShiftShortNameEntryKey(normalizedShortName);
 
-            if (!key || acc[key] !== undefined) return acc;
+            if (!key) return acc;
 
-            acc[key] = normalizedShortName;
+            const existing = acc[key];
+
+            if (existing === undefined) acc[key] = normalizedShortName;
+            else if (typeof existing === 'string') {
+                if (existing !== normalizedShortName) acc[key] = [existing, normalizedShortName];
+            } else if (Array.isArray(existing) && !existing.includes(normalizedShortName)) {
+                acc[key] = [...existing, normalizedShortName];
+            }
 
             return acc;
         }, {});

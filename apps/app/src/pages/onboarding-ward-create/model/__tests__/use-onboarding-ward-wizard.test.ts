@@ -301,6 +301,41 @@ describe('useOnboardingWardWizard upload flow', () => {
         expect(result.current.draft.currentStep).toBe(2);
     });
 
+    it('keeps an explicitly configured OFF code through schedule save without legacy alias preview', async () => {
+        const saved = createInitialDraft();
+
+        saved.currentStep = 3;
+        saved.wardName = '東病棟';
+        saved.hospitalName = 'サンプル病院';
+        saved.shiftTypes = saved.shiftTypes.map((type) =>
+            type.classification === 'OFF' ? {...type, shortName: 'OFF', mappingStatus: 'CONFIRMED'} : type,
+        );
+        mockGetOnboardingWardDraft.mockResolvedValue({ward: draftWardResponse, draftPayload: {flowVersion: 2, draft: saved}});
+
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        const teamId = result.current.activeTeamId;
+
+        act(() =>
+            result.current.updateScheduleInput(teamId, {
+                year: 2026,
+                month: 11,
+                rows: [{id: 'explicit-off-row', nurseId: null, name: '佐藤 美咲', shifts: {'1': 'OFF'}}],
+            }),
+        );
+        await act(async () => {
+            await result.current.goNextStep();
+        });
+
+        expect(mockPreviewOnboardingScheduleInput).not.toHaveBeenCalled();
+        const payload = mockSaveOnboardingWardDraft.mock.lastCall?.[1]?.draftPayload.draft;
+
+        expect(payload.nurses[0].initialShifts).toEqual([{date: '2026-11-01', shiftShortName: 'OFF'}]);
+        expect(payload.scheduleInputs[teamId]['2026-11'].rows[0].shifts).toEqual({'1': 'OFF'});
+        expect(result.current.draft.currentStep).toBe(4);
+    });
+
     it('previews manual schedule input on the server, saves it, and reloads before moving to shift types', async () => {
         let savedDraftPayload: unknown = null;
 
@@ -1785,6 +1820,170 @@ describe('useOnboardingWardWizard upload flow', () => {
         expect(toastError).not.toHaveBeenCalled();
         expect(toastSuccess).not.toHaveBeenCalled();
     });
+    it('keeps photo selection order when the first page succeeds only on retry, including saved drafts', async () => {
+        const saved = createInitialDraft();
+
+        mockGetOnboardingWardDraft.mockResolvedValue({ward: draftWardResponse, draftPayload: {flowVersion: 2, draft: saved}});
+
+        const {result, unmount} = renderHook(() => useOnboardingWardWizard());
+        const files = [photo('z-first.png'), photo('a-second.png')];
+        const names = ['佐藤 美咲', '李 珍', '青木 優', '林 春子'];
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockResolvedValueOnce({nurses: names.slice(2).map((name) => nurse(name, {'2026-11-02': 'N'}))})
+            .mockResolvedValueOnce({nurses: names.slice(0, 2).map((name) => nurse(name, {'2026-11-01': 'D'}))});
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles(files, november, true)).toBe(false);
+        });
+
+        const teamId = result.current.draft.teams[0]!.id;
+        const secondPage = result.current.draft.scheduleInputs[teamId]!['2026-11']!;
+        const editedRow = {...secondPage.rows[0]!, shifts: {'2': 'E', '3': 'D'}};
+        const october = {year: 2026, month: 10, rows: [{...editedRow, shifts: {'1': 'O'}}]};
+
+        act(() => {
+            result.current.updateScheduleInput(teamId, {...secondPage, rows: [editedRow, ...secondPage.rows.slice(1)]});
+            result.current.updateScheduleInput(teamId, october);
+        });
+
+        const edited = result.current.draft.scheduleInputs[teamId]!['2026-11']!.rows[0]!;
+
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(true);
+        });
+
+        const imported = result.current.draft;
+        const rows = imported.scheduleInputs[teamId]!['2026-11']!.rows;
+
+        expect(rows.map((row) => row.name)).toEqual(names);
+        expect(imported.nurses.map((nurse) => nurse.name)).toEqual(names);
+        expect(rows[2]).toEqual(edited);
+        expect(imported.scheduleInputs[teamId]!['2026-10']).toEqual(october);
+        expect(mockParseOnboardingWardExcel.mock.calls.map(([file]) => file)).toEqual([...files, files[0]]);
+
+        await waitFor(() => {
+            const payload = mockSaveOnboardingWardDraft.mock.lastCall?.[1]?.draftPayload;
+
+            expect(payload?.draft.nurses.map((nurse: {name: string}) => nurse.name)).toEqual(names);
+            expect(payload?.draft.scheduleInputs[teamId]['2026-11'].rows.map((row: {name: string}) => row.name)).toEqual(names);
+        });
+
+        const draftPayload = mockSaveOnboardingWardDraft.mock.lastCall![1].draftPayload;
+
+        unmount();
+        mockGetOnboardingWardDraft.mockResolvedValue({ward: draftWardResponse, draftPayload});
+
+        const restored = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(restored.result.current.draftRestoreStatus).toBe('ready'));
+        expect(restored.result.current.draft.nurses.map((nurse) => nurse.name)).toEqual(names);
+        expect(restored.result.current.draft.scheduleInputs[teamId]!['2026-11']!.rows.map((row) => row.name)).toEqual(names);
+    });
+
+    it('keeps all three pages in selection order across multiple rounds of partial retries', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+        const files = [photo('3.png'), photo('2.png'), photo('1.png')];
+        const names = ['田中 美咲', '김민지', 'Alice'];
+        const attempts = [0, 0, 0];
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel.mockImplementation(async (file: File) => {
+            const page = files.findIndex((source) => source.name === file.name);
+
+            attempts[page]! += 1;
+
+            if ((page === 0 && attempts[page]! < 3) || (page === 2 && attempts[page] === 1)) throw new Error('timeout');
+
+            return {nurses: [nurse(names[page]!, {'2026-11-01': 'D'})]};
+        });
+
+        const rowNames = () => {
+            const {draft} = result.current;
+
+            return draft.scheduleInputs[draft.teams[0]!.id]!['2026-11']!.rows.map((row) => row.name);
+        };
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles(files, november)).toBe(false);
+        });
+        expect(rowNames()).toEqual([names[1]]);
+
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(false);
+        });
+        expect(rowNames()).toEqual(names.slice(1));
+        expect(result.current.photoBatch).toMatchObject({total: 3, applied: 2, failures: [{fileName: files[0]!.name}]});
+
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(true);
+        });
+
+        expect(rowNames()).toEqual(names);
+        expect(result.current.draft.nurses.map((nurse) => nurse.name)).toEqual(names);
+        expect(mockParseOnboardingWardExcel.mock.calls.map(([file]) => file)).toEqual([...files, files[0], files[2], files[0]]);
+    });
+
+    it('places a shared nurse at their first photo occurrence without duplicating their shifts on retry', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockResolvedValueOnce({nurses: [nurse('佐藤 美咲', {'2026-11-02': 'N'}), nurse('青木 優', {'2026-11-01': 'E'})]})
+            .mockResolvedValueOnce({nurses: [nurse('田中 優', {'2026-11-01': 'D'}), nurse('佐藤　美咲', {'2026-11-01': 'D'})]});
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles([photo('first.png'), photo('second.png')], november)).toBe(false);
+        });
+
+        const sharedNurseId = result.current.draft.nurses[0]!.id;
+
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(true);
+        });
+
+        const {draft} = result.current;
+        const rows = draft.scheduleInputs[draft.teams[0]!.id]!['2026-11']!.rows;
+
+        expect(rows.map((row) => row.name)).toEqual(['田中 優', '佐藤 美咲', '青木 優']);
+        expect(draft.nurses.map((nurse) => nurse.name)).toEqual(rows.map((row) => row.name));
+        expect(rows[1]).toMatchObject({nurseId: sharedNurseId, shifts: {'1': 'D', '2': 'N'}});
+        expect(new Set(rows.map((row) => row.nurseId)).size).toBe(3);
+    });
+
+    it('preserves the existing roster before the newly appended pages when the first page is retried', async () => {
+        const {result} = renderHook(() => useOnboardingWardWizard());
+
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        mockParseOnboardingWardExcel
+            .mockResolvedValueOnce({nurses: [nurse('미나', {'2026-11-01': 'D'}, 'A'), nurse('유미', {'2026-11-01': 'N'}, 'B')]})
+            .mockRejectedValueOnce(new Error('timeout'))
+            .mockResolvedValueOnce({nurses: [nurse('제인', {'2026-11-02': 'N'})]})
+            .mockResolvedValueOnce({nurses: [nurse('사라', {'2026-11-02': 'D'})]});
+        await uploadFile(result.current.applyUploadedFile, photo('initial.png'), november);
+
+        const original = result.current.draft;
+        const team = original.teams.find((team) => team.name === 'B')!;
+
+        await act(async () => {
+            expect(await result.current.applyUploadedFiles([photo('first.png'), photo('second.png')], november, false, team.id)).toBe(
+                false,
+            );
+        });
+        await act(async () => {
+            expect(await result.current.retryPhotoBatch()).toBe(true);
+        });
+
+        const {draft} = result.current;
+
+        expect(draft.nurses.map((nurse) => nurse.name)).toEqual(['미나', '유미', '사라', '제인']);
+        expect(draft.scheduleInputs[team.id]!['2026-11']!.rows.map((row) => row.name)).toEqual(['유미', '사라', '제인']);
+        expect(draft.scheduleInputs[original.teams[0]!.id]).toEqual(original.scheduleInputs[original.teams[0]!.id]);
+        expect(draft.nurses.slice(0, 2)).toEqual(original.nurses);
+    });
 });
 
 describe('useOnboardingWardWizard sorting and drag behavior', () => {
@@ -2002,4 +2201,6 @@ describe('useOnboardingWardWizard add team behavior', () => {
         expect(toastSuccess).toHaveBeenCalledWith('간호사 4팀을 추가했어요.', {position: 'bottom-center'});
         expect(toastError).not.toHaveBeenCalled();
     });
+
+
 });

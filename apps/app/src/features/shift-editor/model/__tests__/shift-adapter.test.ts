@@ -517,6 +517,47 @@ describe('shift-adapter', () => {
         });
     });
 
+    it('retains every shared-prefix candidate and saves the exact selected full code', () => {
+        const shift = createShift();
+        const base = shift.wardShiftTypes[0]!;
+
+        shift.wardShiftTypes = ['D', 'D1', 'D2', '日勤', '日短', 'ⓓ'].map((shortName, index) => ({
+            ...base,
+            wardShiftTypeId: 100 + index,
+            shortName,
+        }));
+
+        expect(buildWorkKeyMap(shift)).toEqual({d: ['D', 'D1', 'D2'], 日: ['日勤', '日短'], 'ⓓ': 'ⓓ'});
+
+        const doc = shiftToDoc(shift, 2026, 3);
+
+        doc.rows[0]!.cells[0] = 'D2';
+        doc.rows[0]!.cells[1] = '日短';
+        expect(docToShift(doc, shift).divisionShiftNurses[0]?.[0]?.wardShiftList.slice(0, 2)).toEqual([102, 104]);
+    });
+
+    it('round-trips distinct two- and three-character codes by their exact shift type IDs', () => {
+        const shift = createShift();
+        const base = shift.wardShiftTypes[0]!;
+
+        shift.wardShiftTypes = ['D1', 'D10', '日勤A'].map((shortName, index) => ({...base, wardShiftTypeId: 100 + index, shortName}));
+        const doc = shiftToDoc(shift, 2026, 3);
+
+        doc.rows[0]!.cells[0] = 'D1';
+        doc.rows[0]!.cells[1] = 'Ｄ１０';
+        const saved = docToShift(doc, shift);
+
+        expect(saved.divisionShiftNurses[0]?.[0]?.wardShiftList.slice(0, 2)).toEqual([100, 101]);
+        const restored = shiftToDoc(saved, 2026, 3);
+
+        expect(restored.rows[0]?.cells.slice(0, 2)).toEqual(['D1', 'D10']);
+        restored.rows[0]!.cells[0] = '日勤A';
+        const japanese = docToShift(restored, saved);
+
+        expect(japanese.divisionShiftNurses[0]?.[0]?.wardShiftList[0]).toBe(102);
+        expect(shiftToDoc(japanese, 2026, 3).rows[0]?.cells[0]).toBe('日勤A');
+    });
+
     it('excludes inactive shift types from keyboard entry candidates', () => {
         const shift = createShift();
 

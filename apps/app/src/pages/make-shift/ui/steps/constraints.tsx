@@ -28,6 +28,7 @@ import {TooltipProvider} from '@/shared/ui/primitives/tooltip';
 import {MAKE_SHIFT_CONSTRAINTS_OPTIMIZE_EVENT} from '../../model/make-shift-events';
 import {isMakeShiftTeamReadyForWard, useMakeShiftStore} from '../../model/make-shift-store';
 import {findRuleBoundConflicts} from '../../model/rule-bound-conflicts';
+import {canConfigureTimeWindowBackups, getTimeWindowBackupIssue, getTimeWindowNurseIds} from '../../model/time-window-backups';
 import {
     getShiftConstraintRuleCandidates,
     getShiftConstraintRules,
@@ -81,7 +82,7 @@ type TControlDef = {
 };
 type TModalCategory = string;
 type TSentencePart =
-    | {type: 'text'; text: string}
+    | {type: 'text'; text: string; forControl?: string}
     | {type: 'duty'; code: string}
     | {type: 'dutyPattern'; codes: string[]}
     | {type: 'dutyClassification'; classification: string}
@@ -156,7 +157,7 @@ const INLINE_TIME_MENU_MAX_HEIGHT = 240;
 const INLINE_TIME_MENU_VIEWPORT_PADDING = 12;
 const MIXED_OPERATION_POLICY_TEMPLATE_CODE = 'MIXED_OPERATION_POLICY';
 const NURSE_SPECIFIC_MIXED_IMPORT_TEMPLATE_CODES = new Set(['MIXED_ROTATION_PARTICIPATION']);
-const NURSE_REFERENCE_PARAM_KEYS = new Set(['nurse', 'nurseA', 'nurseB', 'nurseIds', 'preceptor', 'preceptee']);
+const NURSE_REFERENCE_PARAM_KEYS = new Set(['nurse', 'nurseA', 'nurseB', 'nurseIds', 'backupNurseIds', 'preceptor', 'preceptee']);
 const CONTROL_ACCESSIBLE_LABEL_KEY_BY_PARAM: Record<string, TI18nKey> = {
     nurseIds: 'page.makeShift.constraints.accessibility.field.nurses',
     count: 'page.makeShift.constraints.accessibility.field.count',
@@ -1540,6 +1541,13 @@ function createSoftRuleTemplates(templates: TShiftConstraintTemplate[], t: TType
 
     return templates.filter(isTemplateSelectable).map<TSoftRuleTemplate>((template) => {
         const baseControls = template.slots.map(createControlFromSlot).map((control) => {
+            if (template.templateCode === 'TIME_WINDOW_STAFF_COUNT' && (control.key === 'nurseIds' || control.key === 'backupNurseIds')) {
+                return {
+                    ...control,
+                    label: t(`page.makeShift.constraints.timeWindow.${control.key === 'nurseIds' ? 'countedNurses' : 'backupNurses'}`),
+                };
+            }
+
             if (template.templateCode === 'STAFF_COUNT_BY_SHIFT' && control.key === 'shift') {
                 return {...control, optionsKey: 'dutyStrict'};
             }
@@ -1560,7 +1568,7 @@ function createSoftRuleTemplates(templates: TShiftConstraintTemplate[], t: TType
         const optionalNurseControls = controls.filter((control) => control.kind === 'multiSelect' && control.required === false);
         const sentence: TSentencePart[] = [...baseSentence];
         for (const control of optionalNurseControls) {
-            sentence.push({type: 'text', text: control.label ?? ''}, {type: 'control', key: control.key});
+            sentence.push({type: 'text', text: control.label ?? '', forControl: control.key}, {type: 'control', key: control.key});
         }
         const baseBuildText =
             template.templateCode === 'STAFF_COUNT_BY_SHIFT'
@@ -1600,9 +1608,14 @@ function createSoftRuleTemplates(templates: TShiftConstraintTemplate[], t: TType
             category: getTemplateModalCategory(template.templateCode, template.category),
             label:
                 legacyTemplate?.label ??
-                (MIXED_SHIFT_TEMPLATE_CODES.has(template.templateCode)
-                    ? (getMixedTemplateFallbackLabel(template.templateCode) ?? t(getTemplateTranslationKey(template.templateCode, 'label')))
-                    : getCategoryLabel(t, template.category)),
+                (() => {
+                    const key = getTemplateTranslationKey(template.templateCode, 'label');
+                    const translated = t(key);
+
+                    return translated !== key
+                        ? translated
+                        : (getMixedTemplateFallbackLabel(template.templateCode) ?? getCategoryLabel(t, template.category));
+                })(),
             controls:
                 template.templateCode === 'SHIFT_COUNT_PER_PERIOD'
                     ? controls.map((control) => (control.key === 'shift' ? {...control, optionsKey: 'quotaDuty'} : control))
@@ -2027,13 +2040,50 @@ function sanitizeRuleParams(params: Record<string, unknown>) {
 
 function toSavedRule(rule: TShiftConstraintRuleDraft, index: number, template?: TSoftRuleTemplate) {
     const severity = isNurseShiftPreferenceSoftOnlyRule(rule.templateCode) ? 'SOFT' : rule.severity;
+    const params = sanitizeRuleParams(normalizeNumberParams(template, rule.params));
+
+    if (rule.templateCode === 'TIME_WINDOW_STAFF_COUNT') {
+        const operator = getConstraintOptionType(params.operator);
+
+        if (operator && ['MIN', 'MAX', 'EXACT'].includes(operator)) {
+            params.operator = isConstraintOption(params.operator) ? {...params.operator, type: operator} : {type: operator};
+        }
+
+        for (const key of ['nurseIds', 'backupNurseIds']) {
+            const values = params[key];
+
+            if (values == null) {
+                delete params[key];
+                continue;
+            }
+
+            if (Array.isArray(values)) {
+                if (values.length === 0) delete params[key];
+                else {
+                    params[key] = values.map((value) => {
+                        if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value);
+
+                        if (value && typeof value === 'object') {
+                            const record = value as Record<string, unknown>;
+
+                            if (typeof record.nurseId === 'string' && /^\d+$/.test(record.nurseId.trim())) {
+                                return {...record, nurseId: Number(record.nurseId)};
+                            }
+                        }
+
+                        return value;
+                    });
+                }
+            }
+        }
+    }
 
     return {
         shiftConstraintRuleId: rule.shiftConstraintRuleId,
         templateCode: rule.templateCode,
         severity,
         sortOrder: index + 1,
-        params: sanitizeRuleParams(normalizeNumberParams(template, rule.params)),
+        params,
         selected: rule.selected !== false,
         isImportant: severity === 'HARD',
     };
@@ -2937,6 +2987,33 @@ function getOptionsForControl(
             })
           : options;
 
+    if (template.id === 'TIME_WINDOW_STAFF_COUNT' && control.key === 'backupNurseIds') {
+        const candidates = getTimeWindowNurseIds(params.nurseIds);
+        const selected = getTimeWindowNurseIds(params.backupNurseIds);
+
+        return resolvedOptions
+            .filter((option) => {
+                const id = option.raw?.nurseId;
+
+                return id != null && (candidates.has(id) || selected.has(id));
+            })
+            .map((option) => {
+                if (option.raw?.nurseId != null && selected.has(option.raw.nurseId)) return option;
+
+                const issue = getTimeWindowBackupIssue({
+                    ...params,
+                    backupNurseIds: [
+                        ...(Array.isArray(params.backupNurseIds) ? params.backupNurseIds : []),
+                        getSelectOptionParamValue(option),
+                    ],
+                });
+
+                return issue
+                    ? {...option, disabledReasonKey: `page.makeShift.constraints.timeWindow.validation.${issue}` as TI18nKey}
+                    : option;
+            });
+    }
+
     if (template.id === 'STAFF_COUNT_BY_SHIFT' && control.key === 'operator' && getConstraintOptionType(params.target) === 'NURSE') {
         return resolvedOptions.filter((option) => getConstraintOptionType(option.raw ?? option.value) !== 'MIN');
     }
@@ -2978,6 +3055,10 @@ function getOptionsForControl(
 }
 
 function doesSelectOptionMatchValue(option: TSelectOption, value: unknown) {
+    if (option.raw?.nurseId != null) {
+        if (getTimeWindowNurseIds([value]).has(option.raw.nurseId)) return true;
+    }
+
     if (isConstraintOption(value) && option.raw) {
         return getCandidateOptionValue(option.raw) === getCandidateOptionValue(value) && option.raw.type === value.type;
     }
@@ -3336,22 +3417,27 @@ function InlineMultiSelect({
     options,
     accessibleLabel,
     onChange,
+    allowClear = false,
 }: {
     emptyLabel?: string;
     values: unknown[];
     options: TSelectOption[];
     accessibleLabel: string;
     onChange: (values: unknown[]) => void;
+    allowClear?: boolean;
 }) {
     const {t} = useTypedTranslation();
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
-    const selectedOptionKeys = new Set(
-        values.map((value) => {
-            if (isConstraintOption(value)) return getCandidateOptionValue(value);
+    const matchesValue = (option: TSelectOption, value: unknown) => {
+        if (option.raw?.nurseId != null) {
+            return getTimeWindowNurseIds([value]).has(option.raw.nurseId);
+        }
 
-            return String(value);
-        }),
+        return isConstraintOption(value) ? getCandidateOptionValue(value) === option.value : String(value) === option.value;
+    };
+    const selectedOptionKeys = new Set(
+        options.filter((option) => values.some((value) => matchesValue(option, value))).map((option) => option.value),
     );
     const selectedOptions = options.filter((option) => selectedOptionKeys.has(option.value));
     const selectedText = selectedOptions.map((option) => option.label).join(', ') || emptyLabel || '-';
@@ -3403,6 +3489,20 @@ function InlineMultiSelect({
                     }}
                     className="dropdown-scrollbar-visible absolute top-10 left-0 z-50 max-h-56 min-w-48 overflow-y-auto rounded-[10px] bg-white py-1 ring-1 ring-gray-6"
                 >
+                    {allowClear && values.length > 0 ? (
+                        <button
+                            type="button"
+                            role="option"
+                            aria-selected={false}
+                            onClick={() => {
+                                onChange([]);
+                                setOpen(false);
+                            }}
+                            className="flex w-full px-3 py-2 text-left font-apple text-[14px] text-gray-3 hover:bg-gray-7"
+                        >
+                            {t('page.makeShift.constraints.timeWindow.clearSelection')}
+                        </button>
+                    ) : null}
                     {options.map((option) => {
                         const selected = selectedOptionKeys.has(option.value);
                         const disabledReason = option.disabledReasonKey ? t(option.disabledReasonKey) : null;
@@ -3427,15 +3527,7 @@ function InlineMultiSelect({
                                 onClick={() => {
                                     const nextValue = getSelectOptionParamValue(option);
 
-                                    onChange(
-                                        selected
-                                            ? values.filter((value) => {
-                                                  if (isConstraintOption(value)) return getCandidateOptionValue(value) !== option.value;
-
-                                                  return String(value) !== option.value;
-                                              })
-                                            : [...values, nextValue],
-                                    );
+                                    onChange(selected ? values.filter((value) => !matchesValue(option, value)) : [...values, nextValue]);
                                 }}
                             >
                                 <span className="min-w-0">
@@ -3467,7 +3559,7 @@ function InlineNumberInput({
     min: number;
     max: number;
     accessibleLabel: string;
-    onChange: (value: number) => void;
+    onChange: (value: number) => boolean | void;
 }) {
     const [inputValue, setInputValue] = useState(String(value));
     const isEditingRef = useRef(false);
@@ -3480,8 +3572,9 @@ function InlineNumberInput({
         const numericValue = Number(inputValue);
         const nextValue = inputValue.trim() && Number.isFinite(numericValue) ? Math.min(max, Math.max(min, numericValue)) : value;
 
-        setInputValue(String(nextValue));
-        onChange(nextValue);
+        const accepted = onChange(nextValue) !== false;
+
+        setInputValue(String(accepted ? nextValue : value));
     };
 
     return (
@@ -3502,7 +3595,7 @@ function InlineNumberInput({
 
                 setInputValue(nextInputValue);
 
-                if (Number.isFinite(next) && next >= min && next <= max) onChange(next);
+                if (Number.isFinite(next) && next >= min && next <= max && onChange(next) === false) setInputValue(String(value));
             }}
             onBlur={() => {
                 isEditingRef.current = false;
@@ -3744,16 +3837,27 @@ type TSoftSentenceProps = {
     template: TSoftRuleTemplate;
     params: Record<string, unknown>;
     optionMap: Record<string, TSelectOption[]>;
-    onParamChange: (key: string, value: unknown) => void;
+    onParamChange: (key: string, value: unknown) => boolean | void;
 };
 
 function SoftSentence({template, params, optionMap, onParamChange}: TSoftSentenceProps) {
     const {t} = useTypedTranslation();
     const displayParams = useMemo(() => normalizeSoftRuleParams(template, params, optionMap), [optionMap, params, template]);
+    const showBackupControl =
+        template.id !== 'TIME_WINDOW_STAFF_COUNT' ||
+        canConfigureTimeWindowBackups(params) ||
+        (Array.isArray(params.backupNurseIds) && params.backupNurseIds.length > 0);
 
     return (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-7">
             {template.sentence.map((part, idx) => {
+                if (
+                    !showBackupControl &&
+                    ((part.type === 'text' && part.forControl === 'backupNurseIds') ||
+                        (part.type === 'control' && part.key === 'backupNurseIds'))
+                )
+                    return null;
+
                 if (part.type === 'text') {
                     return (
                         <span key={`${template.id}-text-${idx}`} className="font-apple text-[14px] font-medium text-sub-1">
@@ -3861,6 +3965,7 @@ function SoftSentence({template, params, optionMap, onParamChange}: TSoftSentenc
                 if (control.kind === 'multiSelect') {
                     return (
                         <InlineMultiSelect
+                            allowClear={template.id === 'TIME_WINDOW_STAFF_COUNT' && control.key === 'backupNurseIds'}
                             emptyLabel={
                                 control.key === 'nurseIds' && control.required === false
                                     ? t('page.makeShift.constraints.help.audience.allNurses')
@@ -3971,8 +4076,8 @@ type TRuleRowProps = {
     isSeverityLocked?: boolean;
     onDelete: () => void;
     onToggleImportant: (next: boolean) => void;
-    onParamChange: (key: string, value: unknown) => void;
-    onSoftParamChange: (template: TSoftRuleTemplate, key: string, value: unknown) => void;
+    onParamChange: (key: string, value: unknown) => boolean | void;
+    onSoftParamChange: (template: TSoftRuleTemplate, key: string, value: unknown) => boolean | void;
 };
 
 function ImportantToggle({
@@ -4457,6 +4562,10 @@ function getSoftRuleAddIssue(
     params: Record<string, unknown>,
     _optionMap: Record<string, TSelectOption[]> = {},
 ): TI18nKey | null {
+    const backupIssue = getRuleBackupIssue(template.id, params);
+
+    if (backupIssue) return backupIssue;
+
     if (
         template.personalExclusion &&
         !getOptionsForControl({key: 'target', kind: 'select', optionsKey: 'target'}, template, params, _optionMap).some((option) =>
@@ -4477,6 +4586,33 @@ function getSoftRuleAddIssue(
     }
 
     return null;
+}
+
+function getRuleBackupIssue(templateCode: string, params: Record<string, unknown>): TI18nKey | null {
+    if (templateCode !== 'TIME_WINDOW_STAFF_COUNT') return null;
+
+    const issue = getTimeWindowBackupIssue(params);
+
+    return issue ? `page.makeShift.constraints.timeWindow.validation.${issue}` : null;
+}
+
+function getRulesBackupIssue(rules: TShiftConstraintRuleDraft[]): TI18nKey | null {
+    for (const rule of rules) {
+        const issue = getRuleBackupIssue(rule.templateCode, rule.params);
+
+        if (issue) return issue;
+    }
+
+    return null;
+}
+
+function isReducingInvalidBackups(templateCode: string, previous: Record<string, unknown>, key: string, value: unknown) {
+    if (templateCode !== 'TIME_WINDOW_STAFF_COUNT' || key !== 'backupNurseIds' || !getTimeWindowBackupIssue(previous)) return false;
+    if (!Array.isArray(previous.backupNurseIds) || !Array.isArray(value) || value.length >= previous.backupNurseIds.length) return false;
+
+    const previousIds = getTimeWindowNurseIds(previous.backupNurseIds);
+
+    return [...getTimeWindowNurseIds(value)].every((id) => previousIds.has(id));
 }
 
 function SoftRuleModal({open, templates, optionMap, rotationMode, onClose, onAdd}: TSoftModalProps) {
@@ -5437,6 +5573,14 @@ function ConstraintsContent({
         (nextRules: TShiftConstraintRuleDraft[]) => {
             if (!enabled || wardId == null || currentShiftTeamId == null) return;
 
+            const backupIssue = getRulesBackupIssue(nextRules);
+
+            if (backupIssue) {
+                notify.error(t(backupIssue));
+
+                return;
+            }
+
             const scope = `${wardId}:${currentShiftTeamId}:${year}:${month}`;
             const signature = JSON.stringify(
                 nextRules.map((rule, index) => toSavedRule(rule, index, softTemplateByCode.get(rule.templateCode))),
@@ -5451,7 +5595,7 @@ function ConstraintsContent({
             saveRulesRequestSeqRef.current = requestId;
             mutateSaveRules({rules: nextRules, requestId});
         },
-        [currentShiftTeamId, enabled, mutateSaveRules, wardId, year, month, softTemplateByCode],
+        [currentShiftTeamId, enabled, mutateSaveRules, wardId, year, month, softTemplateByCode, notify, t],
     );
     const rulesSignature = useCallback(
         (draft: TShiftConstraintRuleDraft[]) =>
@@ -5632,6 +5776,14 @@ function ConstraintsContent({
     const apply = useCallback(async () => {
         if (!isDialog || !ready || disabledRef.current || savingRef.current) return false;
 
+        const backupIssue = getRulesBackupIssue(rulesRef.current);
+
+        if (backupIssue) {
+            setEditorMessage({text: t(backupIssue), error: true});
+
+            return false;
+        }
+
         if (!dirtyRef.current && !refreshPendingRef.current) return true;
 
         savingRef.current = true;
@@ -5690,9 +5842,7 @@ function ConstraintsContent({
                     text: conflict
                         ? t('page.makeShift.constraints.toast.changedElsewhere')
                         : saved
-                          ? i18n.language.startsWith('ko')
-                              ? '조건은 적용됐어요. 최신 상태를 불러오려면 다시 확인해 주세요.'
-                              : 'The conditions were applied. Check again to refresh the latest state.'
+                          ? t('page.makeShift.constraints.toast.appliedRefreshFailed')
                           : t('page.makeShift.constraints.toast.saveFailed'),
                     error: true,
                 });
@@ -5914,26 +6064,41 @@ function ConstraintsContent({
     );
     const updateRuleParam = useCallback(
         (clientId: string, key: string, value: unknown) => {
+            const current = rulesRef.current.find((item) => item.clientId === clientId);
+            const backupIssue = current ? getRuleBackupIssue(current.templateCode, {...current.params, [key]: value}) : null;
+
+            if (backupIssue && current && !isReducingInvalidBackups(current.templateCode, current.params, key, value)) {
+                notify.error(t(backupIssue));
+
+                return false;
+            }
+
             updateRules((prev) =>
                 prev.map((item) => (item.clientId === clientId ? {...item, params: {...item.params, [key]: value}} : item)),
             );
+
+            return true;
         },
-        [updateRules],
+        [updateRules, notify, t],
     );
     const updateSoftRuleParamByClientId = useCallback(
         (clientId: string, template: TSoftRuleTemplate, key: string, value: unknown) => {
+            const current = rulesRef.current.find((item) => item.clientId === clientId);
+
+            if (!current) return false;
+
+            const nextParams = normalizeCombinationParams(template, {...current.params, [key]: value}, optionMap);
+            const addIssue = getSoftRuleAddIssue(template, nextParams, optionMap);
+
+            if (addIssue && !isReducingInvalidBackups(template.id, current.params, key, value)) {
+                notify.error(t(addIssue));
+
+                return false;
+            }
+
             updateRules((prev) =>
                 prev.map((item) => {
                     if (item.clientId !== clientId) return item;
-
-                    const nextParams = normalizeCombinationParams(template, {...item.params, [key]: value}, optionMap);
-                    const addIssue = getSoftRuleAddIssue(template, nextParams, optionMap);
-
-                    if (addIssue) {
-                        notify.error(t(addIssue));
-
-                        return item;
-                    }
 
                     const displayParams = normalizeSoftRuleParams(template, nextParams, optionMap);
 
@@ -5944,8 +6109,10 @@ function ConstraintsContent({
                     };
                 }),
             );
+
+            return true;
         },
-        [optionMap, t, updateRules],
+        [optionMap, t, updateRules, notify],
     );
     const setRuleImportant = useCallback(
         (clientId: string, isImportant: boolean) => {
@@ -6045,7 +6212,7 @@ function ConstraintsContent({
                             }
                             className="mt-3 rounded-[10px] bg-[#F0EBFF] px-4 font-semibold text-main-1"
                         >
-                            {i18n.language.startsWith('ko') ? '다시 불러오기' : 'Try again'}
+                            {t('page.state.retry')}
                         </button>
                     ) : null}
                 </div>

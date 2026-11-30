@@ -3,7 +3,7 @@ import {type TWardConstraint, type TWardShiftClassification} from '@/entities';
 import type {TScheduleViolationPersisted} from './schedule-violations';
 
 export type TCellValue = string | null;
-export type TWorkKeyMap = Record<string, TCellValue>;
+export type TWorkKeyMap = Record<string, TCellValue | readonly string[]>;
 
 export type TDateKey = string; // YYYY-MM-DD
 

@@ -125,11 +125,28 @@ describe('shift-to-excel', () => {
         expect(buildShiftExcelTitle(3)).toBe('3月勤務表');
     });
 
+    it('exports complete three-character codes with room for Japanese glyphs', async () => {
+        await i18n.changeLanguage('ja');
+        const threeCharacterShift: TShift = {
+            ...shift,
+            wardShiftTypes: shift.wardShiftTypes.map((type, index) => ({...type, shortName: ['D10', '日勤A', '早出1'][index]!})),
+        };
+        const workbook = await shiftToExcel(11, threeCharacterShift);
+        const worksheet = workbook.getWorksheet('11月勤務表')!;
+
+        expect(worksheet.getRow(3).getCell(3).value).toBe('D10');
+        expect(worksheet.getRow(3).getCell(4).value).toBe('早出1');
+        expect(worksheet.getRow(3).getCell(5).value).toBe('日勤A');
+        expect(worksheet.getColumn(3).width).toBeGreaterThanOrEqual(5);
+        expect(anchor.download).toBe('11月勤務表.xlsx');
+    });
+
     it('근무표 workbook을 만들고 같은 이름으로 다운로드한다', async () => {
         const workbook = await shiftToExcel(3, shift);
         const worksheet = workbook.getWorksheet('3월 근무표');
 
         expect(worksheet).toBeDefined();
+        expect(worksheet?.getColumn(3).width).toBe(3);
         expect(worksheet?.getRow(1).getCell(1).value).toBe('3월 근무표');
 
         expect(worksheet?.getRow(2).getCell(1).value).toBe('이름');

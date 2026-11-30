@@ -140,7 +140,7 @@ export function AnnualLeaveDialog({
                 <Dialog.Overlay className="fixed inset-0 z-[1200] bg-black/30" />
                 <Dialog.Content
                     aria-describedby={undefined}
-                    className={`fixed top-1/2 left-1/2 z-[1201] flex max-h-[90dvh] ${compact ? 'w-[min(480px,94vw)]' : 'w-[min(720px,94vw)]'} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white font-apple`}
+                    className={`fixed top-1/2 left-1/2 z-[1201] flex max-h-[90dvh] ${compact ? 'w-[min(480px,94vw)]' : 'w-[min(720px,94vw)]'} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white font-apple [overflow-wrap:anywhere]`}
                     onInteractOutside={(event) => event.preventDefault()}
                     onEscapeKeyDown={(event) => {
                         const hasOpenDropdown =

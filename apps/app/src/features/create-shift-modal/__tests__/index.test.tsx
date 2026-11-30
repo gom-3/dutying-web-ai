@@ -72,7 +72,67 @@ describe('CreateShiftModal', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('rejects a short name whose first character is already used', async () => {
+    it.each([
+        {existing: ['D', 'D1'], input: 'D2'},
+        {existing: ['D', 'D1'], input: 'D10'},
+        {existing: ['日勤'], input: '日短'},
+        {existing: ['日勤'], input: '日勤A'},
+        {existing: ['早出'], input: '早出1'},
+        {existing: ['ⓓ'], input: 'D'},
+    ])('allows distinct full abbreviations with an existing prefix: $input', async ({existing, input}) => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+
+        render(
+            <CreateShiftModal open shiftType={null} existingShortNames={existing} close={vi.fn()} onSubmit={onSubmit} onDelete={vi.fn()} />,
+        );
+
+        const [nameInput, shortNameInput] = screen.getAllByRole('textbox');
+
+        fireEvent.change(nameInput!, {target: {value: '勤務'}});
+        fireEvent.change(shortNameInput!, {target: {value: input}});
+        await user.click(screen.getByRole('button', {name: '저장'}));
+
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({shortName: input}));
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it.each(['d1', 'Ｄ１'])('rejects normalized duplicates of the full abbreviation: %s', async (input) => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+
+        render(
+            <CreateShiftModal open shiftType={null} existingShortNames={['D1']} close={vi.fn()} onSubmit={onSubmit} onDelete={vi.fn()} />,
+        );
+
+        const [nameInput, shortNameInput] = screen.getAllByRole('textbox');
+
+        fireEvent.change(nameInput!, {target: {value: '勤務'}});
+        fireEvent.change(shortNameInput!, {target: {value: input}});
+        await user.click(screen.getByRole('button', {name: '저장'}));
+
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent('같은 약자가 이미 있어요.');
+    });
+
+    it('rejects a four-character abbreviation instead of submitting a truncated code', async () => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+
+        render(<CreateShiftModal open shiftType={null} close={vi.fn()} onSubmit={onSubmit} onDelete={vi.fn()} />);
+
+        const [nameInput, shortNameInput] = screen.getAllByRole('textbox');
+
+        fireEvent.change(nameInput!, {target: {value: '勤務'}});
+        fireEvent.change(shortNameInput!, {target: {value: 'D100'}});
+        await user.click(screen.getByRole('button', {name: '저장'}));
+
+        expect(shortNameInput).toHaveValue('D100');
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent('공백 없이 3글자까지 입력해 주세요.');
+    });
+
+    it('rejects an abbreviation that is already used', async () => {
         const user = userEvent.setup();
         const onSubmit = vi.fn();
 
@@ -87,6 +147,6 @@ describe('CreateShiftModal', () => {
         await user.click(screen.getByRole('button', {name: '저장'}));
 
         expect(onSubmit).not.toHaveBeenCalled();
-        expect(screen.getByRole('alert')).toHaveTextContent('약자의 첫 글자가 겹치지 않게 입력해 주세요.');
+        expect(screen.getByRole('alert')).toHaveTextContent('같은 약자가 이미 있어요.');
     });
 });

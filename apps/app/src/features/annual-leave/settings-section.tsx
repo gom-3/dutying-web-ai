@@ -451,7 +451,7 @@ export function AnnualLeaveSettingsSection({
     const allGrantedSelected = grantable.length > 0 && grantable.every((person) => grantSelected.includes(person.nurseId));
 
     return (
-        <div className="flex w-full min-w-0 flex-col gap-4 font-apple">
+        <div className="flex w-full min-w-0 flex-col gap-4 font-apple [overflow-wrap:anywhere]">
             <div className="min-w-0 rounded-2xl bg-white p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className={data.settings.startedOn ? 'text-sm text-gray-3' : 'hidden'}>

@@ -22,7 +22,7 @@ import {
     type TSelectableShiftRotationSystem,
 } from '@/shared/lib/shift-rotation-selection';
 import {
-    getShiftShortNameEntryKey,
+    getShiftShortNameValueKey,
     hasInvalidShiftShortNameEntryKey,
     hasInvalidShiftShortNameLengthInput,
     normalizeShiftShortNameInput,
@@ -407,7 +407,7 @@ function ShiftTypeTable({
         draftShiftTypes
             .filter((shiftType) => shiftType.isActive !== false)
             .forEach((shiftType) => {
-                const normalizedShortNameKey = getShiftShortNameEntryKey(shiftType.shortName);
+                const normalizedShortNameKey = getShiftShortNameValueKey(shiftType.shortName);
 
                 if (!normalizedShortNameKey) return;
 
@@ -483,7 +483,7 @@ function ShiftTypeTable({
             return t('page.wardSettings.shiftTypes.validation.shortNameFirstKey');
         }
 
-        if (duplicatedShiftShortNameKeys.has(getShiftShortNameEntryKey(normalizedShortName))) {
+        if (duplicatedShiftShortNameKeys.has(getShiftShortNameValueKey(normalizedShortName))) {
             return t('page.wardSettings.shiftTypes.validation.shortNameDuplicate');
         }
 

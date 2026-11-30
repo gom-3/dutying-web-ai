@@ -47,6 +47,45 @@ const response: TOnboardingWardParseApiResponse = {
 };
 
 describe('unmapped photo readings', () => {
+    it('keeps the off color chosen by the user after automatically assigning dark gray', () => {
+        const draft = importPhoto(
+            {nurse_candidates: [{raw_name: 'Staff A', unmapped_assignments: {'1': 'OFF'}}]},
+            {...createInitialDraft(), shiftTypes: []},
+        );
+        const off = draft.shiftTypes.find((type) => type.importedCode === 'OFF')!;
+        const edited = updateShiftTypeDraft(draft, off.id, {color: '#123456'});
+
+        expect(assignImportedShiftColors(edited.shiftTypes).find((type) => type.id === off.id)?.color).toBe('#123456');
+        expect(edited.scheduleInputs[edited.teams[0]!.id]!['2026-12']!.rows[0]!.shifts['1']).toBe('OFF');
+
+        const initial = createInitialDraft();
+        const customized = updateShiftTypeDraft(initial, initial.shiftTypes.find((type) => type.shortName === 'O')!.id, {color: '#123456'});
+
+        expect(customized.shiftTypes.find((type) => type.shortName === 'O')?.isColorCustomized).toBe(true);
+
+        const saved = buildCreateWardPayload(customized);
+
+        expect(saved.wardShiftTypes.find((type) => type.shortName === 'O')).not.toHaveProperty('isColorCustomized');
+    });
+
+    it.each(['OFF', 'off', '오프', '휴', '휴무', '休', '休み', '休日', '公休'])(
+        'gives the imported off reading %s the same dark gray as slash',
+        (code) => {
+            const draft = importPhoto(
+                {
+                    shiftTypes: [{shortName: code, color: '#F8D878'}],
+                    nurse_candidates: [{raw_name: 'Staff A', unmapped_assignments: {'1': code}}],
+                },
+                {...createInitialDraft(), shiftTypes: []},
+            );
+            const imported = draft.shiftTypes.find((type) => type.importedCode === code)!;
+
+            expect(imported.color).toBe(SCHEDULE_SLASH_COLOR);
+            expect(draft.scheduleInputs[draft.teams[0]!.id]!['2026-12']!.rows[0]!.shifts['1']).toBe(code);
+            expect(assignImportedShiftColors(draft.shiftTypes)).toEqual(draft.shiftTypes);
+        },
+    );
+
     it.each(['AUTO_MATCHED', 'CONFIRMED'] as const)('repairs E/N color collisions even after %s mapping', (mappingStatus) => {
         const types = createInitialDraft().shiftTypes.map((type) => ({
             ...type,

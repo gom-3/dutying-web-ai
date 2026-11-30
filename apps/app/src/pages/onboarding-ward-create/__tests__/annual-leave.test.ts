@@ -45,7 +45,7 @@ describe('onboarding annual leave', () => {
         ).toContainEqual({code: 'missing-required-shift-types', step: 4});
     });
 
-    it('repairs a legacy draft without changing existing codes, eligibility or history', () => {
+    it('restores annual A alongside legacy A1 while preserving its eligibility and history', () => {
         const draft = createInitialDraft();
         const legacy = {...draft, shiftTypes: draft.shiftTypes.filter((shift) => shift.classification !== 'ANNUAL_LEAVE')};
 
@@ -57,13 +57,35 @@ describe('onboarding annual leave', () => {
             rotationSystem: 'NONE',
             autoSeeded: false,
         });
+        const nurse = legacy.nurses[0]!;
+
+        legacy.nurses = [
+            {
+                ...nurse,
+                possibleShiftTypeIds: [...nurse.possibleShiftTypeIds, 'custom-A'],
+                initialShifts: [{date: '2026-11-01', shiftShortName: 'A1'}],
+            },
+            ...legacy.nurses.slice(1),
+        ];
+        legacy.scheduleInputs = {
+            [nurse.teamId]: {
+                '2026-11': {
+                    year: 2026,
+                    month: 11,
+                    rows: [{id: 'legacy-row', nurseId: nurse.id, name: nurse.name, shifts: {'1': 'A1'}}],
+                },
+            },
+        };
 
         const repaired = ensureOnboardingAnnualLeave(legacy);
 
-        expect(repaired.shiftTypes.find((shift) => shift.classification === 'ANNUAL_LEAVE')?.shortName).toBe('L');
+        expect(repaired.shiftTypes.find((shift) => shift.classification === 'ANNUAL_LEAVE')?.shortName).toBe('A');
+        expect(repaired.shiftTypes.find((shift) => shift.id === 'custom-A')?.shortName).toBe('A1');
         expect(repaired.shiftTypes).toEqual(expect.arrayContaining(legacy.shiftTypes));
         expect(repaired.scheduleInputs).toBe(legacy.scheduleInputs);
         expect(repaired.nurses[0]?.possibleShiftTypeIds).toEqual(expect.arrayContaining(legacy.nurses[0]!.possibleShiftTypeIds));
+        expect(repaired.nurses[0]?.initialShifts).toEqual([{date: '2026-11-01', shiftShortName: 'A1'}]);
+        expect(getStepValidation(repaired, 4).isValid).toBe(true);
         expect(ensureOnboardingAnnualLeave(repaired)).toBe(repaired);
     });
 

@@ -674,6 +674,24 @@ describe('WardSettingsPage', () => {
         });
     });
 
+    it.each(['Ｄ１', 'Ｄ１０', '日勤A', '早出1'])('saves a distinct abbreviation up to three characters: %s', async (input) => {
+        const user = userEvent.setup();
+        const updateShiftType = vi.fn().mockResolvedValue(true);
+
+        mockUseWardSettings.mockReturnValue(createValue({state: {shiftTypes: requiredShiftTypes()}, actions: {updateShiftType}}));
+        render(<WardSettingsPage />);
+
+        const shortName = document.querySelector<HTMLInputElement>('[data-shift-shortname-input="2"]')!;
+
+        fireEvent.change(shortName, {target: {value: input}});
+        await user.click(screen.getByRole('button', {name: '저장하기'}));
+
+        const expected = input === 'Ｄ１' ? 'D1' : input === 'Ｄ１０' ? 'D10' : input;
+
+        await waitFor(() => expect(updateShiftType).toHaveBeenCalledWith(2, expect.objectContaining({shortName: expected})));
+        expect(screen.queryByText('같은 약자가 이미 있어요.')).not.toBeInTheDocument();
+    });
+
     it('still rejects duplicate abbreviation keys entered in fullwidth', async () => {
         const user = userEvent.setup();
         const updateShiftType = vi.fn().mockResolvedValue(true);
@@ -690,7 +708,24 @@ describe('WardSettingsPage', () => {
         expect(shortName).toHaveValue('D');
         await user.click(screen.getByRole('button', {name: '저장하기'}));
         expect(updateShiftType).not.toHaveBeenCalled();
-        expect(screen.getAllByText('약자의 첫 글자가 겹치지 않게 입력해 주세요.').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('같은 약자가 이미 있어요.').length).toBeGreaterThan(0);
+    });
+
+    it('blocks saving a four-character abbreviation even when the input displays the first three characters', async () => {
+        const user = userEvent.setup();
+        const updateShiftType = vi.fn().mockResolvedValue(true);
+
+        mockUseWardSettings.mockReturnValue(createValue({state: {shiftTypes: requiredShiftTypes()}, actions: {updateShiftType}}));
+        render(<WardSettingsPage />);
+
+        const shortName = document.querySelector<HTMLInputElement>('[data-shift-shortname-input="2"]')!;
+
+        shortName.scrollIntoView = vi.fn();
+        fireEvent.change(shortName, {target: {value: 'D100'}});
+        await user.click(screen.getByRole('button', {name: '저장하기'}));
+
+        expect(updateShiftType).not.toHaveBeenCalled();
+        expect(screen.getAllByText('공백 없이 3글자까지 입력해 주세요.').length).toBeGreaterThan(0);
     });
 
     it('allows overnight shift times and preserves payload classifications on save', async () => {

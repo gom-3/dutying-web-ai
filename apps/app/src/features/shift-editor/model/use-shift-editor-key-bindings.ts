@@ -1,8 +1,9 @@
 import {koToEn} from '@dutying/utils/ko-to-en';
-import {useCallback, useMemo} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {normalizeInputWidth} from '@/shared/lib/input-width';
+import {getShiftShortNameValueKey} from '@/shared/lib/shift-short-name';
 import {useShiftEditorStore} from './store';
-import type {TClipboardPayload, TWorkKeyMap} from './types';
+import type {TClipboardPayload, TDutyDoc, TSelection, TWorkKeyMap} from './types';
 import {useShiftEditorCommands} from './use-shift-editor-commands';
 
 export type TShiftEditorKeyBindingsOptions = {
@@ -10,6 +11,7 @@ export type TShiftEditorKeyBindingsOptions = {
      * Ignore spreadsheet-style keyboard and paste edits while an async writer owns the document.
      */
     disabled?: boolean;
+    contextKey?: string;
     /**
      * 사용자별 근무 키 매핑 주입.
      * 예) { d: "D", e: "E", n: "N", o: "O" }
@@ -26,6 +28,15 @@ export type TShiftEditorKeyBindingsOptions = {
      */
     beforeHandlers?: Array<(e: KeyboardEvent) => boolean>;
 };
+
+export type TWorkInputPending = {query: string; candidates: string[]; activeIndex: number};
+export type TWorkInputController = {
+    pending: TWorkInputPending | null;
+    onTextInput: (text: string) => void;
+    choose: (value: string) => void;
+    cancel: () => void;
+};
+type TPendingInput = TWorkInputPending & {doc: TDutyDoc; selection: TSelection; mapSignature: string; contextKey?: string};
 
 function isMetaOrCtrl(e: KeyboardEvent): boolean {
     return e.metaKey || e.ctrlKey;
@@ -99,18 +110,160 @@ function tsvToPayload(text: string): TClipboardPayload {
 export function useShiftEditorKeyBindings(opts: TShiftEditorKeyBindingsOptions = {}) {
     const commands = useShiftEditorCommands();
     const doc = useShiftEditorStore((s) => s.doc);
+    const selection = useShiftEditorStore((s) => s.selection);
+    const mapSignature = JSON.stringify(opts.workKeyMap ?? {d: 'D', e: 'E', n: 'N', o: 'O'});
     const workKeyMap = useMemo(() => {
-        const map: TWorkKeyMap = opts.workKeyMap ?? {d: 'D', e: 'E', n: 'N', o: 'O'};
-        // normalize keys once
+        const map: TWorkKeyMap = JSON.parse(mapSignature);
         const normalized: TWorkKeyMap = {};
 
-        for (const [k, v] of Object.entries(map)) normalized[normalizeInputWidth(k).toLowerCase()] = v;
+        for (const [key, value] of Object.entries(map)) {
+            const entryKey = normalizeInputWidth(key).toLowerCase();
+            const existing = normalized[entryKey];
+
+            if (existing === undefined) normalized[entryKey] = value;
+            else {
+                const candidates = [...(Array.isArray(existing) ? existing : [existing]), ...(Array.isArray(value) ? value : [value])];
+
+                normalized[entryKey] = [...new Set(candidates.filter((candidate): candidate is string => typeof candidate === 'string'))];
+            }
+        }
 
         return normalized;
-    }, [opts.workKeyMap]);
+    }, [mapSignature]);
+    const pasteCodes = useMemo(() => {
+        const exact = new Set(Object.values(workKeyMap).flatMap((value) => (typeof value === 'string' ? [value] : (value ?? []))));
+        const normalized = new Map<string, string | null>();
+
+        for (const value of exact) {
+            const key = getShiftShortNameValueKey(value);
+
+            normalized.set(key, normalized.has(key) ? null : value);
+        }
+
+        return {exact, normalized};
+    }, [workKeyMap]);
     const disabled = opts.disabled ?? false;
+    const contextKey = opts.contextKey;
     const allowUnmodifiedClipboardShortcuts = opts.allowUnmodifiedClipboardShortcuts ?? false;
-    const beforeHandlers = opts.beforeHandlers ?? [];
+    const beforeHandlers = opts.beforeHandlers;
+    const [pending, setPending] = useState<TPendingInput | null>(null);
+    const pendingRef = useRef<TPendingInput | null>(null);
+    const updatePending = useCallback((value: TPendingInput | null) => {
+        pendingRef.current = value;
+        setPending(value);
+    }, []);
+    const cancel = useCallback(() => updatePending(null), [updatePending]);
+
+    useEffect(() => {
+        const input = pendingRef.current;
+
+        if (
+            input &&
+            (disabled ||
+                input.doc !== doc ||
+                input.selection !== selection ||
+                input.mapSignature !== mapSignature ||
+                input.contextKey !== contextKey)
+        ) {
+            cancel();
+        }
+    }, [doc, selection, mapSignature, contextKey, disabled, cancel]);
+
+    useEffect(
+        () => () => {
+            pendingRef.current = null;
+        },
+        [],
+    );
+
+    const currentPending = useCallback(() => {
+        const input = pendingRef.current;
+        const state = useShiftEditorStore.getState();
+
+        return input &&
+            input.doc === state.doc &&
+            input.selection === state.selection &&
+            input.mapSignature === mapSignature &&
+            input.contextKey === contextKey
+            ? input
+            : null;
+    }, [mapSignature, contextKey]);
+    const writeValue = useCallback(
+        (value: string | null, direction: 'left' | 'right' = 'right') => {
+            if (disabled) return;
+
+            const selectionBefore = useShiftEditorStore.getState().selection;
+
+            cancel();
+            commands.setSelectionValue(value);
+
+            if (selectionBefore?.type === 'single') commands.moveSelection(direction, false, false);
+        },
+        [disabled, cancel, commands],
+    );
+    const choose = useCallback(
+        (value: string) => {
+            if (currentPending()?.candidates.includes(value)) writeValue(value);
+        },
+        [currentPending, writeValue],
+    );
+    const onTextInput = useCallback(
+        (text: string) => {
+            if (disabled || !text) {
+                cancel();
+
+                return;
+            }
+
+            let query = normalizeInputWidth(text);
+            let firstKey = Array.from(query)[0]?.toLowerCase() ?? '';
+
+            if (workKeyMap[firstKey] === undefined) {
+                const shortcutKey = normalizeKey(firstKey);
+
+                if (workKeyMap[shortcutKey] !== undefined) {
+                    query = shortcutKey + Array.from(query).slice(1).join('');
+                    firstKey = shortcutKey;
+                }
+            }
+            const group = workKeyMap[firstKey];
+
+            if (group !== undefined && !Array.isArray(group) && Array.from(query).length === 1) {
+                writeValue(group as string | null);
+
+                return;
+            }
+
+            const candidates = (typeof group === 'string' ? [group] : (group ?? []))
+                .filter((value) => getShiftShortNameValueKey(value).startsWith(getShiftShortNameValueKey(query)))
+                .sort(
+                    (left, right) =>
+                        Number(getShiftShortNameValueKey(right) === getShiftShortNameValueKey(query)) -
+                        Number(getShiftShortNameValueKey(left) === getShiftShortNameValueKey(query)),
+                );
+
+            if (candidates.length === 1) {
+                writeValue(candidates[0]!);
+
+                return;
+            }
+
+            const state = useShiftEditorStore.getState();
+
+            if (!state.selection) return;
+
+            updatePending({
+                query,
+                candidates,
+                activeIndex: candidates.findIndex((value) => getShiftShortNameValueKey(value) === getShiftShortNameValueKey(query)),
+                doc: state.doc,
+                selection: state.selection,
+                mapSignature,
+                contextKey,
+            });
+        },
+        [disabled, cancel, workKeyMap, writeValue, updatePending, mapSignature, contextKey],
+    );
     const onKeyDown = useCallback(
         async (e: React.KeyboardEvent) => {
             if (disabled) {
@@ -118,16 +271,19 @@ export function useShiftEditorKeyBindings(opts: TShiftEditorKeyBindingsOptions =
             }
 
             // 텍스트 입력 요소 안의 키 입력은 에디터 바인딩 대상이 아니다.
-            if (isEditableEventTarget(e.target)) {
+            if (isEditableEventTarget(e.target) && !(e.target instanceof HTMLElement && e.target.hasAttribute('data-shift-work-input'))) {
                 return;
             }
 
             // react 이벤트 -> native로 변환해서 공통 로직 사용
             const native = e.nativeEvent as KeyboardEvent;
 
-            for (const handler of beforeHandlers) {
+            if (native.isComposing || native.keyCode === 229 || native.key === 'Process') return;
+
+            for (const handler of beforeHandlers ?? []) {
                 if (handler(native)) {
                     e.preventDefault();
+                    cancel();
 
                     return;
                 }
@@ -136,6 +292,68 @@ export function useShiftEditorKeyBindings(opts: TShiftEditorKeyBindingsOptions =
             const key = normalizeKey(native.key);
             const dir = toDirection(native.key);
             const mod = isMetaOrCtrl(native);
+            const input = currentPending();
+
+            if (input && !mod && !native.altKey) {
+                if (native.repeat && !dir) {
+                    e.preventDefault();
+
+                    return;
+                }
+
+                if ((native.key === 'ArrowDown' || native.key === 'ArrowUp') && !native.shiftKey) {
+                    e.preventDefault();
+
+                    const nextIndex =
+                        native.key === 'ArrowDown'
+                            ? Math.min(input.activeIndex + 1, input.candidates.length - 1)
+                            : input.activeIndex < 0
+                              ? input.candidates.length - 1
+                              : Math.max(0, input.activeIndex - 1);
+
+                    updatePending({...input, activeIndex: nextIndex});
+
+                    return;
+                }
+
+                if (native.key === 'Enter' || native.key === 'Tab') {
+                    e.preventDefault();
+
+                    const value = input.candidates[input.activeIndex];
+                    const direction = native.key === 'Tab' && native.shiftKey ? 'left' : 'right';
+
+                    if (value !== undefined) writeValue(value, direction);
+                    else if (native.key === 'Tab') {
+                        cancel();
+                        commands.moveSelection(direction, false, false);
+                    }
+
+                    return;
+                }
+
+                if (native.key === 'Escape' || native.key === 'Delete') {
+                    e.preventDefault();
+                    cancel();
+
+                    return;
+                }
+
+                if (native.key === 'Backspace') {
+                    e.preventDefault();
+                    onTextInput(Array.from(input.query).slice(0, -1).join(''));
+
+                    return;
+                }
+
+                if (Array.from(key).length === 1) {
+                    e.preventDefault();
+                    onTextInput(input.query + key);
+
+                    return;
+                }
+            }
+
+            if (input) cancel();
 
             // Tab: 엑셀처럼 오른쪽 셀(Shift+Tab은 왼쪽)
             if (native.key === 'Tab') {
@@ -245,31 +463,35 @@ export function useShiftEditorKeyBindings(opts: TShiftEditorKeyBindingsOptions =
             }
 
             // 사용자 근무 키 입력 (modifier 없이)
-            if (!mod && !native.altKey && key.length === 1) {
+            if (!mod && !native.altKey && Array.from(key).length === 1) {
                 const value = workKeyMap[key];
 
                 if (value !== undefined) {
                     e.preventDefault();
 
-                    const selBefore = useShiftEditorStore.getState().selection;
-
-                    commands.setSelectionValue(value);
-
-                    // 단일 셀: 엑셀처럼 입력 후 오른쪽 칸으로 이동
-                    if (selBefore?.type === 'single') {
-                        commands.moveSelection('right', false, false);
-                    }
+                    if (Array.isArray(value)) onTextInput(key);
+                    else writeValue(value as string | null);
                 }
             }
-
-            // eslint용: doc 참조 (keybinding은 bounds가 필요할 때 확장 대비)
-            void doc;
         },
-        [allowUnmodifiedClipboardShortcuts, beforeHandlers, commands, disabled, doc, workKeyMap],
+        [
+            allowUnmodifiedClipboardShortcuts,
+            beforeHandlers,
+            commands,
+            disabled,
+            workKeyMap,
+            currentPending,
+            onTextInput,
+            writeValue,
+            cancel,
+            updatePending,
+        ],
     );
     const onPaste = useCallback(
         (e: React.ClipboardEvent) => {
-            if (isEditableEventTarget(e.target)) {
+            if (e.defaultPrevented) return;
+
+            if (isEditableEventTarget(e.target) && !(e.target instanceof HTMLElement && e.target.hasAttribute('data-shift-work-input'))) {
                 return;
             }
 
@@ -284,12 +506,26 @@ export function useShiftEditorKeyBindings(opts: TShiftEditorKeyBindingsOptions =
             if (!text) return;
 
             e.preventDefault();
-            commands.paste(tsvToPayload(text));
+            cancel();
+            const payload = tsvToPayload(text);
+
+            commands.paste({
+                ...payload,
+                cells: payload.cells.map((row) =>
+                    row.map((value) =>
+                        value && !pasteCodes.exact.has(value)
+                            ? (pasteCodes.normalized.get(getShiftShortNameValueKey(value)) ?? value)
+                            : value,
+                    ),
+                ),
+            });
         },
-        [commands, disabled],
+        [commands, disabled, cancel, pasteCodes],
     );
     /** 포커스가 에디터 자식(일자 셀 버튼 등)에 있어도 먼저 가로채기 위해 컨테이너에 연결한다. */
     const onPasteCapture = onPaste;
 
-    return {onKeyDown, onPaste, onPasteCapture};
+    const workInput: TWorkInputController = {pending, onTextInput, choose, cancel};
+
+    return {onKeyDown, onPaste, onPasteCapture, workInput};
 }
