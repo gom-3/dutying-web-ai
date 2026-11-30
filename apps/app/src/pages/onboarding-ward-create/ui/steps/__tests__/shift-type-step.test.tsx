@@ -27,11 +27,14 @@ const createUnassignedNightShiftType = (): TOnboardingWardShiftType => ({
 });
 
 describe('ShiftTypeStep', () => {
-    it('adds below one hundred active types and reports the limit instead of silently ignoring a click', () => {
+    it.each([
+        {count: MAX_ONBOARDING_SHIFT_TYPES - 1, atLimit: false},
+        {count: MAX_ONBOARDING_SHIFT_TYPES, atLimit: true},
+    ])('handles the add button with $count active types (limit=$atLimit)', ({count, atLimit}) => {
         const error = vi.spyOn(toast, 'error').mockReturnValue('shift-type-limit');
         const onAdd = vi.fn();
         const base = createUnassignedNightShiftType();
-        const types = Array.from({length: MAX_ONBOARDING_SHIFT_TYPES}, (_, index) => ({
+        const types = Array.from({length: count}, (_, index) => ({
             ...base,
             id: `shift-${index}`,
             shortName: `X${index}`,
@@ -42,21 +45,15 @@ describe('ShiftTypeStep', () => {
         const props = {rotationMode: 'THREE' as const, onChange: vi.fn(), onDelete: vi.fn(), onAdd, onDragEnd: vi.fn()};
 
         try {
-            const {rerender} = render(<ShiftTypeStep {...props} shiftTypes={types.slice(0, -1)} />);
+            render(<ShiftTypeStep {...props} shiftTypes={types} />);
 
-            expect(screen.getByRole('button', {name: '근무 유형 추가하기'})).toHaveAttribute('aria-disabled', 'false');
-            fireEvent.click(screen.getByRole('button', {name: '근무 유형 추가하기'}));
-            expect(onAdd).toHaveBeenCalledOnce();
-            expect(error).not.toHaveBeenCalled();
+            const addButton = screen.getByRole('button', {name: '근무 유형 추가하기'});
 
-            rerender(<ShiftTypeStep {...props} shiftTypes={types} />);
-            onAdd.mockClear();
-            expect(screen.getByRole('button', {name: '근무 유형 추가하기'})).toHaveAttribute('aria-disabled', 'true');
-            fireEvent.click(screen.getByRole('button', {name: '근무 유형 추가하기'}));
-
-            expect(onAdd).not.toHaveBeenCalled();
-            expect(error).toHaveBeenCalledOnce();
-            expect(error).toHaveBeenCalledWith(expect.stringContaining('100'));
+            expect(addButton).toHaveAttribute('aria-disabled', String(atLimit));
+            fireEvent.click(addButton);
+            expect(onAdd).toHaveBeenCalledTimes(atLimit ? 0 : 1);
+            expect(error).toHaveBeenCalledTimes(atLimit ? 1 : 0);
+            if (atLimit) expect(error).toHaveBeenCalledWith(expect.stringContaining('100'));
         } finally {
             error.mockRestore();
         }
