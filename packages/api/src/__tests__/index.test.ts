@@ -510,6 +510,20 @@ describe('@dutying/api public entry', () => {
         expect(getMock).toHaveBeenCalledWith('/wards/7/shift-teams/3/shift-constraint-rules?year=2026&month=11');
         expect(getMock).toHaveBeenCalledWith('/wards/7/shift-teams/3/shift-constraint-rules/candidates');
         expect(putMock).toHaveBeenCalledWith('/wards/7/shift-teams/3/shift-constraint-rules', payload);
+
+        const total = {
+            ...payload,
+            rules: [
+                {
+                    ...payload.rules[0]!,
+                    templateCode: 'STAFF_COUNT_BY_SHIFT',
+                    params: {shift: {type: 'SHIFT_TOTAL', wardShiftTypeIds: [1, 4]}},
+                },
+            ],
+        };
+        putMock.mockResolvedValueOnce({data: response});
+        await wardApi.updateShiftConstraintRules(7, 3, total);
+        expect(putMock).toHaveBeenLastCalledWith('/wards/7/shift-teams/3/shift-constraint-rules/v2', total);
     });
 
     it('builds the account deletion endpoint', async () => {
