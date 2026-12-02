@@ -711,6 +711,26 @@ describe('WardSettingsPage', () => {
         expect(screen.getAllByText('같은 약자가 이미 있어요.').length).toBeGreaterThan(0);
     });
 
+    it('flags a code reserved by an inactive shift before sending a rename', async () => {
+        const user = userEvent.setup();
+        const updateShiftType = vi.fn().mockResolvedValue(true);
+        const shiftTypes = requiredShiftTypes();
+        const inactive = {...shiftTypes[1], wardShiftTypeId: 99, shortName: '準2', isActive: false};
+
+        mockUseWardSettings.mockReturnValue(createValue({state: {shiftTypes: [...shiftTypes, inactive]}, actions: {updateShiftType}}));
+        render(<WardSettingsPage />);
+
+        const shortName = document.querySelector<HTMLInputElement>('[data-shift-shortname-input="2"]')!;
+
+        shortName.scrollIntoView = vi.fn();
+        fireEvent.change(shortName, {target: {value: '準２'}});
+        await user.click(screen.getByRole('button', {name: '저장하기'}));
+
+        expect(updateShiftType).not.toHaveBeenCalled();
+        expect(shortName).toHaveFocus();
+        expect(shortName).toHaveAccessibleDescription('같은 약자가 이미 있어요.');
+    });
+
     it('blocks saving a four-character abbreviation even when the input displays the first three characters', async () => {
         const user = userEvent.setup();
         const updateShiftType = vi.fn().mockResolvedValue(true);
