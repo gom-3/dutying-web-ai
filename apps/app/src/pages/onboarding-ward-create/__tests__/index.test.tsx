@@ -147,6 +147,7 @@ vi.mock('@/shared/api', async () => {
         FileAPI: {
             ...actual.FileAPI,
             parseOnboardingWardExcel: (...args: unknown[]) => mockParseOnboardingWardExcel(...args),
+            archiveOnboardingRoster: vi.fn().mockResolvedValue('roster-archive-id'),
             recordBrowserExcelImport: vi.fn().mockResolvedValue(undefined),
         },
         HospitalAPI: {
@@ -1113,7 +1114,7 @@ describe('OnboardingWardCreatePage', () => {
         await choosePreviousScheduleMonth(user);
         fireEvent.change(screen.getByTestId('schedule-entry-upload-input'), {target: {files: [emptyRoster]}});
         expect(await screen.findByRole('alert')).toBeInTheDocument();
-        expect(mockParseOnboardingWardExcel).toHaveBeenCalledWith(emptyRoster, expect.any(Object));
+        expect(mockParseOnboardingWardExcel).toHaveBeenCalledWith(emptyRoster, expect.any(Object), 'roster-archive-id');
 
         await user.click(screen.getByRole('button', {name: '다음'}));
         expect(screen.getByRole('heading', {name: '불러온 근무표를 확인해 주세요'})).toBeInTheDocument();
@@ -1306,7 +1307,7 @@ describe('OnboardingWardCreatePage', () => {
         expect(screen.getByLabelText('1행 2일 근무')).toHaveValue('E');
         expect(screen.getByDisplayValue('추가 근무자')).toBeInTheDocument();
         expect(screen.queryByDisplayValue('다른 달 근무자')).not.toBeInTheDocument();
-        expect(mockParseOnboardingWardExcel.mock.calls).toEqual(photos.map((file) => [file, {targetYear: year, targetMonth: month}]));
+        expect(mockParseOnboardingWardExcel.mock.calls).toEqual(photos.map((file) => [file, {targetYear: year, targetMonth: month}, 'roster-archive-id']));
     });
 
     it('limits pasted nurse names to fifty characters and shift cells to five characters', async () => {

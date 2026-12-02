@@ -119,9 +119,25 @@ export interface IPresignedUrlResponse {
     expiresIn: number;
 }
 
+export type TArchivedRosterTeam = {
+    teamName: string;
+    rows: {name: string; shifts: Record<string, string>; divisionNum?: number; divisionName?: string}[];
+};
+
 export interface IFileAPI {
     // POST
     getPresignedUrl: (fileType: TPresignedUrlRequest, fileExtension: string) => Promise<IPresignedUrlResponse>;
-    recordBrowserExcelImport: (file: File, year: number, month: number) => Promise<void>;
-    parseOnboardingWardExcel: (file: File, options?: TOnboardingWardParseOptions) => Promise<TOnboardingWardParseApiResponse>;
+    archiveOnboardingRoster: (file: File) => Promise<string>;
+    recordBrowserExcelImport: (
+        file: File,
+        year: number,
+        month: number,
+        archiveId: string,
+        schedule: TArchivedRosterTeam[],
+    ) => Promise<void>;
+    parseOnboardingWardExcel: (
+        file: File,
+        options?: TOnboardingWardParseOptions,
+        archiveId?: string,
+    ) => Promise<TOnboardingWardParseApiResponse>;
 }
