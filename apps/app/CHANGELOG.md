@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.63
+
+### Patch Changes
+
+- 4a54f48: 병동 설정에서 불러오는 근무표 사진과 엑셀의 원본을 저장하고, 브라우저에서 읽은 엑셀 근무표도 원본과 함께 보관합니다.
+    - @dutying/api@1.3.63
+    - @dutying/domain@1.3.63
+    - @dutying/utils@1.3.63
+
 ## 1.3.62
 
 ### Patch Changes
