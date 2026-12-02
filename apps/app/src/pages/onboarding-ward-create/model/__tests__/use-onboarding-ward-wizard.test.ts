@@ -48,6 +48,7 @@ vi.mock('@/shared/api', async () => {
         FileAPI: {
             ...actual.FileAPI,
             parseOnboardingWardExcel: (...args: unknown[]) => mockParseOnboardingWardExcel(...args),
+            archiveOnboardingRoster: vi.fn().mockResolvedValue('roster-archive-id'),
             recordBrowserExcelImport: vi.fn().mockResolvedValue(undefined),
         },
     };
@@ -1054,7 +1055,7 @@ describe('useOnboardingWardWizard upload flow', () => {
 
         await uploadFile(result.current.applyUploadedFile, file, {targetYear: 2026, targetMonth: 11});
 
-        expect(mockParseOnboardingWardExcel).toHaveBeenCalledWith(file, {targetYear: 2026, targetMonth: 11});
+        expect(mockParseOnboardingWardExcel).toHaveBeenCalledWith(file, {targetYear: 2026, targetMonth: 11}, 'roster-archive-id');
 
         const team = result.current.draft.teams[0];
         const roster = result.current.draft.scheduleInputs[team.id]?.[getScheduleMonthKey(2026, 11)];
@@ -1380,7 +1381,7 @@ describe('useOnboardingWardWizard upload flow', () => {
 
         await uploadFile(result.current.applyUploadedFile, file, {targetYear: 2026, targetMonth: 6});
 
-        expect(mockParseOnboardingWardExcel).toHaveBeenCalledWith(file, {targetYear: 2026, targetMonth: 6});
+        expect(mockParseOnboardingWardExcel).toHaveBeenCalledWith(file, {targetYear: 2026, targetMonth: 6}, 'roster-archive-id');
     });
 
     it('fills teams, nurses, and schedule cells from the uploaded schedule template', async () => {

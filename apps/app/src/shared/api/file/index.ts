@@ -4,6 +4,7 @@ import {isOnboardingImageFile} from './onboarding-format';
 import {
     type IFileAPI,
     type IPresignedUrlResponse,
+    type TArchivedRosterTeam,
     type TOnboardingWardParseApiResponse,
     type TOnboardingWardParseOptions,
     type TPresignedUrlRequest,
@@ -19,15 +20,24 @@ class FileAPI implements IFileAPI {
         ).data;
     }
 
-    public async recordBrowserExcelImport(file: File, year: number, month: number) {
+    public async archiveOnboardingRoster(file: File) {
+        const body = new FormData();
+        body.append('file', file);
+        const {data} = await axiosInstance.post<{archiveId: string}>('/files/wards/onboarding/archive', body, {
+            headers: {'Content-Type': 'multipart/form-data'},
+        });
+        return data.archiveId;
+    }
+
+    public async recordBrowserExcelImport(file: File, year: number, month: number, archiveId: string, schedule: TArchivedRosterTeam[]) {
         await axiosInstance.post(
             '/files/wards/onboarding/browser-import',
-            {filename: file.name, size: file.size, year, month},
+            {filename: file.name, size: file.size, year, month, archiveId, schedule},
             {suppressErrorToast: true},
         );
     }
 
-    public async parseOnboardingWardExcel(file: File, options?: TOnboardingWardParseOptions) {
+    public async parseOnboardingWardExcel(file: File, options?: TOnboardingWardParseOptions, archiveId?: string) {
         const formData = new FormData();
 
         formData.append('file', file);
@@ -35,7 +45,9 @@ class FileAPI implements IFileAPI {
         const path = '/files/wards/onboarding/parse';
         const config = {
             headers: {'Content-Type': 'multipart/form-data'},
-            ...(options?.targetYear && options?.targetMonth ? {params: options} : {}),
+            ...(archiveId || (options?.targetYear && options?.targetMonth)
+                ? {params: {...options, ...(archiveId ? {archiveId} : {})}}
+                : {}),
         };
 
         if (!isOnboardingImageFile(file.name))

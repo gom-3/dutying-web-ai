@@ -106,7 +106,7 @@ export type TOnboardingPhotoBatchProgress = {
     applied: number;
     failures: {fileName: string; message: string}[];
 };
-type TPhotoPage = {file: File; parsed?: TOnboardingParseDraftInjection; nurseIds?: string[]};
+type TPhotoPage = {file: File; archiveId?: string; parsed?: TOnboardingParseDraftInjection; nurseIds?: string[]};
 type TPhotoBatch = {
     total: number;
     pages: TPhotoPage[];
@@ -1750,8 +1750,8 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                   defaultMessage: t('page.onboardingWardCreate.upload.parseFailed'),
                   networkMessage: t('page.onboardingWardCreate.upload.networkFailed'),
               });
-    const readOnboardingFile = async (file: File, originalName: string, options?: TOnboardingWardParseOptions) =>
-        buildOnboardingParseDraftInjection(await FileAPI.parseOnboardingWardExcel(file, options), originalName, options, {
+    const readOnboardingFile = async (file: File, originalName: string, archiveId: string, options?: TOnboardingWardParseOptions) =>
+        buildOnboardingParseDraftInjection(await FileAPI.parseOnboardingWardExcel(file, options, archiveId), originalName, options, {
             failedSheet: (sheetName) => t('page.onboardingWardCreate.upload.failedSheet', {sheetName}),
             failedRow: (rowLabel) => t('page.onboardingWardCreate.upload.failedRow', {rowLabel}),
         });
@@ -1792,12 +1792,18 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
             if (isAppendingPhoto && !appendTarget) throw new Error(t('page.onboardingWardCreate.scheduleEntry.appendAmbiguous'));
 
+            const archiveId = await FileAPI.archiveOnboardingRoster(file);
             const fileForParsing = image
                 ? await prepareOnboardingPhoto(file, t('page.onboardingWardCreate.upload.parseFailed'))
                 : await normalizeOnboardingScheduleFile(file);
             const scheduleTemplate = image ? [] : await parseScheduleTemplateSafely(fileForParsing, options);
 
             if (targetYear && targetMonth && scheduleTemplate.length > 0) {
+                const schedule = scheduleTemplate.map(({teamName, rows}) => ({
+                    teamName,
+                    rows: rows.map(({name, shifts, divisionNum, divisionName}) => ({name, shifts, divisionNum, divisionName})),
+                }));
+                await FileAPI.recordBrowserExcelImport(file, targetYear, targetMonth, archiveId, schedule);
                 let nextActiveTeamId: string | null = null;
 
                 setDraft((prev) =>
@@ -1827,9 +1833,6 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                     setSelectedTeamId(nextActiveTeamId);
                 }
 
-                void FileAPI.recordBrowserExcelImport(file, targetYear, targetMonth).catch(() => {
-                    // Browser parsing succeeded. A diagnostics request must not block the draft.
-                });
                 setUploadStatus('success');
                 toast.success(t('page.onboardingWardCreate.toast.uploadApplied'));
 
@@ -1839,7 +1842,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
             serverImportFormat = image ? 'PHOTO' : 'EXCEL';
             captureRosterImportEvent('roster_import_requested', serverImportFormat);
 
-            const {parsedWardData, warnings} = await readOnboardingFile(fileForParsing, file.name, options);
+            const {parsedWardData, warnings} = await readOnboardingFile(fileForParsing, file.name, archiveId, options);
 
             if (appendTarget) {
                 const {teamId, year, month} = appendTarget;
@@ -1969,13 +1972,19 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
             try {
                 if (!page.parsed) {
+                    page.archiveId ??= await FileAPI.archiveOnboardingRoster(page.file);
+                    if (photoBatchRef.current !== session) return false;
+
                     const file = await prepareOnboardingPhoto(page.file, t('page.onboardingWardCreate.upload.parseFailed'));
 
                     if (photoBatchRef.current !== session) return false;
 
                     captureRosterImportEvent('roster_import_requested', 'PHOTO');
                     requested = true;
-                    page.parsed = await readOnboardingFile(file, page.file.name, {targetYear: session.year, targetMonth: session.month});
+                    page.parsed = await readOnboardingFile(file, page.file.name, page.archiveId, {
+                        targetYear: session.year,
+                        targetMonth: session.month,
+                    });
                 }
 
                 const choices = new Map<string, boolean>();
