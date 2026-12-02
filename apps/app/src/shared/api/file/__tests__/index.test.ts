@@ -42,6 +42,25 @@ describe('FileAPI', () => {
         });
     });
 
+    it('archives the workbook original and links its browser analysis', async () => {
+        const file = new File(['workbook'], 'schedule.xls');
+        const schedule = [{teamName: 'A', rows: [{name: 'Sample', shifts: {'2026-06-01': 'N'}}]}];
+        mockPost.mockResolvedValueOnce({data: {archiveId: 'archive-1'}});
+
+        const archiveId = await FileAPI.archiveOnboardingRoster(file);
+        await FileAPI.recordBrowserExcelImport(file, 2026, 6, archiveId, schedule);
+
+        const [path, form] = mockPost.mock.calls[0] ?? [];
+        expect(path).toBe('/files/wards/onboarding/archive');
+        expect((form as FormData).get('file')).toBe(file);
+        expect(mockPost).toHaveBeenNthCalledWith(
+            2,
+            '/files/wards/onboarding/browser-import',
+            {filename: file.name, size: file.size, year: 2026, month: 6, archiveId: 'archive-1', schedule},
+            expect.anything(),
+        );
+    });
+
     it('passes onboarding target month params when provided', async () => {
         const file = new File(['excel'], 'schedule.xls', {
             type: 'application/vnd.ms-excel',
