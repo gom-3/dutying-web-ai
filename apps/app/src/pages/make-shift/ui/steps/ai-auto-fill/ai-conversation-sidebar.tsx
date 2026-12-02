@@ -8,11 +8,17 @@ import {snapshotDetailToDoc, useShiftEditorCommands, useShiftEditorStore} from '
 import {mergePreviousShiftContext} from '@/features/shift-editor/model/previous-shift-context';
 import {buildAutofillDTO} from '@/features/shift-editor/model/schedule-authoring';
 import i18n from '@/i18n';
+import {CHANNEL_TALK_URL, openChannelTalk} from '@/shared/lib/channel-talk';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import ConfirmActionDialog, {ConfirmationSpotlight} from '@/shared/ui/ConfirmActionDialog';
 import {trackScheduleSignal} from '@/shared/util/growth-analytics';
-import {describeAdjustChanges, isEmptyOnlyFillCommand, isPlainAutofillCommand} from '../../../model/ai-adjust-conversation';
+import {
+    describeAdjustChanges,
+    isEmptyOnlyFillCommand,
+    isPlainAutofillCommand,
+    rosterConversationInquiry,
+} from '../../../model/ai-adjust-conversation';
 import {isScheduleFullyProtected} from '../../../model/ai-autofill-state';
 import {
     AiConversationInputError,
@@ -196,6 +202,27 @@ function preparationHistoryMessages(event: TLocalEvent, detail: TConversationDet
 }
 
 const MAX_REQUEST_LENGTH = 500;
+
+function executionQuestion(detail: TConversationDetail | null | undefined) {
+    const operation = detail?.operations[detail.operations.length - 1];
+    const priority = operation?.result?.authoringOutcome?.requestPriority;
+    const blocker = priority?.inputBlocker;
+    if (
+        operation?.applyStatus !== 'NOT_APPLIED_REVIEW' ||
+        operation.result?.applicable !== false ||
+        operation.result.changedCells.length !== 0 ||
+        operation.result.candidate ||
+        operation.result.authoringOutcome?.draftState !== 'NONE' ||
+        priority?.nextAction !== 'ANSWER_SPECIFIC_QUESTION' ||
+        !blocker?.retainedRequest?.trim() ||
+        !blocker.question?.trim() ||
+        !['STORED_NIGHT_COUNT_SCOPE', 'PARTIAL_REVIEW_EDIT_SCOPE'].includes(blocker.type ?? '') ||
+        detail?.turns.some((turn) => turn.sequence > operation.sequence)
+    )
+        return null;
+    return {id: operation.operationId, original: blocker.retainedRequest, question: blocker.question};
+}
+
 const buttonClass =
     'min-h-11 rounded-lg bg-gray-7 px-3 py-2 text-sm hover:bg-main-light hover:text-main-1 focus-visible:bg-main-1 focus-visible:text-white focus-visible:outline-none disabled:opacity-40';
 const recoveryActionClass =
@@ -1370,6 +1397,25 @@ export default function AiConversationSidebar({
         if (!message) return;
 
         const currentDetail = detailRef.current;
+        const followup = !retry && !editingRequest && !removeConditionId ? executionQuestion(currentDetail) : null;
+        const inquiry = !retry && !editingRequest && !removeConditionId && rosterConversationInquiry(message);
+        if (inquiry === 'support') {
+            setText('');
+            try {
+                await openChannelTalk(i18n.language);
+            } catch {
+                setNotice(t('page.landing.header.customerSupport'));
+            }
+            return;
+        }
+        if (inquiry === 'explanation') {
+            const failure = error ?? (latestOperation && operationFailure(latestOperation));
+            if (failure) {
+                setText('');
+                setNotice(failure.conflictDetails?.explanation || failure.message);
+                return;
+            }
+        }
         const consent =
             !retry && !editingRequest && !removeConditionId && !busy && !running && !preparing
                 ? settingConsentReply(currentDetail, message, localDirty, declinedSettingCandidates.current)
@@ -1405,6 +1451,7 @@ export default function AiConversationSidebar({
             !currentDetail?.conversationState?.pendingQuestion &&
             !hasPendingInterpretation &&
             (isPlainAutofillCommand(message) || (emptyOnly && !currentDetail?.conversationState?.conditions?.length)) &&
+            !followup &&
             currentDetail &&
             !busy &&
             !running &&
@@ -1525,7 +1572,12 @@ export default function AiConversationSidebar({
                             ? requestTextForTurn(current, priorPlan)
                             : '';
                     const marker = priorPlan?.semanticPlan?.state === 'NEEDS_CLARIFICATION' ? '추가 답변' : '추가 요청';
-                    const interpretedText = original && message !== original ? `${original}\n${marker}: ${message}` : message;
+                    if (followup && executionQuestion(current)?.id !== followup.id) throw new AiConversationInputError('staleRequest');
+                    const interpretedText = followup
+                        ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
+                        : original && message !== original
+                          ? `${original}\n${marker}: ${message}`
+                          : message;
 
                     if (interpretedText.length > MAX_REQUEST_LENGTH) throw new AiConversationInputError('requestTooLong');
 
@@ -1552,7 +1604,7 @@ export default function AiConversationSidebar({
                             inputMode:
                                 (editingRequest && !invalidatedReference) || removeConditionId
                                     ? 'revision'
-                                    : state?.pendingQuestion
+                                    : followup || state?.pendingQuestion
                                       ? 'clarification'
                                       : 'request',
                             typedText: message,
@@ -1942,7 +1994,7 @@ export default function AiConversationSidebar({
     const awaitingScheduleInput =
         latestOperation?.applyStatus === 'NOT_APPLIED_REVIEW' &&
         latestOutcome?.solveState === 'NOT_RUN' &&
-        latestOutcome.reasonCodes?.includes('REQUEST_INPUT_INSUFFICIENT');
+        (latestOutcome.reasonCodes?.includes('REQUEST_INPUT_INSUFFICIENT') || Boolean(executionQuestion(detail)));
     const executionSucceeded =
         !error && !awaitingScheduleInput && latestOperation?.executionStatus === 'SUCCEEDED' && !operationFailure(latestOperation);
     const cancelOperation = (operationId: string) =>
@@ -2285,7 +2337,6 @@ export default function AiConversationSidebar({
         awaitingAdjustment ||
         preparing ||
         !detail ||
-        failureNeedsAction ||
         showScheduleChoice ||
         entryChoice === 'regenerate' ||
         (reviewingPlan &&
@@ -2869,7 +2920,13 @@ export default function AiConversationSidebar({
                     )}
                     {notice && (
                         <div role="status" className="mb-2 space-y-2 text-sm">
-                            <p>{notice}</p>
+                            {notice === t('page.landing.header.customerSupport') ? (
+                                <a href={CHANNEL_TALK_URL} target="_blank" rel="noreferrer" className="underline">
+                                    {notice}
+                                </a>
+                            ) : (
+                                <p>{notice}</p>
+                            )}
                             {notice === t('aiConversationSidebar.conditionsSaved') &&
                                 latestOperation?.operationType === 'GENERATE' &&
                                 operationFailure(latestOperation) && (
