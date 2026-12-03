@@ -46,6 +46,7 @@ import {
 import {ConstraintEditorContext, useConstraintEditorContext} from './constraint-editor-context';
 import {ConstraintRuleHelp} from './constraint-rule-help';
 import {hasConstraintHelp} from './constraint-rule-help-codes';
+import {ConstraintCategoryTabs, ConstraintRuleList} from './constraint-rule-list';
 
 type TSelectOption = {
     value: string;
@@ -221,7 +222,7 @@ function ConstraintModalPortal({children}: {children: ReactNode}) {
 function getCategoryLabel(t: TTypedT, category: TModalCategory, rotationMode: TWardRotationMode = 'THREE') {
     if (category === RECOMMENDED_MODAL_CATEGORY) return t('page.makeShift.constraints.category.recommended');
 
-    if (category === 'MIXED_BALANCE') return '공정성';
+    if (category === 'MIXED_BALANCE') return t('page.makeShift.constraints.category.fairness');
 
     if (rotationMode !== 'MIXED' && category === 'WORK_REST') return t('page.makeShift.constraints.category.workRestStreaks');
 
@@ -1253,6 +1254,25 @@ function getTemplateModalCategory(templateCode: string, category: TTemplateCateg
     return MODAL_CATEGORY_BY_TEMPLATE_CODE[templateCode] ?? category;
 }
 
+function getRuleListCategory(rule: TShiftConstraintRuleDraft, template?: TSoftRuleTemplate) {
+    if (isPersonalDateExclusion(rule.templateCode, rule.params)) return 'NURSE_LIMIT';
+
+    if (['MAX_CONSECUTIVE_WORK_DAYS', 'OFF_AFTER_CONSECUTIVE_WORK', 'TWO_SHIFT_NIGHT_PAIR_MIN_OFF'].includes(rule.templateCode)) {
+        return 'WORK_REST';
+    }
+
+    const category = getTemplateModalCategory(rule.templateCode, template?.category ?? rule.category);
+    const aliases: Record<string, string> = {
+        STAFFING: 'STAFFING_COUNT',
+        FORBIDDEN: 'FORBIDDEN_PATTERN',
+        PERSONAL: 'NURSE_LIMIT',
+        COMBINATION: 'NURSE_COMBINATION',
+    };
+    const normalized = aliases[category] ?? category;
+
+    return MIXED_MODAL_CATEGORY_ORDER.includes(normalized) ? normalized : 'OTHER';
+}
+
 function isRecommendedOnlyCategory(category: TModalCategory) {
     return category === RECOMMENDED_MODAL_CATEGORY || category === 'CORE' || category === 'IMPORTANT';
 }
@@ -1680,6 +1700,31 @@ function createClientId(rule: {shiftConstraintRuleId?: number; templateCode: str
 
 function getConstraintRuleRowId(clientId: string) {
     return `constraint-rule-${clientId}`;
+}
+
+// Keep the row mounted when an optimistic draft receives its server ID.
+function retainRuleClientIds(incoming: TShiftConstraintRuleDraft[], previous: TShiftConstraintRuleDraft[]) {
+    const savedIds = new Map<number, string>();
+    const draftIds = new Map<string, string[]>();
+
+    previous.forEach((rule) => {
+        if (rule.shiftConstraintRuleId != null) {
+            savedIds.set(rule.shiftConstraintRuleId, rule.clientId);
+        } else {
+            const key = getConstraintDuplicateKey(rule);
+            const ids = draftIds.get(key) ?? [];
+
+            ids.push(rule.clientId);
+            draftIds.set(key, ids);
+        }
+    });
+
+    return incoming.map((rule) => {
+        const savedClientId = rule.shiftConstraintRuleId == null ? undefined : savedIds.get(rule.shiftConstraintRuleId);
+        const clientId = savedClientId ?? draftIds.get(getConstraintDuplicateKey(rule))?.shift() ?? rule.clientId;
+
+        return {...rule, clientId};
+    });
 }
 
 function fromServerRules(rules: Omit<TShiftConstraintRuleDraft, 'clientId'>[]) {
@@ -3364,7 +3409,12 @@ function InlineDropdown({value, options, minWidth = 72, selectedShiftIds, ariaLa
         : undefined;
 
     return (
-        <div ref={ref} data-constraint-layer-open={open || undefined} className="relative inline-flex">
+        <div
+            ref={ref}
+            data-constraint-field="true"
+            data-constraint-layer-open={open || undefined}
+            className="relative inline-flex leading-7"
+        >
             <button
                 type="button"
                 aria-haspopup="listbox"
@@ -3401,6 +3451,7 @@ function InlineDropdown({value, options, minWidth = 72, selectedShiftIds, ariaLa
                       <div
                           ref={menuRef}
                           role="listbox"
+                          data-constraint-field="true"
                           aria-multiselectable={selectedShiftIds ? true : undefined}
                           aria-label={ariaLabel}
                           onKeyDown={(event) => {
@@ -3553,7 +3604,12 @@ function InlineMultiSelect({
     }, [open]);
 
     return (
-        <div ref={ref} data-constraint-layer-open={open || undefined} className="relative inline-flex">
+        <div
+            ref={ref}
+            data-constraint-field="true"
+            data-constraint-layer-open={open || undefined}
+            className="relative inline-flex leading-7"
+        >
             <button
                 type="button"
                 aria-haspopup="listbox"
@@ -3678,6 +3734,7 @@ function InlineNumberInput({
     return (
         <input
             type="number"
+            data-constraint-field="true"
             value={inputValue}
             min={min}
             max={max}
@@ -3713,7 +3770,7 @@ function InlineNumberInput({
                     event.currentTarget.blur();
                 }
             }}
-            className="h-8 w-[58px] rounded-[8px] bg-white px-2 text-center font-apple text-[14px] font-semibold text-main-1 ring-1 ring-main-4 focus-visible:ring-2 focus-visible:ring-main-1/25 focus-visible:outline-none"
+            className="h-8 w-[58px] rounded-[8px] bg-white px-2 text-center font-apple text-[14px] leading-7 font-semibold text-main-1 ring-1 ring-main-4 focus-visible:ring-2 focus-visible:ring-main-1/25 focus-visible:outline-none"
         />
     );
 }
@@ -3851,7 +3908,12 @@ function InlineTimeInput({value, label, onChange}: {value: string; label: string
         : undefined;
 
     return (
-        <div ref={triggerRef} data-constraint-layer-open={open || undefined} className="relative inline-flex">
+        <div
+            ref={triggerRef}
+            data-constraint-field="true"
+            data-constraint-layer-open={open || undefined}
+            className="relative inline-flex leading-7"
+        >
             <button
                 type="button"
                 role="combobox"
@@ -3883,6 +3945,7 @@ function InlineTimeInput({value, label, onChange}: {value: string; label: string
                       <div
                           ref={menuRef}
                           role="listbox"
+                          data-constraint-field="true"
                           aria-label={label}
                           onKeyDown={(event) => {
                               if (event.key !== 'Escape') return;
@@ -4350,10 +4413,9 @@ const RuleRow = memo(function RuleRow({
         <div
             id={getConstraintRuleRowId(rule.clientId)}
             data-constraint-rule-id={rule.clientId}
-            style={dialog && highlighted ? {backgroundColor: '#F0EBFF'} : undefined}
-            className={`grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] bg-white px-3 py-2.5 transition-colors ${
-                highlighted ? 'shadow-[0_0_0_2px_rgba(127,93,255,0.10)] ring-2 ring-main-1/55' : ''
-            }`}
+            data-highlighted={highlighted || undefined}
+            style={highlighted ? {backgroundColor: '#F0EBFF'} : undefined}
+            className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] bg-white px-3 py-2.5 transition-colors motion-reduce:transition-none"
         >
             <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pl-2', dialog && 'constraint-editor-rule-main')}>
                 {dialog ? <div className="constraint-editor-rule-priority contents">{priorityControl}</div> : priorityControl}
@@ -4395,8 +4457,10 @@ function Section({action, children}: TSectionProps) {
     return (
         <section className="mb-4">
             <div className={cn('rounded-[18px] bg-[#F8F9FB] px-3 pt-5', dialog ? 'constraint-editor-section pb-3' : 'pb-8')}>
-                <div className="mb-5 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3">
-                    <span className="font-apple text-[13px] font-bold text-gray-4">{t('page.makeShift.constraints.listTitle')}</span>
+                <div className="mb-3 grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 sm:px-3">
+                    <div className="min-w-0">
+                        <span className="font-apple text-[13px] font-bold text-gray-4">{t('page.makeShift.constraints.listTitle')}</span>
+                    </div>
                     {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
                 </div>
                 <div className="space-y-2.5">{children}</div>
@@ -5146,27 +5210,26 @@ export function Constraints(props: TConstraintsProps = {}) {
         <ConstraintEditorContext.Provider value={{dialog: true, portalContainer}}>
             <div className="constraint-editor-dialog min-w-0">
                 <style>{`
-                    .constraint-editor-dialog button, .constraint-editor-dialog input { min-height: 44px; box-shadow: none !important; border: 0; }
-                    .constraint-editor-dialog [class*="ring-"], .constraint-editor-dialog [data-constraint-rule-id] { box-shadow: none !important; }
-                    .constraint-editor-dialog button { min-width: 44px; }
-                    .constraint-editor-dialog button[aria-haspopup="listbox"], .constraint-editor-dialog input,
-                    .constraint-editor-dialog button[role="combobox"] { background: #F0EBFF; }
-                    .constraint-editor-dialog button[aria-haspopup="listbox"], .constraint-editor-dialog button[role="combobox"] {
-                        border: 1px solid #C6B8EC;
+                    .constraint-editor-dialog [data-constraint-field] {
+                        --spacing: .25rem; --text-sm: .875rem; --text-base: 1rem;
                     }
-                    .constraint-editor-dialog button[aria-haspopup="listbox"][aria-expanded="true"],
-                    .constraint-editor-dialog button[role="combobox"][aria-expanded="true"] {
-                        border-color: #9276D5; background: #E8DFFF;
+                    .constraint-editor-dialog [role="listbox"][data-constraint-field] { font-size: 1rem; line-height: 1.5; }
+                    .constraint-editor-dialog button:not([data-constraint-field], [data-constraint-field] *),
+                    .constraint-editor-dialog input:not([data-constraint-field], [data-constraint-field] *) {
+                        min-height: 44px; box-shadow: none !important; border: 0;
                     }
-                    .constraint-editor-dialog button:focus-visible, .constraint-editor-dialog input:focus-visible {
+                    .constraint-editor-dialog [class*="ring-"]:not([data-constraint-field], [data-constraint-field] *),
+                    .constraint-editor-dialog [data-constraint-rule-id] { box-shadow: none !important; }
+                    .constraint-editor-dialog button:not([data-constraint-field], [data-constraint-field] *) { min-width: 44px; }
+                    .constraint-editor-dialog button:not([data-constraint-field], [data-constraint-field] *):focus-visible,
+                    .constraint-editor-dialog input:not([data-constraint-field], [data-constraint-field] *):focus-visible {
                         outline: none; background-color: #E1D9FF; color: #4930AF;
                     }
-                    .constraint-editor-dialog button:disabled { cursor: not-allowed; opacity: .5; }
+                    .constraint-editor-dialog button:not([data-constraint-field], [data-constraint-field] *):disabled { cursor: not-allowed; opacity: .5; }
                     .constraint-editor-dialog button[role="checkbox"][aria-checked="false"]:not(:focus-visible) { background: #F3F5F7; color: #667085; }
                     .constraint-editor-dialog .constraint-editor-rule-actions button:not(:focus-visible),
                     .constraint-editor-dialog .constraint-editor-section > div:first-child > span { color: #667085; }
                     .constraint-editor-dialog [data-constraint-rule-id] { align-items: start; }
-                    .constraint-editor-dialog [role="listbox"] { border: 1px solid #8B95A1; background: white; box-shadow: none; }
                     .constraint-editor-dialog [data-constraint-help-trigger] { width: 44px; height: 44px; }
                     @media (max-width: 639px) {
                         .constraint-editor-dialog .constraint-editor-section { padding: 12px 8px 8px; }
@@ -5271,6 +5334,16 @@ function ConstraintsContent({
     );
     const [softModalOpen, setSoftModalOpen] = useState(false);
     const [highlightedRuleId, setHighlightedRuleId] = useState<string | null>(null);
+    const ruleListRef = useRef<HTMLFieldSetElement>(null);
+    const [selectedRuleCategory, setSelectedRuleCategory] = useState<string | null>(null);
+    const [collapsedRuleCategories, setCollapsedRuleCategories] = useState<Set<string>>(() => new Set());
+
+    useEffect(() => {
+        setSelectedRuleCategory(null);
+        setCollapsedRuleCategories(new Set());
+        setHighlightedRuleId(null);
+    }, [wardId, currentShiftTeamId, year, month]);
+
     const [recommendedWarning, setRecommendedWarning] = useState<TRecommendedRuleWarning | null>(null);
     const [importingShiftTeamId, setImportingShiftTeamId] = useState<number | null>(null);
     const saveRulesRequestSeqRef = useRef(0);
@@ -5666,9 +5739,12 @@ function ConstraintsContent({
 
             queryClient.setQueryData(rulesQueryKey, response);
 
-            const savedRules = createRulesFromServer(response.rules)
-                .filter(isVisibleConstraintRule)
-                .map((rule) => normalizeRuleSeverity(rule, templateByCode.get(rule.templateCode), rotationMode));
+            const savedRules = retainRuleClientIds(
+                createRulesFromServer(response.rules)
+                    .filter(isVisibleConstraintRule)
+                    .map((rule) => normalizeRuleSeverity(rule, templateByCode.get(rule.templateCode), rotationMode)),
+                variables.rules,
+            );
 
             rulesRef.current = savedRules;
             setRules(savedRules);
@@ -5751,10 +5827,13 @@ function ConstraintsContent({
     );
     const replaceRules = useCallback(
         (nextRules: TShiftConstraintRuleDraft[], options: {sync?: boolean} = {}) => {
-            const normalizedRules = nextRules
-                .filter((rule) => isDialog || isVisibleConstraintRule(rule))
-                .map((rule) => normalizeRuleSeverity(rule, templateByCode.get(rule.templateCode), rotationMode))
-                .map((rule, index) => ({...rule, sortOrder: index + 1}));
+            const normalizedRules = retainRuleClientIds(
+                nextRules
+                    .filter((rule) => isDialog || isVisibleConstraintRule(rule))
+                    .map((rule) => normalizeRuleSeverity(rule, templateByCode.get(rule.templateCode), rotationMode))
+                    .map((rule, index) => ({...rule, sortOrder: index + 1})),
+                rulesRef.current,
+            );
 
             rulesRef.current = normalizedRules;
             setRules(normalizedRules);
@@ -6039,6 +6118,7 @@ function ConstraintsContent({
                 rule,
                 template: templateByCode.get(rule.templateCode),
                 softTemplate: softTemplateByCode.get(rule.templateCode),
+                category: getRuleListCategory(rule, softTemplateByCode.get(rule.templateCode)),
                 highlighted: highlightedRuleId === rule.clientId,
                 isImportant: rule.severity === 'HARD',
                 isRecommended: isRecommendedTemplateCode(rule.templateCode, rule.category, rotationMode),
@@ -6046,25 +6126,66 @@ function ConstraintsContent({
             })),
         [highlightedRuleId, rotationMode, softRules, softTemplateByCode, templateByCode],
     );
-    const revealRuleForEditing = useCallback((clientId: string) => {
-        setHighlightedRuleId(clientId);
-        setSoftModalOpen(false);
+    const groupedRuleViewModels = useMemo(() => {
+        const groups = new Map<string, typeof softRuleViewModels>();
 
-        window.setTimeout(() => {
-            const row = document.getElementById(getConstraintRuleRowId(clientId));
-            const firstEditor =
-                row?.querySelector<HTMLElement>('button[aria-haspopup="listbox"]:not(:disabled)') ??
-                row?.querySelector<HTMLElement>('input:not(:disabled)') ??
-                row?.querySelector<HTMLElement>('button[role="checkbox"]:not(:disabled)');
+        softRuleViewModels.forEach((model) => {
+            const group = groups.get(model.category) ?? [];
 
-            row?.scrollIntoView?.({block: 'center'});
-            firstEditor?.focus();
-        }, 0);
+            group.push(model);
+            groups.set(model.category, group);
+        });
 
-        window.setTimeout(() => {
-            setHighlightedRuleId((current) => (current === clientId ? null : current));
-        }, 1800);
-    }, []);
+        const order = [...(rotationMode === 'MIXED' ? MIXED_MODAL_CATEGORY_ORDER : ROTATION_MODAL_CATEGORY_ORDER), 'OTHER'];
+
+        return [...groups].sort(([left], [right]) => order.indexOf(left) - order.indexOf(right));
+    }, [rotationMode, softRuleViewModels]);
+
+    useEffect(() => {
+        if (selectedRuleCategory !== null && !groupedRuleViewModels.some(([category]) => category === selectedRuleCategory)) {
+            setSelectedRuleCategory(null);
+        }
+    }, [groupedRuleViewModels, selectedRuleCategory]);
+
+    const revealRuleForEditing = useCallback(
+        (clientId: string, addedRule?: TShiftConstraintRuleDraft) => {
+            const rule = addedRule ?? rulesRef.current.find((candidate) => candidate.clientId === clientId);
+
+            if (rule) {
+                const category = getRuleListCategory(rule, softTemplateByCode.get(rule.templateCode));
+
+                setSelectedRuleCategory((current) => (current === null ? null : category));
+                setCollapsedRuleCategories((current) => {
+                    const next = new Set(current);
+
+                    next.delete(category);
+
+                    return next;
+                });
+            }
+
+            setHighlightedRuleId(clientId);
+            setSoftModalOpen(false);
+
+            window.setTimeout(() => {
+                const row = Array.from(ruleListRef.current?.querySelectorAll<HTMLElement>('[data-constraint-rule-id]') ?? []).find(
+                    (element) => element.dataset.constraintRuleId === clientId,
+                );
+                const firstEditor =
+                    row?.querySelector<HTMLElement>('button[aria-haspopup="listbox"]:not(:disabled)') ??
+                    row?.querySelector<HTMLElement>('input:not(:disabled)') ??
+                    row?.querySelector<HTMLElement>('button[role="checkbox"]:not(:disabled)');
+
+                row?.scrollIntoView?.({block: 'center'});
+                firstEditor?.focus();
+            }, 0);
+
+            window.setTimeout(() => {
+                setHighlightedRuleId((current) => (current === clientId ? null : current));
+            }, 1800);
+        },
+        [softTemplateByCode],
+    );
     const addSoftRule = (template: TSoftRuleTemplate, params: Record<string, unknown>) => {
         const normalizedParams = clampNumberParams(template, normalizeCombinationParams(template, params, optionMap), optionMap);
         const displayParams = normalizeSoftRuleParams(template, normalizedParams, optionMap);
@@ -6147,13 +6268,8 @@ function ConstraintsContent({
 
             return [...nextSelected, ...hidden];
         });
-        setHighlightedRuleId(nextRule.clientId);
-        setSoftModalOpen(false);
+        revealRuleForEditing(nextRule.clientId, nextRule);
         notify.success(t('page.makeShift.constraints.toast.added'));
-
-        window.setTimeout(() => {
-            setHighlightedRuleId((current) => (current === nextRule.clientId ? null : current));
-        }, 1800);
     };
     const importRulesFromTeam = useCallback(
         async (sourceShiftTeamId: number) => {
@@ -6372,7 +6488,7 @@ function ConstraintsContent({
 
     return (
         <>
-            <fieldset disabled={isDialog && (disabled || saving)} className={cn(frameClassName, 'min-w-0')}>
+            <fieldset ref={ruleListRef} disabled={isDialog && (disabled || saving)} className={cn(frameClassName, 'min-w-0')}>
                 <div
                     className={cn(
                         `${surfaceWidthClassName} min-w-0 rounded-[18px] bg-white ${surfacePaddingYClassName}`,
@@ -6448,16 +6564,30 @@ function ConstraintsContent({
                                 <button
                                     id="make_constraint_add_button"
                                     type="button"
+                                    aria-label={t('page.makeShift.constraints.action.add')}
                                     disabled={candidatesQuery.isFetching}
                                     onClick={() => setSoftModalOpen(true)}
-                                    className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-[#6C5CFF] px-4 font-apple text-[13px] font-bold text-white transition-colors hover:bg-[#5948F5] focus-visible:ring-2 focus-visible:ring-main-1/25 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
+                                    className="forced-colors:focus-visible:outline-auto! inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[#6C5CFF] px-3 font-apple text-[13px] font-bold text-white transition-colors hover:bg-[#5948F5] focus-visible:bg-[#4930AF] focus-visible:underline focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 sm:px-4"
                                 >
                                     <Plus className="size-4" />
-                                    {t('page.makeShift.constraints.action.add')}
+                                    <span className="hidden sm:inline">{t('page.makeShift.constraints.action.add')}</span>
+                                    <span className="sm:hidden">{t('page.makeShift.constraints.modal.addTitle')}</span>
                                 </button>
                             </>
                         }
                     >
+                        <ConstraintCategoryTabs
+                            groups={groupedRuleViewModels.map(([category, models]) => ({
+                                category,
+                                label:
+                                    category === 'OTHER'
+                                        ? t('page.makeShift.constraints.category.other')
+                                        : getCategoryLabel(t, category, rotationMode),
+                                count: models.length,
+                            }))}
+                            selectedCategory={selectedRuleCategory}
+                            onSelectCategory={setSelectedRuleCategory}
+                        />
                         {boundConflicts.map(({lower, upper, minimum, maximum}) => (
                             <div
                                 key={`${lower.clientId}-${upper.clientId}`}
@@ -6484,9 +6614,15 @@ function ConstraintsContent({
                             </div>
                         ))}
                         <TooltipProvider delayDuration={140} skipDelayDuration={80}>
-                            <div className="space-y-2.5">
-                                {softRuleViewModels.length ? (
-                                    softRuleViewModels.map(
+                            <ConstraintRuleList
+                                groups={groupedRuleViewModels.map(([category, models]) => ({
+                                    category,
+                                    label:
+                                        category === 'OTHER'
+                                            ? t('page.makeShift.constraints.category.other')
+                                            : getCategoryLabel(t, category, rotationMode),
+                                    count: models.length,
+                                    content: models.map(
                                         ({rule, template, softTemplate, highlighted, isImportant, isRecommended, isSeverityLocked}) => (
                                             <RuleRow
                                                 key={rule.clientId}
@@ -6509,13 +6645,21 @@ function ConstraintsContent({
                                                 }
                                             />
                                         ),
-                                    )
-                                ) : (
-                                    <div className="rounded-[10px] bg-white px-4 py-5 text-center font-apple text-[13px] font-medium text-gray-4">
-                                        {t('page.makeShift.constraints.empty')}
-                                    </div>
-                                )}
-                            </div>
+                                    ),
+                                }))}
+                                selectedCategory={selectedRuleCategory}
+                                collapsedCategories={collapsedRuleCategories}
+                                onToggleCategory={(category) =>
+                                    setCollapsedRuleCategories((current) => {
+                                        const next = new Set(current);
+
+                                        if (next.has(category)) next.delete(category);
+                                        else next.add(category);
+
+                                        return next;
+                                    })
+                                }
+                            />
                         </TooltipProvider>
                     </Section>
                 </div>
