@@ -1746,6 +1746,11 @@ export const ko = {
                         "backupNeedsPrimary": "기본 담당자를 한 명 이상 남겨 주세요.",
                         "backupMustBeCandidate": "대체 담당자는 집계 대상 안에서 선택해 주세요."
                     }
+                },
+                "shiftTotal": {
+                    "label": "{{shifts}} 합계",
+                    "hint": "여러 근무를 선택하면 인원을 합산해요.",
+                    "unavailable": "이 팀에서 사용할 근무유형을 선택해 주세요."
                 }
             },
             "fixedShifts": {
@@ -5148,6 +5153,11 @@ export const en: TLocale = {
                         "backupNeedsPrimary": "Keep at least one primary staff member.",
                         "backupMustBeCandidate": "Choose backup staff from the counted nurses."
                     }
+                },
+                "shiftTotal": {
+                    "label": "{{shifts}} combined",
+                    "hint": "Select multiple shifts to count their staff together.",
+                    "unavailable": "Select a shift type available to this team."
                 }
             },
             "fixedShifts": {
@@ -8548,6 +8558,11 @@ export const ja: TLocale = {
                         "backupNeedsPrimary": "基本担当者を1人以上残してください。",
                         "backupMustBeCandidate": "代替担当者は対象の看護師から選択してください。"
                     }
+                },
+                "shiftTotal": {
+                    "label": "{{shifts}} の合計",
+                    "hint": "複数の勤務区分を選ぶと、人数を合計します。",
+                    "unavailable": "このチームで使用できる勤務区分を選んでください。"
                 }
             },
             "fixedShifts": {
@@ -11948,6 +11963,11 @@ export const zh: TLocale = {
                         "backupNeedsPrimary": "请至少保留一名主要负责人员。",
                         "backupMustBeCandidate": "请从统计对象中选择替补人员。"
                     }
+                },
+                "shiftTotal": {
+                    "label": "{{shifts}} 合计",
+                    "hint": "选择多个班次时，将合计人数。",
+                    "unavailable": "请选择本组可用的班次类型。"
                 }
             },
             "fixedShifts": {
@@ -15348,6 +15368,11 @@ export const zhTW: TLocale = {
                         "backupNeedsPrimary": "請至少保留一名主要負責人員。",
                         "backupMustBeCandidate": "請從統計對象中選擇備援人員。"
                     }
+                },
+                "shiftTotal": {
+                    "label": "{{shifts}} 合計",
+                    "hint": "選擇多個班別時，會合計人數。",
+                    "unavailable": "請選擇此團隊可用的班別。"
                 }
             },
             "fixedShifts": {
@@ -18748,6 +18773,11 @@ export const th: TLocale = {
                         "backupNeedsPrimary": "คงบุคลากรหลักไว้อย่างน้อย 1 คน",
                         "backupMustBeCandidate": "เลือกบุคลากรสำรองจากพยาบาลที่นับรวมเท่านั้น"
                     }
+                },
+                "shiftTotal": {
+                    "label": "รวม {{shifts}}",
+                    "hint": "เลือกหลายประเภทเวรเพื่อนับจำนวนคนรวมกัน",
+                    "unavailable": "โปรดเลือกประเภทเวรที่ทีมนี้ใช้ได้"
                 }
             },
             "fixedShifts": {
@@ -22148,6 +22178,11 @@ export const vi: TLocale = {
                         "backupNeedsPrimary": "Giữ lại ít nhất một nhân sự chính.",
                         "backupMustBeCandidate": "Chỉ chọn nhân sự dự phòng trong nhóm điều dưỡng được tính."
                     }
+                },
+                "shiftTotal": {
+                    "label": "Tổng các ca {{shifts}}",
+                    "hint": "Chọn nhiều loại ca để tính tổng số người.",
+                    "unavailable": "Vui lòng chọn loại ca mà nhóm này có thể sử dụng."
                 }
             },
             "fixedShifts": {

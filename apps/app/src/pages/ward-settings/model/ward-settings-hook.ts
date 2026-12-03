@@ -9,6 +9,7 @@ import {useSearchParams} from 'react-router';
 import {type TShiftTeam, type TWardShiftType} from '@/entities/ward';
 import {wardQueryKeys, wardQueryOptions} from '@/entities/ward/model/queries';
 import useAuth from '@/features/auth';
+import {shiftConstraintRuleQueryKeys} from '@/pages/make-shift/model/shift-constraint-rules';
 import {WardAPI} from '@/shared/api';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {showActionErrorFeedback} from '@/shared/util/feedback';
@@ -128,6 +129,8 @@ export function useWardSettings() {
             queryClient.invalidateQueries({queryKey: wardQueryKeys.id(wardId)}),
             queryClient.invalidateQueries({queryKey: wardQueryKeys.shift()}),
             queryClient.invalidateQueries({queryKey: wardQueryKeys.constraintAll(wardId)}),
+            queryClient.invalidateQueries({queryKey: shiftConstraintRuleQueryKeys.wardCandidates(wardId)}),
+            queryClient.invalidateQueries({queryKey: shiftConstraintRuleQueryKeys.wardRules(wardId)}),
             queryClient.invalidateQueries({queryKey: wardQueryKeys.dutyAll(wardId)}),
             queryClient.invalidateQueries({queryKey: wardQueryKeys.requestAll(wardId)}),
             queryClient.invalidateQueries({queryKey: wardQueryKeys.requestListAll(wardId)}),
