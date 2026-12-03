@@ -915,6 +915,20 @@ a:active {
     height: auto;
     pointer-events: none;
 }
+.swipe-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    color: #7147ef;
+    font-size: 0.875rem;
+    font-weight: 650;
+    line-height: 1.6;
+}
+.swipe-hint svg {
+    flex-shrink: 0;
+}
 .target {
     position: absolute;
     width: 16px;

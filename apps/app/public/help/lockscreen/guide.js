@@ -215,6 +215,9 @@
             markerHTML = '<span class="target" aria-hidden="true" style="left:' + tx + '%;top:' + ty + '%"></span>';
         }
         return (
+            (marker && shot.gesture === 'swipe-up'
+                ? '<span class="swipe-hint" aria-hidden="true"><svg viewBox="0 0 40 80" width="28" height="56" fill="none"><path d="M20 68V14M8 26l12-12 12 12" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="68" r="6" fill="currentColor"/></svg><span>검색 영역을 위로 올리세요</span></span>'
+                : '') +
             '<span class="shot-crop" style="aspect-ratio:' +
             cw +
             '/' +
