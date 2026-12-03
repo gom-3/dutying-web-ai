@@ -32,8 +32,8 @@ import './workspace.css';
 import type {CommercialBatchResult} from '@/features/commercial/batch-result';
 import {clearBillingReturnPayload, readBillingReturnPayload} from '@/features/commercial/billing-return-payload';
 import {HospitalChooser, useWorkspaceNavigation, workspaceRoleLabel} from '@/features/commercial/hospital-entry';
-import {parseQuoteTerms, parseSubscriptionSummary, quoteTimestamp} from '@/features/commercial/quote-terms';
 import {usePaymentFormat} from '@/features/commercial/payment-format';
+import {parseQuoteTerms, parseSubscriptionSummary, quoteTimestamp} from '@/features/commercial/quote-terms';
 import {loadToss, openTossBilling} from '@/features/commercial/toss-sdk';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {getWardClosurePath, WARD_CLOSURE_HASH} from '@/features/commercial/ward-closure-path';
@@ -51,6 +51,7 @@ import {PlusAddons} from './plus-addons';
 import {PlusCheckoutConsent, PlusCheckoutPlan, PlusCheckoutProgress, PlusCheckoutReviewSummary} from './plus-checkout';
 import {PlusPaymentComplete} from './plus-payment-complete';
 import {PlusSubscriptionCancellation, PlusSubscriptionOverview} from './plus-subscription';
+import {PlusTrialPanel, PlusTrialReturn} from './plus-trial';
 import {Reauthenticate} from './reauthentication';
 import {UsageOverview} from './usage-overview';
 import {WardLinksPanel} from './ward-links-panel';
@@ -352,7 +353,22 @@ function HospitalCalculator({e}: {scope: Scope; e: Entitlement}) {
     );
 }
 
-export function BillingPanel({
+export function BillingPanel(props: Parameters<typeof LegacyBillingPanel>[0]) {
+    const offer = useQuery({queryKey: ['public-plus-offer'], queryFn: fetchPublicOffer, retry: false});
+    const p = offer.data && 'plan' in offer.data ? offer.data : undefined;
+    const fallback = <LegacyBillingPanel {...props} />;
+
+    if (
+        props.scope.type === 'WARD' &&
+        props.e.canManageBilling &&
+        (props.e.entitlementSource === 'TRIAL' || (props.e.entitlementSource === 'FREE' && p?.trial?.enabled))
+    )
+        return <PlusTrialPanel scope={props.scope} offer={p} fallback={fallback} />;
+
+    return fallback;
+}
+
+function LegacyBillingPanel({
     scope,
     e,
     cardRegistrationVersion = 1,
@@ -2173,7 +2189,18 @@ function PaymentMethodPanel({
     );
 }
 
-export function BillingReturn({
+export function BillingReturn(props: {backPath?: string; paymentReturnPath?: string} = {}) {
+    const location = useLocation();
+    const params = useRef(readBillingReturnPayload(location.search));
+
+    return params.current.has('trialId') ? (
+        <PlusTrialReturn params={params.current} backPath={props.backPath ?? '/workspace'} />
+    ) : (
+        <PaidBillingReturn {...props} />
+    );
+}
+
+function PaidBillingReturn({
     backPath = '/workspace',
     paymentReturnPath = '/workspace/payment-return',
 }: {backPath?: string; paymentReturnPath?: string} = {}) {

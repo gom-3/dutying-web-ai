@@ -4,13 +4,17 @@ import {type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo,
 import {createPortal} from 'react-dom';
 import type {TShift} from '@/entities/shift';
 import useAuthStore from '@/features/auth/model/store';
+import {aiChatAdjustmentNotice} from '@/features/commercial/ai-chat-adjustment';
+import type {TBeforeTrialRegistration} from '@/features/commercial/trial-editor-return';
+import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {snapshotDetailToDoc, useShiftEditorCommands, useShiftEditorStore} from '@/features/shift-editor';
 import {mergePreviousShiftContext} from '@/features/shift-editor/model/previous-shift-context';
 import {buildAutofillDTO} from '@/features/shift-editor/model/schedule-authoring';
 import i18n from '@/i18n';
-import {CHANNEL_TALK_URL, openChannelTalk} from '@/shared/lib/channel-talk';
+import {AiUpgradeNotice} from '@/pages/workspace/ai-upgrade-notice';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
+import {CHANNEL_TALK_URL, openChannelTalk} from '@/shared/lib/channel-talk';
 import ConfirmActionDialog, {ConfirmationSpotlight} from '@/shared/ui/ConfirmActionDialog';
 import {trackScheduleSignal} from '@/shared/util/growth-analytics';
 import {
@@ -127,6 +131,8 @@ type TProps = {
     month: number;
     shift: TShift;
     adjustEnabled: boolean;
+    chatAdjustmentAllowed?: boolean;
+    beforeTrialRegister?: TBeforeTrialRegistration;
     generationRequest: number;
     rebuildRequest: number;
     onApplied: () => void;
@@ -207,6 +213,7 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
     const operation = detail?.operations[detail.operations.length - 1];
     const priority = operation?.result?.authoringOutcome?.requestPriority;
     const blocker = priority?.inputBlocker;
+
     if (
         operation?.applyStatus !== 'NOT_APPLIED_REVIEW' ||
         operation.result?.applicable !== false ||
@@ -220,6 +227,7 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
         detail?.turns.some((turn) => turn.sequence > operation.sequence)
     )
         return null;
+
     return {id: operation.operationId, original: blocker.retainedRequest, question: blocker.question};
 }
 
@@ -253,6 +261,8 @@ export default function AiConversationSidebar({
     month,
     shift,
     adjustEnabled,
+    chatAdjustmentAllowed = true,
+    beforeTrialRegister,
     generationRequest,
     rebuildRequest,
     onApplied,
@@ -266,6 +276,7 @@ export default function AiConversationSidebar({
     const requestCurrentCancellation = useCallback(() => cancelCurrentOperationRef.current(), []);
     const conditionsEditor = useRef<TActiveConditionsHandle>(null);
     const {t} = useTypedTranslation();
+    const chatAdjustmentNotice = aiChatAdjustmentNotice((i18n.resolvedLanguage ?? i18n.language).startsWith('ko'));
     const preparing = Boolean(preparation);
     const [awaitingAdjustment, setAwaitingAdjustment] = useState(false);
     const awaitingAdjustmentRef = useRef(false);
@@ -761,6 +772,9 @@ export default function AiConversationSidebar({
         }
     };
     const sendExecution = async (id: number, request: TConversationExecute) => {
+        if (request.operationType === 'ADJUST' && !chatAdjustmentAllowed)
+            throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+
         const beforeRequest = detailRef.current;
         const savedBeforeRequest = readPendingExecution(sessionStorage, pendingKey);
         const knownOperationIds =
@@ -837,7 +851,11 @@ export default function AiConversationSidebar({
         retryAdjustment?: TConversationOperation,
     ) => {
         let retryReviewError: unknown;
+
         await run(async () => {
+            if (operationType === 'ADJUST' && !chatAdjustmentAllowed)
+                throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+
             if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) throw new Error(t('aiAdjust.allFixed'));
 
             if (selection || conflict?.result?.candidate || refreshBeforeExecution || retryAdjustment) await refresh();
@@ -990,11 +1008,14 @@ export default function AiConversationSidebar({
             );
 
             let operation: TConversationOperation;
+
             try {
                 operation = await sendExecution(current.conversation.conversationId, request);
             } catch (cause) {
                 if (!retryAdjustment || (cause as {serverCode?: string}).serverCode !== 'SCHEDULE_RETRY_INPUT_CHANGED') throw cause;
+
                 retryReviewError = cause;
+
                 return;
             }
 
@@ -1003,7 +1024,9 @@ export default function AiConversationSidebar({
             if (selection) setSelectedSuggestion(undefined);
 
             await applyCompleted(operation, uiRevision, request.candidateDigest);
+
             if (submittedText) setText((value) => (value.trim() === submittedText ? '' : value));
+
             window.dispatchEvent(new Event('dutying:commercial-usage-changed'));
         }, true);
 
@@ -1379,6 +1402,15 @@ export default function AiConversationSidebar({
         rememberDeclinedSettingCandidate(chatKey, operation);
         setNotice(t('aiConversationSidebar.authoring.keep'));
     };
+    const canContinueGeneration = (current: TConversationDetail | null | undefined) => {
+        const turn = current?.turns.find((entry) => entry.interpretationId === current.conversation.latestInterpretationId);
+
+        return Boolean(
+            turn &&
+                (turn.semanticPlan?.generationIntent ?? turn.interpretation?.generationIntent) &&
+                !current?.operations.some((operation) => operation.interpretationId === turn.interpretationId),
+        );
+    };
     const interpret = async (
         request = text,
         reference = previousId,
@@ -1396,26 +1428,37 @@ export default function AiConversationSidebar({
 
         if (!message) return;
 
+        if (!chatAdjustmentAllowed && !canContinueGeneration(detailRef.current)) return;
+
         const currentDetail = detailRef.current;
         const followup = !retry && !editingRequest && !removeConditionId ? executionQuestion(currentDetail) : null;
         const inquiry = !retry && !editingRequest && !removeConditionId && rosterConversationInquiry(message);
+
         if (inquiry === 'support') {
             setText('');
+
             try {
                 await openChannelTalk(i18n.language);
             } catch {
                 setNotice(t('page.landing.header.customerSupport'));
             }
+
             return;
         }
+
         if (inquiry === 'explanation') {
             const failure = error ?? (latestOperation && operationFailure(latestOperation));
+
             if (failure) {
                 setText('');
+                // Empty provider explanations must retain the failure message.
+                // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
                 setNotice(failure.conflictDetails?.explanation || failure.message);
+
                 return;
             }
         }
+
         const consent =
             !retry && !editingRequest && !removeConditionId && !busy && !running && !preparing
                 ? settingConsentReply(currentDetail, message, localDirty, declinedSettingCandidates.current)
@@ -1475,6 +1518,7 @@ export default function AiConversationSidebar({
                     },
                 ]);
                 await execute('GENERATE', 'EMPTY_ONLY', undefined, undefined, undefined, false, message);
+
                 return;
             }
 
@@ -1572,7 +1616,9 @@ export default function AiConversationSidebar({
                             ? requestTextForTurn(current, priorPlan)
                             : '';
                     const marker = priorPlan?.semanticPlan?.state === 'NEEDS_CLARIFICATION' ? '추가 답변' : '추가 요청';
+
                     if (followup && executionQuestion(current)?.id !== followup.id) throw new AiConversationInputError('staleRequest');
+
                     const interpretedText = followup
                         ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
                         : original && message !== original
@@ -1669,7 +1715,6 @@ export default function AiConversationSidebar({
                     }
 
                     const failed = interpreted.semanticPlan?.state === 'FAILED';
-
                     const canRetry = failed && interpreted.semanticPlan && semanticRecovery(interpreted.semanticPlan) === 'retry';
 
                     if (!removeConditionId && !retry) setText(failed && !canRetry ? request : '');
@@ -2117,6 +2162,7 @@ export default function AiConversationSidebar({
             !open ||
             preparing ||
             !adjustEnabled ||
+            !chatAdjustmentAllowed ||
             isAutofillBlocked ||
             localDirty ||
             editingRequest
@@ -2143,7 +2189,19 @@ export default function AiConversationSidebar({
 
         automaticAttempts.current.add(key);
         void execute('ADJUST', undefined, turn.interpretationId);
-    }, [intentFirstEnabled, detail, busy, running, open, preparing, adjustEnabled, isAutofillBlocked, localDirty, editingRequest]);
+    }, [
+        intentFirstEnabled,
+        detail,
+        busy,
+        running,
+        open,
+        preparing,
+        adjustEnabled,
+        chatAdjustmentAllowed,
+        isAutofillBlocked,
+        localDirty,
+        editingRequest,
+    ]);
 
     useEffect(() => {
         if (!detail || busy || !open || preparing || generationRequest <= lastGeneration.current) return;
@@ -2285,6 +2343,7 @@ export default function AiConversationSidebar({
           )
         : undefined;
     const answeringClarification = !editingRequest && (Boolean(pendingQuestion) || Boolean(clarificationTurn));
+    const chatInputAllowed = chatAdjustmentAllowed || canContinueGeneration(detail);
     const question = clarificationQuestion(pendingQuestion, clarificationTurn?.semanticPlan?.summary);
     const composerPlaceholder = answeringClarification
         ? question
@@ -2337,6 +2396,7 @@ export default function AiConversationSidebar({
         awaitingAdjustment ||
         preparing ||
         !detail ||
+        !chatInputAllowed ||
         showScheduleChoice ||
         entryChoice === 'regenerate' ||
         (reviewingPlan &&
@@ -2483,7 +2543,7 @@ export default function AiConversationSidebar({
 
         if (isAutofillBlocked) return;
 
-        if (choice === 'modify' && !adjustEnabled) return;
+        if (choice === 'modify' && (!adjustEnabled || !chatAdjustmentAllowed)) return;
 
         const regenerateWithCurrentConditions = choice === 'regenerate' && showScheduleChoice;
 
@@ -2615,14 +2675,19 @@ export default function AiConversationSidebar({
     };
     const retryFailedAdjustment = async (current: TConversationDetail, failure: TConversationOperation, turn: TConversationTurn) => {
         const plan = turn.semanticPlan;
+
         if (!plan) {
             void prepareAndAdjust(turn);
+
             return;
         }
+
         if (!intentFirstEnabled || plan.authoringContractVersion !== INTENT_FIRST_CONTRACT || !isRetryableAdjustmentOperation(failure)) {
             void confirmAndAdjust(turn);
+
             return;
         }
+
         if (
             !localDirty &&
             isConversationSuggestionCurrent(current, failure) &&
@@ -2631,20 +2696,27 @@ export default function AiConversationSidebar({
         ) {
             try {
                 await execute('ADJUST', undefined, turn.interpretationId ?? undefined, undefined, undefined, false, undefined, failure);
+
                 return;
             } catch (cause) {
                 if ((cause as {serverCode?: string}).serverCode !== 'SCHEDULE_RETRY_INPUT_CHANGED') {
                     if (mounted.current) setError(aiConversationFailure(cause));
+
                     return;
                 }
             }
         }
+
         const original = requestTextForAdjustmentRetry(current, turn);
+
         if (original && original.length <= MAX_REQUEST_LENGTH)
             void interpret(original, turn.interpretationId ?? undefined, {retry: true, reviewBeforeExecution: true});
         else reviewRequest(turn);
     };
     const renderTurn = (turn: TConversationTurn) => {
+        const chatTurnAllowed =
+            chatAdjustmentAllowed || Boolean(turn.semanticPlan?.generationIntent ?? turn.interpretation?.generationIntent);
+
         if (turn.type === 'SEGMENT_START')
             return (
                 <div role="separator" className="my-5 flex items-center gap-3 text-xs text-[#667085]">
@@ -2739,7 +2811,13 @@ export default function AiConversationSidebar({
                             }
                             current={currentRequest}
                             disabled={
-                                busy || running || awaitingAdjustment || Boolean(editingRequest) || !adjustEnabled || isAutofillBlocked
+                                busy ||
+                                running ||
+                                awaitingAdjustment ||
+                                Boolean(editingRequest) ||
+                                !adjustEnabled ||
+                                !chatTurnAllowed ||
+                                isAutofillBlocked
                             }
                             applied={Boolean(applied)}
                             stale={!detail || !isConversationConfirmationCurrent(detail, turn, localDirty)}
@@ -2811,6 +2889,7 @@ export default function AiConversationSidebar({
                                         awaitingAdjustment ||
                                         localDirty ||
                                         !adjustEnabled ||
+                                        !chatTurnAllowed ||
                                         Boolean(turn.interpretation.unmapped?.length)
                                     }
                                     copy={copy}
@@ -2844,7 +2923,7 @@ export default function AiConversationSidebar({
                     <div className="mt-3">
                         <AiAdjustApplyChoices
                             disabled={busy || running || awaitingAdjustment || preparing}
-                            applyDisabled={!canConfirm || !adjustEnabled || isAutofillBlocked}
+                            applyDisabled={!canConfirm || !adjustEnabled || !chatTurnAllowed || isAutofillBlocked}
                             onApply={() => void prepareAndAdjust(turn)}
                             onRevise={() => {
                                 setEntryChoice('modify');
@@ -3103,7 +3182,9 @@ export default function AiConversationSidebar({
                                                                         attached
                                                                         generationCompleted={isResultApplied(event.operation)}
                                                                         disabled={busy || running}
-                                                                        modifyDisabled={!adjustEnabled || isAutofillBlocked}
+                                                                        modifyDisabled={
+                                                                            !adjustEnabled || !chatAdjustmentAllowed || isAutofillBlocked
+                                                                        }
                                                                         onChoose={chooseNextAction}
                                                                     />
                                                                 ) : undefined
@@ -3254,7 +3335,9 @@ export default function AiConversationSidebar({
                                                                                           item.interpretationId ===
                                                                                               event.operation.interpretationId,
                                                                                   );
+
                                                                                   if (!turn?.semanticPlan) return;
+
                                                                                   if (
                                                                                       hasCurrentIntentFirstExecutionWindow(
                                                                                           turn.semanticPlan,
@@ -3263,6 +3346,7 @@ export default function AiConversationSidebar({
                                                                                       void confirmAndAdjust(turn);
                                                                                   else {
                                                                                       const original = requestTextForTurn(detail, turn);
+
                                                                                       if (original)
                                                                                           void interpret(
                                                                                               original,
@@ -3270,8 +3354,10 @@ export default function AiConversationSidebar({
                                                                                           );
                                                                                       else editRequest(turn);
                                                                                   }
+
                                                                                   return;
                                                                               }
+
                                                                               if (onPrepareGeneration) onPrepareGeneration();
                                                                               else setRebuild(true);
                                                                           } else {
@@ -3288,7 +3374,8 @@ export default function AiConversationSidebar({
                                                                     : undefined
                                                             }
                                                             onRevise={
-                                                                adjustEnabled
+                                                                adjustEnabled &&
+                                                                (chatAdjustmentAllowed || event.operation.operationType === 'GENERATE')
                                                                     ? () => {
                                                                           setDismissedFailureId(event.operation.operationId);
                                                                           setEntryChoice('modify');
@@ -3570,98 +3657,108 @@ export default function AiConversationSidebar({
                                 />
                             </AssistantMessage>
                         )}
-                        {error && (
-                            <AiFailureMessage
-                                observation={error.observation}
-                                message={conversationLoadFailure && error.message === t('aiAdjust.failed') ? '' : error.message}
-                                title={conversationLoadFailure ? t('aiConversationSidebar.conversationLoadFailed') : error.title}
-                            >
-                                {conflictedDraft.current?.base.conversation.conversationId === detail?.conversation.conversationId &&
-                                    conflictedDraft.current?.latest && (
+                        {error?.commercialReason ? (
+                            <AiUpgradeNotice
+                                wardId={wardId}
+                                reason={error.commercialReason}
+                                beforeRegister={beforeTrialRegister}
+                                onEditManually={onClose}
+                                fallback={<AiFailureMessage observation={error.observation} message={error.message} title={error.title} />}
+                            />
+                        ) : (
+                            error && (
+                                <AiFailureMessage
+                                    observation={error.observation}
+                                    message={conversationLoadFailure && error.message === t('aiAdjust.failed') ? '' : error.message}
+                                    title={conversationLoadFailure ? t('aiConversationSidebar.conversationLoadFailed') : error.title}
+                                >
+                                    {conflictedDraft.current?.base.conversation.conversationId === detail?.conversation.conversationId &&
+                                        conflictedDraft.current?.latest && (
+                                            <button
+                                                type="button"
+                                                className={recoveryButtonClass}
+                                                disabled={busy}
+                                                onClick={(event) => {
+                                                    const latest = conflictedDraft.current?.latest;
+
+                                                    if (latest)
+                                                        setPreview({version: latest, returnFocusTo: event.currentTarget, readOnly: true});
+                                                }}
+                                            >
+                                                {t('aiAdjust.localError.viewSavedDraft')}
+                                            </button>
+                                        )}
+                                    {error.unsentOperation && (
+                                        <div className="flex flex-wrap gap-2">
+                                            {error.canRetryGeneration && (
+                                                <button
+                                                    type="button"
+                                                    className={buttonClass}
+                                                    disabled={conditionsDisabled || isAutofillBlocked}
+                                                    onClick={() =>
+                                                        void execute('GENERATE', 'EMPTY_ONLY', undefined, undefined, undefined, true)
+                                                    }
+                                                >
+                                                    {t('aiConversationSidebar.retryCurrentSchedule')}
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                className={buttonClass}
+                                                disabled={conditionsDisabled}
+                                                onClick={reviseUnsentRequest}
+                                            >
+                                                {t(
+                                                    error.unsentOperation === 'ADJUST'
+                                                        ? 'aiConversationSidebar.adjustCurrentSchedule'
+                                                        : 'aiConversationSidebar.reviseUnsentRequest',
+                                                )}
+                                            </button>
+                                            <button type="button" className={buttonClass} disabled={busy || running} onClick={onClose}>
+                                                {t('aiConversationSidebar.editScheduleDirectly')}
+                                            </button>
+                                        </div>
+                                    )}
+                                    {error.recovery === 'revise' && !error.unsentOperation && (
+                                        <div className="flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                className={buttonClass}
+                                                disabled={busy || running}
+                                                onClick={() => {
+                                                    setError(null);
+                                                    setEntryChoice('modify');
+                                                    recoveryComposerFocus.current = true;
+                                                }}
+                                            >
+                                                {t('aiConversationSidebar.reviseUnsentRequest')}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={buttonClass}
+                                                disabled={busy || running}
+                                                onClick={() => chooseNextAction('edit')}
+                                            >
+                                                {t('aiConversationSidebar.editScheduleDirectly')}
+                                            </button>
+                                        </div>
+                                    )}
+                                    {!error.blocked && error.checkOutcome !== false && (
                                         <button
                                             type="button"
                                             className={recoveryButtonClass}
                                             disabled={busy}
-                                            onClick={(event) => {
-                                                const latest = conflictedDraft.current?.latest;
-
-                                                if (latest)
-                                                    setPreview({version: latest, returnFocusTo: event.currentTarget, readOnly: true});
-                                            }}
-                                        >
-                                            {t('aiAdjust.localError.viewSavedDraft')}
-                                        </button>
-                                    )}
-                                {error.unsentOperation && (
-                                    <div className="flex flex-wrap gap-2">
-                                        {error.canRetryGeneration && (
-                                            <button
-                                                type="button"
-                                                className={buttonClass}
-                                                disabled={conditionsDisabled || isAutofillBlocked}
-                                                onClick={() =>
-                                                    void execute('GENERATE', 'EMPTY_ONLY', undefined, undefined, undefined, true)
-                                                }
-                                            >
-                                                {t('aiConversationSidebar.retryCurrentSchedule')}
-                                            </button>
-                                        )}
-                                        <button
-                                            type="button"
-                                            className={buttonClass}
-                                            disabled={conditionsDisabled}
-                                            onClick={reviseUnsentRequest}
+                                            onClick={() => void retryPending()}
                                         >
                                             {t(
-                                                error.unsentOperation === 'ADJUST'
-                                                    ? 'aiConversationSidebar.adjustCurrentSchedule'
-                                                    : 'aiConversationSidebar.reviseUnsentRequest',
+                                                conversationLoadFailure
+                                                    ? 'aiConversationSidebar.reloadConversation'
+                                                    : 'aiConversationSidebar.checkExecutionHistory',
                                             )}
                                         </button>
-                                        <button type="button" className={buttonClass} disabled={busy || running} onClick={onClose}>
-                                            {t('aiConversationSidebar.editScheduleDirectly')}
-                                        </button>
-                                    </div>
-                                )}
-                                {error.recovery === 'revise' && !error.unsentOperation && (
-                                    <div className="flex flex-wrap gap-2">
-                                        <button
-                                            type="button"
-                                            className={buttonClass}
-                                            disabled={busy || running}
-                                            onClick={() => {
-                                                setError(null);
-                                                setEntryChoice('modify');
-                                                recoveryComposerFocus.current = true;
-                                            }}
-                                        >
-                                            {t('aiConversationSidebar.reviseUnsentRequest')}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className={buttonClass}
-                                            disabled={busy || running}
-                                            onClick={() => chooseNextAction('edit')}
-                                        >
-                                            {t('aiConversationSidebar.editScheduleDirectly')}
-                                        </button>
-                                    </div>
-                                )}
-                                {!error.blocked && error.checkOutcome !== false && (
-                                    <button
-                                        type="button"
-                                        className={recoveryButtonClass}
-                                        disabled={busy}
-                                        onClick={() => void retryPending()}
-                                    >
-                                        {t(
-                                            conversationLoadFailure
-                                                ? 'aiConversationSidebar.reloadConversation'
-                                                : 'aiConversationSidebar.checkExecutionHistory',
-                                        )}
-                                    </button>
-                                )}
-                            </AiFailureMessage>
+                                    )}
+                                </AiFailureMessage>
+                            )
                         )}
                     </AiChatScroll>
                     {selectedSuggestion && (
@@ -3717,6 +3814,7 @@ export default function AiConversationSidebar({
                                 hideIntro
                                 inComposer
                                 offerScheduleChoices={showScheduleChoice}
+                                modifyDisabled={!adjustEnabled || !chatAdjustmentAllowed}
                                 disabled={isAutofillBlocked || Boolean(text.trim())}
                                 onChoose={chooseNextAction}
                             />
@@ -3746,6 +3844,22 @@ export default function AiConversationSidebar({
                             >
                                 {t('aiConversationSidebar.openSavedBranch')}
                             </button>
+                        )}
+                        {!chatAdjustmentAllowed && !preparing && !chatInputAllowed && !error?.commercialReason && (
+                            <AiUpgradeNotice
+                                wardId={wardId}
+                                reason="chat-adjust"
+                                beforeRegister={beforeTrialRegister}
+                                onEditManually={onClose}
+                                fallback={
+                                    <div role="note" className="space-y-2 px-1 text-sm leading-6 text-[#596579]">
+                                        <p>{chatAdjustmentNotice}</p>
+                                        <a className="font-medium text-main-1 underline" href={wardBillingPath(wardId)}>
+                                            {(i18n.resolvedLanguage ?? i18n.language).startsWith('ko') ? '요금제 보기' : 'View plans'}
+                                        </a>
+                                    </div>
+                                }
+                            />
                         )}
                         <div
                             className={composerHidden ? 'hidden' : requestExamples.length > 0 ? 'space-y-[16px]' : 'space-y-[8px]'}

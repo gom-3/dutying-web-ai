@@ -54,3 +54,28 @@ it('uses a new entitlement cache entry when an individual restriction changes', 
     expect(result.current.data?.capacity.overLimit).toBe(false);
     expect(result.current.data?.restrictionStates?.BOARD_CREATE).toBe(false);
 });
+
+it('loads explicitly enabled monthly Free/chat capabilities without enabling unrelated plan quotas', () => {
+    let freeMonthlyAiEnabled = true;
+
+    const cached = {plan: 'FREE', usage: []};
+
+    query.mockImplementation((options: {queryKey: unknown[]}) =>
+        options.queryKey.includes('context')
+            ? {data: {enabled: true, enforcementEnabled: false, freeMonthlyAiEnabled, scopes: []}}
+            : {data: cached},
+    );
+
+    const {result, rerender} = renderHook(() => useWardEntitlement());
+
+    expect(query.mock.calls[1][0].enabled).toBe(true);
+    expect(result.current.data).toBe(cached);
+
+    const key = query.mock.calls[1][0].queryKey;
+
+    freeMonthlyAiEnabled = false;
+    rerender();
+    expect(query.mock.calls[3][0].enabled).toBe(false);
+    expect(query.mock.calls[3][0].queryKey).not.toEqual(key);
+    expect(result.current.data).toBeUndefined();
+});

@@ -43,6 +43,8 @@ export type AccessContext = {
     /** Absent on older servers that require email verification before card registration. */
     cardRegistrationVersion?: number;
     enforcementEnabled?: boolean;
+    /** Independently advertised Free monthly/chat policy; absent on older servers. */
+    freeMonthlyAiEnabled?: boolean;
     configurationReady?: boolean;
     restrictionStates?: Partial<
         Record<
@@ -111,6 +113,7 @@ export type Policy = {
     setupExtra: number;
 };
 export type Entitlement = {
+    freeMonthlyAiEnabled?: boolean;
     configurationReady?: boolean;
     readinessCode?: string;
     restrictionStates?: AccessContext['restrictionStates'];
@@ -340,9 +343,13 @@ export function useWardEntitlement() {
     const wardId = useAuthStore((s) => s.wardId);
     const accountId = useAuthStore((s) => s.accountId);
     const context = useCommercialContext();
-    const enforcementEnabled = !!wardId && isPlanEnforcementEnabled(context.data);
+    const enforcementEnabled = !!wardId && (isPlanEnforcementEnabled(context.data) || context.data?.freeMonthlyAiEnabled === true);
     const query = useQuery({
-        queryKey: [...commercialQueryKey(accountId, 'WARD', wardId, 'entitlements'), context.data?.restrictionStates ?? null],
+        queryKey: [
+            ...commercialQueryKey(accountId, 'WARD', wardId, 'entitlements'),
+            context.data?.restrictionStates ?? null,
+            ...(context.data?.freeMonthlyAiEnabled === undefined ? [] : [context.data.freeMonthlyAiEnabled]),
+        ],
         queryFn: () => commercialGet<Entitlement>(`/scopes/WARD/${wardId}/entitlements`),
         enabled: enforcementEnabled,
         staleTime: 5_000,

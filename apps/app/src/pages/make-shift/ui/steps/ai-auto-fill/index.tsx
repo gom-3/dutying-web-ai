@@ -15,9 +15,11 @@ import {useAnnualLeaveSchedule} from '@/features/annual-leave/queries';
 import {useAnnualLeaveScheduleColumns} from '@/features/annual-leave/schedule-columns';
 import useAuth from '@/features/auth';
 import useAuthStore from '@/features/auth/model/store';
-import {commercialGet} from '@/features/commercial/api';
+import {aiChatAdjustmentNotice, isAiChatAdjustmentAllowed} from '@/features/commercial/ai-chat-adjustment';
+import {commercialGet, useWardEntitlement} from '@/features/commercial/api';
 import {batchCellsForReview, type CommercialBatchResult} from '@/features/commercial/batch-result';
 import {AiPlanNotice} from '@/features/commercial/entry';
+import {TrialRegistrationContext} from '@/features/commercial/trial-registration-context';
 import {
     buildSaveSnapshotDTO,
     buildValidateSnapshotDTO,
@@ -40,6 +42,7 @@ import {WorkKeyInput} from '@/features/shift-editor/ui/work-key-input';
 import i18n from '@/i18n';
 import {useScheduleDisplay} from '@/pages/make-shift/model/use-schedule-display';
 import {useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
+import {AiUpgradeNotice} from '@/pages/workspace/ai-upgrade-notice';
 import {isScheduleRosterChangedApiError} from '@/shared/api/error';
 import WardAPI from '@/shared/api/ward';
 import purpleWarnIcon from '@/shared/assets/images/purple-warn-icon.webp?inline';
@@ -70,6 +73,7 @@ import {sortScheduleByTeamNurseOrder} from '../../../model/nurse-order-sync';
 import {syncNextMonthRestCarryOver} from '../../../model/rest-carry-over';
 import {useRestTargetAdjustment} from '../../../model/rest-target-adjustment';
 import {calculateRestCheckByShiftNurse} from '../../../model/rest-target-days';
+import {saveTemporarySnapshot} from '../../../model/save-temporary-snapshot';
 import {readScheduleChat, scheduleChatKey, scheduleChatOwner, writeScheduleChat} from '../../../model/schedule-chat-cache';
 import {lastAppliedScheduleObservation, reportScheduleJourney, scheduleJourneyId} from '../../../model/schedule-journey';
 import {
@@ -79,7 +83,6 @@ import {
     type TInterpretCardItem,
     toInterpretCells,
 } from '../../../model/schedule-month-requests';
-import {saveTemporarySnapshot} from '../../../model/save-temporary-snapshot';
 import {useSchedulePublishSuccessStore} from '../../../model/schedule-publish-success-store';
 import {observeScheduleRequest} from '../../../model/schedule-telemetry';
 import {useMakeShiftNurseOrder} from '../../../model/use-make-shift-nurse-order';
@@ -323,6 +326,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const [loadingBatch, setLoadingBatch] = useState(false);
     const {t} = useTypedTranslation();
     const language = i18n.resolvedLanguage ?? i18n.language;
+    const entitlement = useWardEntitlement();
+    const chatAdjustmentAllowed = isAiChatAdjustmentAllowed(entitlement.data);
+    const chatAdjustmentNotice = aiChatAdjustmentNotice(language?.startsWith('ko') !== false);
     const queryClient = useQueryClient();
     const {
         state: {wardId},
@@ -345,6 +351,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const completionStorageKey =
         wardId != null && currentShiftTeamId != null ? autofillCompletionKey(accountId, wardId, currentShiftTeamId, year, month) : null;
     const commands = useShiftEditorCommands();
+    const trialNavigationAllowed = useRef(false);
     const editorDoc = useShiftEditorStore((s) => s.doc);
     const selection = useShiftEditorStore((s) => s.selection);
     const history = useShiftEditorStore((s) => s.history);
@@ -973,6 +980,47 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         return () => resetExitGuard();
     }, [hasUnsavedEditableChanges, isAiGenerating, resetExitGuard, setExitGuard]);
 
+    const prepareTrialRegistration = useCallback(() => {
+        const current = useMakeShiftStore.getState();
+        const actor = useAuthStore.getState();
+
+        if (isAiGenerating || isRequestBusy || isHydratingEditor || !isCurrentShiftTeamReady)
+            throw new Error(t('aiAdjust.localError.loading'));
+
+        if (
+            actor.accountId !== accountId ||
+            actor.wardId !== wardId ||
+            current.currentShiftTeamId !== currentShiftTeamId ||
+            current.year !== year ||
+            current.month !== month
+        )
+            throw new Error(t('aiAdjust.stale'));
+
+        try {
+            commands.persistImmediate();
+        } catch {
+            throw new Error(t('page.plusBilling.aiUpgrade.preserveFailed'));
+        }
+
+        trialNavigationAllowed.current = true;
+
+        return () => {
+            trialNavigationAllowed.current = false;
+        };
+    }, [
+        accountId,
+        commands,
+        currentShiftTeamId,
+        isAiGenerating,
+        isCurrentShiftTeamReady,
+        isHydratingEditor,
+        isRequestBusy,
+        month,
+        t,
+        wardId,
+        year,
+    ]);
+
     useEffect(() => {
         if (!hasUnsavedEditableChanges && !isAiGenerating) return;
 
@@ -980,6 +1028,12 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             ? t('page.makeShift.aiRefill.exitGuard.aiGeneratingMessage')
             : t('page.makeShift.aiRefill.exitGuard.unsavedMessage');
         const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+            if (trialNavigationAllowed.current) {
+                trialNavigationAllowed.current = false;
+
+                return;
+            }
+
             event.preventDefault();
             event.returnValue = message;
 
@@ -1009,6 +1063,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         if (!isCurrentShiftTeamReady || !wardId || !currentShiftTeamId || !orderedShift) return;
 
         const progressToastId = 'make-shift-snapshot-save-progress';
+
         if (hasScheduleScopeShape(orderedShift) && !isDutyDocInScheduleScope(docToSave, orderedShift, year, month)) return;
 
         toast.loading(t('page.makeShift.aiRefill.savingSnapshot'), {id: progressToastId});
@@ -1027,7 +1082,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
         prependSnapshotToListCache(queryClient, wardId, currentShiftTeamId, year, month, saved);
         invalidateSnapshots(wardId, currentShiftTeamId, year, month);
+
         const current = currentAiContextRef.current;
+
         if (
             current.wardId === wardId &&
             current.shiftTeamId === currentShiftTeamId &&
@@ -1037,9 +1094,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         ) {
             markEditableDocSaved(docToSave);
         }
+
         toast.success(t('page.makeShift.aiRefill.saveSnapshotSuccess'), {id: progressToastId});
     };
-
     const publishCurrentSchedule = async (snapshots: TSnapshotSummaryDto[]) => {
         if (!isCurrentShiftTeamReady || !wardId || !currentShiftTeamId || !orderedShift) return;
 
@@ -1217,6 +1274,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
         const docToSave = useShiftEditorStore.getState().doc;
         const context = currentAiContextRef.current;
+
         savingSnapshotRef.current = true;
         setIsSavingSnapshot(true);
 
@@ -1230,6 +1288,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             );
 
             const current = currentAiContextRef.current;
+
             if (
                 current.wardId !== context.wardId ||
                 current.shiftTeamId !== context.shiftTeamId ||
@@ -1901,6 +1960,8 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         void disableMonthRequests([request], readyContext);
     };
     const interpretAdjustText = async (text: string) => {
+        if (!chatAdjustmentAllowed) throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+
         if (wardId == null || currentShiftTeamId == null) throw new Error(t('aiAdjust.failed'));
 
         const seq = ++interpretSeqRef.current;
@@ -2500,6 +2561,12 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     };
     const prepareAdjustment = (kind: 'generation' | 'adjustment' = 'adjustment') =>
         new Promise<void>((resolve, reject) => {
+            if (kind === 'adjustment' && !chatAdjustmentAllowed) {
+                reject(Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'}));
+
+                return;
+            }
+
             if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) {
                 reject(new Error(t('aiAdjust.allFixed')));
 
@@ -2938,8 +3005,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             handleConfirm();
         },
     };
-
-    return (
+    const editor = (
         <div id="make_ai_autofill_step" className="ai-autofill-root flex w-full min-w-0">
             <div
                 className="ai-autofill-root__main flex min-w-0 flex-1 flex-col gap-3 pt-3 outline-none"
@@ -2966,7 +3032,20 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                         }
                     />
                 )}
-                <AiPlanNotice hasResult={hasCompletedAiFill} />
+                <AiPlanNotice
+                    hasResult={hasCompletedAiFill}
+                    showUpgrade={!isConversationOpen}
+                    renderUpgrade={(reason) =>
+                        wardId ? (
+                            <AiUpgradeNotice
+                                wardId={wardId}
+                                reason={reason}
+                                beforeRegister={prepareTrialRegistration}
+                                onEditManually={() => setIsAdjustDialogOpen(false)}
+                            />
+                        ) : null
+                    }
+                />
                 {conversationEnabled && isAiExecutionDismissed && !isConversationOpen && (aiExecution !== null || isAiGenerating) && (
                     <AiExecutionDock
                         execution={aiExecution}
@@ -3195,6 +3274,8 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     month={month}
                     shift={orderedShift}
                     adjustEnabled={isAdjustEnabled}
+                    chatAdjustmentAllowed={chatAdjustmentAllowed}
+                    beforeTrialRegister={prepareTrialRegistration}
                     generationRequest={conversationGenerationRequest}
                     rebuildRequest={0}
                     generationFillPolicy="REBUILD_UNLOCKED"
@@ -3303,7 +3384,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     onDismissFailure={() => setGenerationFailure(null)}
                     disabled={isAiGenerating || isCarryingOver || disablingRequestId !== null || isAutofillBlocked}
                     conditionsDisabled={isAiGenerating || isCarryingOver || disablingRequestId !== null}
-                    modifyDisabled={!isAdjustEnabled}
+                    modifyDisabled={!isAdjustEnabled || !chatAdjustmentAllowed}
                     textInputRef={adjustTextInputRef}
                     onPickExample={(sentence) => adjustTextInputRef.current?.fill(sentence)}
                     onRequestBusyChange={setIsRequestBusy}
@@ -3465,4 +3546,6 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             ) : null}
         </div>
     );
+
+    return <TrialRegistrationContext.Provider value={prepareTrialRegistration}>{editor}</TrialRegistrationContext.Provider>;
 }

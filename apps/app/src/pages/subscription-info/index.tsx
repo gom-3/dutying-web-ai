@@ -22,6 +22,7 @@ export type TPublicOffer = {
     termsVersion: string;
     priceVersion: string;
     ready: boolean;
+    trial?: {enabled: boolean; months: 3; termsVersion: string};
 };
 type TUnavailableOffer = {ready: false; code: 'COMMERCIAL_NOT_ENABLED' | 'POLICY_NOT_CONFIGURED'};
 
@@ -40,7 +41,14 @@ function isPublicOffer(value: Record<string, unknown>): value is TPublicOffer {
         typeof value.termsVersion === 'string' &&
         value.termsVersion.length > 0 &&
         typeof value.priceVersion === 'string' &&
-        value.priceVersion.length > 0
+        value.priceVersion.length > 0 &&
+        (value.trial === undefined ||
+            (!!value.trial &&
+                typeof value.trial === 'object' &&
+                typeof (value.trial as Record<string, unknown>).enabled === 'boolean' &&
+                (value.trial as Record<string, unknown>).months === 3 &&
+                typeof (value.trial as Record<string, unknown>).termsVersion === 'string' &&
+                !!(value.trial as Record<string, unknown>).termsVersion))
     );
 }
 
@@ -77,6 +85,7 @@ export function SubscriptionConditions() {
             <p>{t('page.plusBilling.policy.includedUsage')}</p>
             <p>{t('page.plusBilling.policy.changedPriceConsent')}</p>
             <h2>{t('page.plusBilling.policy.cancellationTitle')}</h2>
+            <p>{t('page.plusBilling.trial.policyTerms')}</p>
             <p>{t('page.plusBilling.policy.cancelRenewal')}</p>
             <p>{t('page.plusBilling.policy.paymentFailure')}</p>
             <p>{t('page.plusBilling.policy.trialConsentAndData')}</p>
@@ -106,6 +115,7 @@ export function RefundConditions() {
     );
 }
 export default function SubscriptionInfoPage() {
+    const {t} = useTranslation();
     const {pathname} = useLocation();
     const refund = pathname === '/refund';
     const terms = pathname === '/subscription-terms';
@@ -182,6 +192,7 @@ export default function SubscriptionInfoPage() {
                                 <p className="eyebrow">1개 병동 · Plus</p>
                                 <h2>월 {won(p.baseGross)}</h2>
                                 <p>부가세 포함 · 1개월마다 자동결제</p>
+                                {p.trial?.enabled ? <p>{t('page.plusBilling.trial.publicOfferLine')}</p> : null}
                                 <ul>
                                     <li>기본 편성 인원 {p.includedStaff}명</li>
                                     <li>OWNER 포함 관리자 {p.adminSeats}명</li>

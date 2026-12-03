@@ -1,5 +1,6 @@
 import {useId} from 'react';
 import {Link} from 'react-router';
+import {isAiChatAdjustmentAllowed} from '@/features/commercial/ai-chat-adjustment';
 import {aiFillUsage} from '@/features/commercial/ai-fill-usage';
 import {scopePath, type Entitlement, type Scope} from '@/features/commercial/api';
 import {useCopy} from './workspace-ui';
@@ -25,6 +26,7 @@ export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitle
     const staffTitleId = useId();
     const adminsTitleId = useId();
     const usage = aiFillUsage(e);
+    const chatAdjustmentAllowed = isAiChatAdjustmentAllowed(e);
     const aiUnlimited = usage?.enforced === false;
     const aiEmpty = !!usage && !aiUnlimited && usage.remaining === 0;
     const staffUnlimited = e.restrictionStates?.STAFF_CAPACITY === false;
@@ -155,9 +157,7 @@ export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitle
                                         <small>
                                             {lot.expiresAt
                                                 ? `${date(lot.expiresAt)} (KST) ${t('만료', 'expires')}`
-                                                : scope.type === 'WARD'
-                                                  ? t('최초 제공 · 만료 없음', 'Lifetime allocation · No expiration')
-                                                  : t('만료 없음', 'No expiration')}
+                                                : t('만료 없음', 'No expiration')}
                                         </small>
                                     </div>
                                     <strong>
@@ -169,12 +169,17 @@ export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitle
                         </ul>
                     ) : null}
                     <p className="usage-overview__allowance-note">
-                        {scope.type === 'WARD'
+                        {scope.type === 'WARD' && !chatAdjustmentAllowed
                             ? t(
-                                  '채우기·수정 요청은 같은 횟수를 사용해요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
-                                  'Filling and revisions share one allowance. No applicable result or a confirmed failure does not consume a use.',
+                                  '자동 채우기는 매월 제공돼요. 채팅 AI 조절은 현재 요금제에 포함되지 않아요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
+                                  'Automatic fill is included each month. Chat AI adjustments are not included in this plan. No applicable result or a confirmed failure does not consume a use.',
                               )
-                            : t('편성 인원·AI 횟수는 연결된 병동이 함께 사용해요.', 'Linked wards share staff capacity and AI uses.')}
+                            : scope.type === 'WARD'
+                              ? t(
+                                    '채우기·수정 요청은 같은 횟수를 사용해요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
+                                    'Filling and revisions share one allowance. No applicable result or a confirmed failure does not consume a use.',
+                                )
+                              : t('편성 인원·AI 횟수는 연결된 병동이 함께 사용해요.', 'Linked wards share staff capacity and AI uses.')}
                     </p>
                     {staffOverLimit ? (
                         <p className="usage-overview__allowance-note">

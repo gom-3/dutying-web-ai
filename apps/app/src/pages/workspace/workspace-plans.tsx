@@ -60,7 +60,7 @@ function PlanCard({policy, displayName}: {policy: Policy; displayName?: string})
     const t = useCopy();
     const hospital = policy.plan === 'HOSPITAL';
     const free = policy.plan === 'FREE';
-    const period = free ? t('처음 한 번 제공', 'Granted once') : t('매월 제공', 'Included each month');
+    const period = t('매월 제공', 'Included each month');
     const purpose = hospital
         ? t('여러 병동을 병원 단위로 함께 관리', 'Manage multiple wards together')
         : free
@@ -154,6 +154,10 @@ function PlanComparison({plans}: {plans: TConfiguredPlan[]}) {
                                     {quantity(p.adminSeats, t)}
                                     {t('명', ' accounts')}
                                 </dd>
+                            </div>
+                            <div>
+                                <dt>{t('채팅 AI 조절', 'Chat AI adjustments')}</dt>
+                                <dd>{p.features?.AI_CHAT_ADJUST !== false ? t('포함', 'Included') : t('미포함', 'Not included')}</dd>
                             </div>
                             <div>
                                 <dt>{t('새 신청 작성', 'Create requests')}</dt>
