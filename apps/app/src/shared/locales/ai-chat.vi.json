@@ -80,6 +80,8 @@
             "requestedStaffingFixedExactShortfall": "{{date}} · {{shift}}: Nếu giữ nguyên các ca đã cố định, chỉ có thể xếp tối đa {{maximum}} người trong nhóm được chỉ định, không đủ đúng {{minimum}} người như yêu cầu. Bạn muốn điều chỉnh số người cần xếp trong ngày này thế nào?",
             "monthlyShiftBoundsConflict": "Trong cùng một tháng, không thể vừa xếp ít nhất {{minimum}} ca vừa xếp tối đa {{maximum}} ca. Bạn muốn thay đổi giới hạn nào?",
             "scopedMonthlyRestTargetConflict": "{{name}}: Nếu giữ nguyên ca ngoài phạm vi yêu cầu, chỉ có thể xếp tối đa {{available}} ngày nghỉ, trong khi cần ít nhất {{minimum}} ngày. Bạn muốn mở rộng phạm vi chỉnh sửa hay sửa mục tiêu ngày nghỉ hằng tháng?",
+            "shiftCapacity": "Tháng này cần {{required}} ca {{shift}}. Điều kiện hiện tại cho phép tối đa {{maximum}} ca, còn thiếu {{gap}} ca.",
+            "nightCapacity": "Theo điều kiện hiện tại, {{name}} cần làm {{required}} ca đêm. Nếu giới hạn {{run}} đêm liên tiếp thì chỉ xếp được tối đa {{maximum}} ca.",
             "monthlyRestTargetConflict": "{{name}}: Nếu giữ các ca đã cố định, tháng này chỉ có thể bố trí tối đa {{available}} ngày nghỉ, trong khi yêu cầu ít nhất {{minimum}} ngày. Hãy kiểm tra mục tiêu ngày nghỉ và các ca cố định.",
             "monthlyRestTargetStaffingShortfall": "Nếu {{groupCount}} điều dưỡng trong nhóm giữ mục tiêu nghỉ hằng tháng, họ có thể làm tối đa {{maximum}} ca. Cần ít nhất {{required}} ca để đáp ứng yêu cầu nhân sự, còn thiếu {{shortage}} ca."
         },

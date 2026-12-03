@@ -6,6 +6,7 @@ import {
     isPlainAutofillCommand,
     mergeAdjustPatch,
     prepareAdjustDoc,
+    rosterConversationInquiry,
 } from '../ai-adjust-conversation';
 
 const doc: TDutyDoc = {
@@ -97,4 +98,24 @@ describe('explicit replies to the missing-input question', () => {
     ])('keeps %s in interpretation', (reply) => {
         expect(isEmptyOnlyFillCommand(reply)).toBe(false);
     });
+});
+
+describe('roster conversation inquiries', () => {
+    it.each([
+        ['어떤 조건때문에 채우기 못하는지 알려죠', 'explanation'],
+        ['왜 근무표가 수정이 안되었는지 알려줘', 'explanation'],
+        ['어느 부분에서 근무표 조건을 어겼는지 알려줘', 'explanation'],
+        ['왜 실패했어?', 'explanation'],
+        ['고객지원에 알려줘', 'support'],
+        ['어떤 이유로 완성하지 못한거야?', 'explanation'],
+        ['빈칸을 채우지 않아 고객지원에 알려줘', 'support'],
+        ['고객센터 연결해줘', 'support'],
+        ['왜 수정이 안됐어? 이번에는 나이트 두 명으로 채워줘', undefined],
+        ['고객센터 연결하고 근무표도 채워줘', undefined],
+    ])('%s', (text, expected) => expect(rosterConversationInquiry(text!)).toBe(expected));
+});
+
+it('opens preparation for an explicit plain rebuild without interpreting it again', () => {
+    expect(isPlainAutofillCommand('근무표 다시 짜주세요')).toBe(true);
+    expect(isPlainAutofillCommand('프리셉티끼리 겹치지 않게 근무표 다시 짜주세요')).toBe(false);
 });

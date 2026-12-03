@@ -1,7 +1,10 @@
 import {queryOptions} from '@tanstack/react-query';
+import {isAxiosError} from 'axios';
 import {WardAPI} from '@/shared/api';
 
 export const WAITING_NURSES_REFETCH_INTERVAL_MS = 30_000;
+
+export const isWardAccessDenied = (error: unknown) => isAxiosError(error) && error.response?.status === 403;
 
 export const wardQueryKeys = {
     all: () => ['ward'],
@@ -65,7 +68,7 @@ export const wardQueryOptions = {
         queryOptions({
             queryKey: wardQueryKeys.waitingNurses(wardId),
             queryFn: () => WardAPI.getWaitingNurses(wardId),
-            refetchInterval: WAITING_NURSES_REFETCH_INTERVAL_MS,
+            refetchInterval: ({state}) => (isWardAccessDenied(state.error) ? false : WAITING_NURSES_REFETCH_INTERVAL_MS),
             refetchIntervalInBackground: false,
             refetchOnReconnect: true,
             refetchOnWindowFocus: true,

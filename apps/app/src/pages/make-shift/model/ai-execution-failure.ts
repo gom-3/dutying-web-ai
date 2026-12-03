@@ -83,13 +83,16 @@ function monthlyRestTargetMessage(response: TAutofillResponse): string | null {
         typeof issue.nurseName === 'string' && issue.nurseName.trim()
             ? issue.nurseName.trim().slice(0, 80)
             : i18n.t('aiAdjust.executionFailure.affectedNurse');
-    return i18n.t(issue.scopeRestricted === true
-        ? 'aiAdjust.executionFailure.scopedMonthlyRestTargetConflict'
-        : 'aiAdjust.executionFailure.monthlyRestTargetConflict', {
-        name,
-        minimum: issue.minimum,
-        available: issue.availableRestDays,
-    });
+    return i18n.t(
+        issue.scopeRestricted === true
+            ? 'aiAdjust.executionFailure.scopedMonthlyRestTargetConflict'
+            : 'aiAdjust.executionFailure.monthlyRestTargetConflict',
+        {
+            name,
+            minimum: issue.minimum,
+            available: issue.availableRestDays,
+        },
+    );
 }
 
 /** Display original-input proof beside an already-authorized consent candidate.
@@ -233,7 +236,72 @@ export function isRetryableAdjustmentOperation(operation: TConversationOperation
 /** Explain a rejected result without treating an unverified result as proven infeasibility. */
 export function aiExecutionFailure(response: TAutofillResponse): TAiConversationFailure | null {
     const failure = readExecutionFailure(response);
-    const issue = response.engineResult?.conflictEvidence?.find((entry) => entry?.type === 'MONTHLY_REST_TARGET_STAFFING_SHORTFALL');
+    const evidence = response.engineResult?.conflictEvidence ?? [];
+    if (failure && !failure.blocked && !response.changedCells?.length) {
+        for (const issue of evidence) {
+            if (!issue || typeof issue !== 'object') continue;
+            if (
+                issue.type === 'WORK_REST_AVAILABILITY_CONFLICT' &&
+                validCount(issue.forcedWorkDays) &&
+                validCount(issue.maximum) &&
+                issue.forcedWorkDays > issue.maximum &&
+                validDate(issue.startDate) &&
+                validDate(issue.endDate)
+            ) {
+                return {
+                    ...failure,
+                    conditionConflict: true,
+                    message: i18n.t('aiAdjust.executionFailure.workRestEvidence', {
+                        name:
+                            typeof issue.nurseName === 'string' && issue.nurseName.trim()
+                                ? issue.nurseName.slice(0, 80)
+                                : i18n.t('aiAdjust.executionFailure.affectedNurse'),
+                        days: issue.forcedWorkDays,
+                        maximum: issue.maximum,
+                        start: issue.startDate,
+                        end: issue.endDate,
+                    }),
+                };
+            }
+            const {requiredAssignments: required, maximumAssignments: maximum} = issue;
+            if (!validCount(required) || !validCount(maximum) || required <= maximum) continue;
+            if (issue.type === 'MONTHLY_NIGHT_SEQUENCE_CAPACITY_CONFLICT' && validCount(issue.maxConsecutiveNights)) {
+                const name =
+                    typeof issue.nurseName === 'string' && issue.nurseName.trim()
+                        ? issue.nurseName.slice(0, 80)
+                        : i18n.t('aiAdjust.executionFailure.affectedNurse');
+                return {
+                    ...failure,
+                    conditionConflict: true,
+                    message: i18n.t('aiAdjust.executionFailure.nightCapacity', {
+                        name,
+                        required,
+                        maximum,
+                        run: issue.maxConsecutiveNights,
+                    }),
+                };
+            }
+            if (
+                issue.type === 'MONTHLY_STAFFING_SHORTAGE' &&
+                issue.shortageAssignments === required - maximum &&
+                Array.isArray(issue.shiftCodes) &&
+                issue.shiftCodes.length > 0 &&
+                issue.shiftCodes.every((code) => typeof code === 'string' && code.length <= 80)
+            ) {
+                return {
+                    ...failure,
+                    conditionConflict: true,
+                    message: i18n.t('aiAdjust.executionFailure.shiftCapacity', {
+                        shift: issue.shiftCodes.join('·'),
+                        required,
+                        maximum,
+                        gap: required - maximum,
+                    }),
+                };
+            }
+        }
+    }
+    const issue = evidence.find((entry) => entry?.type === 'MONTHLY_REST_TARGET_STAFFING_SHORTFALL');
 
     if (!failure || !issue || failure.blocked || response.changedCells?.length) return failure;
 

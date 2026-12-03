@@ -78,6 +78,8 @@ export const aiAdjustKo = {
             '같은 달에 최소 {{minimum}}회와 최대 {{maximum}}회를 동시에 맞출 수 없어요. 월 근무 횟수 조건 중 어느 쪽을 수정할까요?',
         scopedMonthlyRestTargetConflict:
             '{{name}}: 요청한 범위 밖의 배정을 유지하면 휴무는 최대 {{available}}일이고, 필요한 휴무는 최소 {{minimum}}일이에요. 편집 범위를 넓힐까요, 아니면 월 휴무 목표를 수정할까요?',
+        shiftCapacity: '이번 달 {{shift}} 근무는 {{required}}회가 필요해요. 현재 조건으로는 최대 {{maximum}}회여서 {{gap}}회가 부족해요.',
+        nightCapacity: '{{name}}님은 현재 조건에서 야간 {{required}}회가 필요해요. 연속 야간을 {{run}}일까지 지키면 최대 {{maximum}}회예요.',
         monthlyRestTargetConflict:
             '{{name}}: 고정 배정을 유지하면 이번 달 휴무는 최대 {{available}}일로, 필요한 최소 {{minimum}}일을 채울 수 없어요. 월 휴무 목표와 고정 배정을 확인해 주세요.',
         monthlyRestTargetStaffingShortfall:
@@ -560,6 +562,8 @@ export const aiAdjustEn = {
             'This month cannot meet a minimum of {{minimum}} shifts and a maximum of {{maximum}} shifts at the same time. Which monthly shift limit should change?',
         scopedMonthlyRestTargetConflict:
             '{{name}}: Keeping assignments outside your requested scope allows at most {{available}} days off. At least {{minimum}} are required. Would you like to expand the edit scope or revise the monthly rest target?',
+        shiftCapacity: 'This month needs {{required}} {{shift}} assignments. The current rules allow at most {{maximum}}, leaving {{gap}} uncovered.',
+        nightCapacity: '{{name}} needs {{required}} nights under the current rules. Limiting night runs to {{run}} allows at most {{maximum}}.',
         monthlyRestTargetConflict:
             '{{name}}: keeping the fixed assignments allows at most {{available}} days off this month. The minimum is {{minimum}} days. Review the monthly rest target and fixed assignments.',
         monthlyRestTargetStaffingShortfall:

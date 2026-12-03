@@ -6,7 +6,7 @@ import {ChevronUp, ImagePlus, Loader2, RefreshCcw, SendHorizontal, ShieldCheck, 
 import {Fragment, type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import toast from 'react-hot-toast';
 import {ProfileImage} from '@/entities/account/ui/profile-image';
-import {wardQueryOptions} from '@/entities/ward/model/queries';
+import {isWardAccessDenied, wardQueryOptions} from '@/entities/ward/model/queries';
 import useAuth from '@/features/auth';
 import {getWardAdminAccountIdFromAccessToken} from '@/features/auth/model/admin-token';
 import {uploadImageToS3} from '@/features/file/model/upload-file';
@@ -813,7 +813,7 @@ export default function WardChatWidget() {
         queryFn: () => WardAPI.getWardChatUnreadCount(effectiveWardId),
         enabled: isWidgetAvailable,
         retry: false,
-        refetchInterval: isOpen ? false : UNREAD_REFETCH_INTERVAL_MS,
+        refetchInterval: ({state}) => (isOpen || isWardAccessDenied(state.error) ? false : UNREAD_REFETCH_INTERVAL_MS),
     });
     const messagesQuery = useQuery({
         queryKey: wardChatQueryKeys.messages(effectiveWardId),

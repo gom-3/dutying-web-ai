@@ -483,7 +483,25 @@ function ShiftTypeTable({
             return t('page.wardSettings.shiftTypes.validation.shortNameFirstKey');
         }
 
-        if (duplicatedShiftShortNameKeys.has(getShiftShortNameValueKey(normalizedShortName))) {
+        const shortNameKey = getShiftShortNameValueKey(shortName);
+
+        if (duplicatedShiftShortNameKeys.has(shortNameKey)) {
+            return t('page.wardSettings.shiftTypes.validation.shortNameDuplicate');
+        }
+
+        const original = shiftTypes.find((shiftType) => shiftType.wardShiftTypeId === shiftTypeId);
+        const isNewCode = !original || getShiftShortNameValueKey(original.shortName) !== shortNameKey;
+
+        if (
+            isNewCode &&
+            shiftTypes.some(
+                (shiftType) =>
+                    shiftType.wardShiftTypeId !== shiftTypeId &&
+                    getShiftShortNameValueKey(shiftType.shortName) === shortNameKey &&
+                    (shiftType.isUsed === true ||
+                        (shiftTypeId > 0 && (shiftType.isActive === false || deletedShiftTypeIds.includes(shiftType.wardShiftTypeId)))),
+            )
+        ) {
             return t('page.wardSettings.shiftTypes.validation.shortNameDuplicate');
         }
 
