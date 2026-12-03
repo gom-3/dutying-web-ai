@@ -1,6 +1,6 @@
 import {useId, useState} from 'react';
 import type {Policy, QuoteTerms} from '@/features/commercial/api';
-import {quoteTimestamp} from '@/features/commercial/quote-terms';
+import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {RefundConditions, SubscriptionConditions} from '@/pages/subscription-info';
 import {PlusCheckoutInfoDialog} from './plus-checkout-dialog';
 import {useCopy} from './workspace-ui';
@@ -8,8 +8,6 @@ import './plus-checkout.css';
 
 type TPlusPricing = Pick<Policy, 'baseGross' | 'includedStaff' | 'extraStaffGross' | 'generate' | 'adjust' | 'adminSeats'>;
 
-const money = (value: number) =>
-    new Intl.NumberFormat('ko-KR', {style: 'currency', currency: 'KRW', maximumFractionDigits: 0}).format(value);
 const benefitIcons = {
     staff: 'M9 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM1 21v-3a8 8 0 0 1 16 0v3H1zM17 3a4 4 0 0 1 0 8 6 6 0 0 0 0-8zM19 13a7 7 0 0 1 4 6v2h-4v-8z',
     generate: 'm12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7L12 2z',
@@ -131,6 +129,7 @@ export function PlusCheckoutProgress({
 
 export function PlusCheckoutPlan({pricing, scopeName, compact = false}: {pricing?: TPlusPricing; scopeName: string; compact?: boolean}) {
     const t = useCopy();
+    const {money, number} = usePaymentFormat();
     const benefits = pricing
         ? [
               {
@@ -174,7 +173,7 @@ export function PlusCheckoutPlan({pricing, scopeName, compact = false}: {pricing
                                 </span>
                                 <div>
                                     <strong>
-                                        {benefit.value}
+                                        {number(benefit.value)}
                                         <small>{benefit.unit}</small>
                                     </strong>
                                     <span className="plus-checkout-benefit-label">{benefit.label}</span>
@@ -198,19 +197,7 @@ export function PlusCheckoutPlan({pricing, scopeName, compact = false}: {pricing
 
 export function PlusCheckoutReviewSummary({terms, expiresAt}: {terms: QuoteTerms; expiresAt: string}) {
     const t = useCopy();
-    const formatDate = (value: string, exact = false) => {
-        const timestamp = quoteTimestamp(value);
-
-        if (!Number.isFinite(timestamp)) return '—';
-
-        return new Intl.DateTimeFormat(t('ko-KR', 'en-GB'), {
-            timeZone: 'Asia/Seoul',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            ...(exact ? {hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' as const} : {}),
-        }).format(timestamp);
-    };
+    const {money, date: formatDate, number} = usePaymentFormat();
 
     return (
         <div className="plus-checkout-summary">
@@ -243,7 +230,7 @@ export function PlusCheckoutReviewSummary({terms, expiresAt}: {terms: QuoteTerms
                 <div>
                     <dt>{t('편성 인원', 'Scheduling staff')}</dt>
                     <dd>
-                        {Number.isSafeInteger(terms.request.capacity) ? terms.request.capacity : '—'}
+                        {Number.isSafeInteger(terms.request.capacity) ? number(terms.request.capacity) : '—'}
                         {t('명', ' staff')}
                     </dd>
                 </div>
@@ -252,7 +239,7 @@ export function PlusCheckoutReviewSummary({terms, expiresAt}: {terms: QuoteTerms
                 <span>
                     {t('AI 채우기', 'AI fill')}{' '}
                     <strong>
-                        {terms.fullUnits}
+                        {number(terms.fullUnits)}
                         {t('회', ' uses')}
                     </strong>
                 </span>

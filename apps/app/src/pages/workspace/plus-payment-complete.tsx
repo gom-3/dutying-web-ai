@@ -3,12 +3,14 @@ import {useEffect, useId, useRef} from 'react';
 import {Link} from 'react-router';
 import useAuthStore from '@/features/auth/model/store';
 import {commercialGet, commercialQueryKey, type Billing, type Order} from '@/features/commercial/api';
+import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {parseSubscriptionSummary, quoteTimestamp} from '@/features/commercial/quote-terms';
 import {useCopy} from './workspace-ui';
 import './plus-payment-complete.css';
 
 export function PlusPaymentComplete({order, backPath}: {order: Order; backPath: string}) {
     const t = useCopy();
+    const {money: formatMoney, date: day} = usePaymentFormat();
     const headingId = useId();
     const heading = useRef<HTMLHeadingElement>(null);
     const summary = parseSubscriptionSummary(order.subscriptionSummary);
@@ -39,14 +41,7 @@ export function PlusPaymentComplete({order, backPath}: {order: Order; backPath: 
         Number.isFinite(quoteTimestamp(renewalEnd));
     const canceling = currentScope?.cancelAtPeriodEnd === true;
     const validAmount = Number.isSafeInteger(order.gross) && order.gross > 0 && order.currency === 'KRW';
-    const money = (amount: number) => `${new Intl.NumberFormat(t('ko-KR', 'en-GB')).format(amount)}${t('원', ' KRW')}`;
-    const day = (value: string) =>
-        new Intl.DateTimeFormat(t('ko-KR', 'en-GB'), {
-            timeZone: 'Asia/Seoul',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }).format(quoteTimestamp(value));
+    const money = (amount: number) => formatMoney(amount, true);
 
     useEffect(() => {
         // Checkout controls disappear on success; move focus to the confirmed result.

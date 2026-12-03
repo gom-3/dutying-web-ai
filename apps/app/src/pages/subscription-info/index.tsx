@@ -1,5 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
+import {useTranslation} from 'react-i18next';
 import {Link, useLocation} from 'react-router';
 import logoWordmarkPurple from '@/shared/assets/images/logo-wordmark-purple.png';
 import {SELLER, SellerDetails, sellerReady, SUBSCRIPTION_TERMS_VERSION} from '@/shared/business/profile';
@@ -66,78 +67,41 @@ export const fetchPublicOffer = async (): Promise<TPublicOffer | TUnavailableOff
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
 export function SubscriptionConditions() {
+    const {t} = useTranslation();
+
     return (
         <>
-            <h2>이용기간과 자동 갱신</h2>
-            <p>
-                Plus는 1개 병동의 근무표를 관리하는 월 구독 상품입니다. 매회 결제의 서비스 제공기간은 1개월이며, 결제가 확인되면 유료 기능을
-                이용할 수 있습니다. 설치와 실물 배송은 없습니다.
-            </p>
-            <p>
-                결제 확인 화면에 안내된 결제일을 기준으로 매월 등록한 카드로 자동결제합니다. 해당 날짜가 없는 달은 말일에 결제합니다. 정확한
-                이용기간·이번 결제금액·다음 결제일은 결제 확인 화면과 구독·결제에서 확인할 수 있습니다.
-            </p>
-            <p>
-                월 기본료와 승인한 추가 편성 인원 요금이 합산됩니다. 사용량이 늘었다는 이유만으로 동의 없이 추가 청구하지 않습니다. 기본 AI
-                횟수는 각 구독 주기 종료 시 만료되며 다음 주기로 이월되지 않습니다. 채우기와 수정 요청은 같은 AI 채우기 횟수를 사용합니다.
-            </p>
-            <p>
-                정기결제 금액이 인상되거나 무료 이용에서 유료 정기결제로 전환되는 경우에는 관련 법령에 따라 사전에 안내하고 별도로 동의를
-                받습니다. 최초 구독 동의만으로 변경된 금액을 자동 청구하지 않습니다.
-            </p>
-            <h2>해지와 결제 실패</h2>
-            <p>
-                ‘요금제·결제 → 구독·결제’에서 ‘구독 해지’를 선택하면 다음 자동결제가 중단됩니다. 이미 결제한 이용기간까지 서비스를 사용할 수
-                있습니다. 남은 기간에 대한 환불을 원하면 별도로 환불을 신청해 주세요.
-            </p>
-            <p>
-                결제 실패나 확인 지연은 결제내역에서 안내합니다. 결제 확인 전에는 새 유료 이용기간을 부여하지 않습니다. 카드 등록만
-                완료되었다고 구독이 시작되지는 않습니다.
-            </p>
-            <p>
-                무료 체험은 별도 유료 전환 동의 없이 자동 청구하지 않습니다. 기존 병동·근무표 자료는 구독 해지 때문에 즉시 삭제되지
-                않습니다.
-            </p>
+            <h2>{t('page.plusBilling.policy.durationTitle')}</h2>
+            <p>{t('page.plusBilling.policy.monthlyService')}</p>
+            <p>{t('page.plusBilling.policy.paymentSchedule')}</p>
+            <p>{t('page.plusBilling.policy.includedUsage')}</p>
+            <p>{t('page.plusBilling.policy.changedPriceConsent')}</p>
+            <h2>{t('page.plusBilling.policy.cancellationTitle')}</h2>
+            <p>{t('page.plusBilling.policy.cancelRenewal')}</p>
+            <p>{t('page.plusBilling.policy.paymentFailure')}</p>
+            <p>{t('page.plusBilling.policy.trialConsentAndData')}</p>
         </>
     );
 }
 export function RefundConditions() {
+    const {t} = useTranslation();
+
     return (
         <>
-            <h2>Plus 월 구독 환불</h2>
+            <h2>{t('page.plusBilling.policy.refundTitle')}</h2>
             <ul>
-                <li>결제 후 7일 이내이며 해당 결제기간의 유료 기능을 사용하지 않았다면 전액 환불합니다.</li>
-                <li>
-                    그 외에는 환불 요청일부터 남은 이용기간을 일할 계산해 환불합니다. 월 구독에 포함된 AI 사용분을 별도로 추가 공제하지
-                    않습니다.
-                </li>
-                <li>
-                    일할 환불액 = 해당 기간의 실제 결제금액 × 남은 이용일수 ÷ 전체 이용일수입니다. 한국시간 기준 요청일을 남은 이용일수에
-                    포함하고 기간 종료일은 제외하며, 원 미만은 올림합니다. 이미 환불한 금액을 중복 지급하지 않습니다.
-                </li>
+                <li>{t('page.plusBilling.policy.unusedSevenDays')}</li>
+                <li>{t('page.plusBilling.policy.proratedRefund')}</li>
+                <li>{t('page.plusBilling.policy.refundCalculation')}</li>
             </ul>
-            <h2>환불 신청</h2>
-            <p>
-                ‘요금제·결제 → 구독·결제 → 환불·정산 문의’에서 청구서를 선택해 접수하거나 고객센터로 연락해 주세요. 접수 시각을 환불
-                기준으로 기록합니다. 환불 확정 시 해당 유료 이용기간이 종료됩니다. 처리 지연 때문에 공제 기간이 늘어나지 않습니다.
-            </p>
-            <p>
-                고객센터: {SELLER.email} · {SELLER.phone}
-            </p>
-            <h2>환불 처리</h2>
-            <p>
-                환불 대상 금액은 신청일로부터 3영업일 이내에 원 결제수단으로 환급하며, 카드결제는 지체 없이 승인취소를 요청합니다. 실제 카드
-                명세서 반영 시점은 카드사에 따라 다를 수 있습니다. 환급이 지연되는 경우에는 관계 법령에 따른 지연배상금을 지급합니다.
-            </p>
-            <h2>별도 상품과 법정 권리</h2>
-            <p>
-                Hospital은 개별 계약·계좌이체로 제공하며 계약서에 환불·서비스 조건을 명시합니다. 별도 횟수 팩·현장 세팅 등 일회성 상품은
-                현재 이 카드 정기결제 경로에서 판매하지 않습니다. 별도 판매 시 구매 전에 해당 상품의 환불정책을 안내합니다.
-            </p>
-            <p>
-                이 안내는 관계 법령에 따른 청약철회, 계약 내용과 다른 서비스 제공, 하자·미제공 등에 대한 소비자의 권리를 제한하지 않습니다.
-                법령에 따른 권리가 더 유리한 경우 그 기준을 우선 적용합니다.
-            </p>
+            <h2>{t('page.plusBilling.policy.requestTitle')}</h2>
+            <p>{t('page.plusBilling.policy.requestProcess')}</p>
+            <p>{t('page.plusBilling.policy.support', {email: SELLER.email, phone: SELLER.phone})}</p>
+            <h2>{t('page.plusBilling.policy.processingTitle')}</h2>
+            <p>{t('page.plusBilling.policy.processingPeriod')}</p>
+            <h2>{t('page.plusBilling.policy.statutoryTitle')}</h2>
+            <p>{t('page.plusBilling.policy.separateProducts')}</p>
+            <p>{t('page.plusBilling.policy.statutoryRights')}</p>
         </>
     );
 }
