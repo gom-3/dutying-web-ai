@@ -21,6 +21,7 @@ export type TPublicOffer = {
     termsVersion: string;
     priceVersion: string;
     ready: boolean;
+    trial?: {enabled: boolean; months: 3; termsVersion: string};
 };
 type TUnavailableOffer = {ready: false; code: 'COMMERCIAL_NOT_ENABLED' | 'POLICY_NOT_CONFIGURED'};
 
@@ -39,7 +40,14 @@ function isPublicOffer(value: Record<string, unknown>): value is TPublicOffer {
         typeof value.termsVersion === 'string' &&
         value.termsVersion.length > 0 &&
         typeof value.priceVersion === 'string' &&
-        value.priceVersion.length > 0
+        value.priceVersion.length > 0 &&
+        (value.trial === undefined ||
+            (!!value.trial &&
+                typeof value.trial === 'object' &&
+                typeof (value.trial as Record<string, unknown>).enabled === 'boolean' &&
+                (value.trial as Record<string, unknown>).months === 3 &&
+                typeof (value.trial as Record<string, unknown>).termsVersion === 'string' &&
+                !!(value.trial as Record<string, unknown>).termsVersion))
     );
 }
 
@@ -86,6 +94,11 @@ export function SubscriptionConditions() {
                 받습니다. 최초 구독 동의만으로 변경된 금액을 자동 청구하지 않습니다.
             </p>
             <h2>해지와 결제 실패</h2>
+            <p>
+                3개월 무료 체험 상품은 카드 등록 완료일부터 달력 기준 3개월 동안 제공되며, 등록 시 이용료를 청구하지 않습니다. 무료 종료 전
+                30일 이내에 첫 결제일·월 요금·결제수단을 확인하고 별도로 유료 전환에 동의한 경우에만 종료일부터 매월 결제합니다. 동의하지
+                않거나 체험 중 해지하면 청구하지 않습니다. 무료 체험은 계정과 병동당 최초 한 번 제공됩니다.
+            </p>
             <p>
                 ‘요금제·결제 → 구독·결제’에서 ‘구독 해지’를 선택하면 다음 자동결제가 중단됩니다. 이미 결제한 이용기간까지 서비스를 사용할 수
                 있습니다. 남은 기간에 대한 환불을 원하면 별도로 환불을 신청해 주세요.
@@ -218,6 +231,9 @@ export default function SubscriptionInfoPage() {
                                 <p className="eyebrow">1개 병동 · Plus</p>
                                 <h2>월 {won(p.baseGross)}</h2>
                                 <p>부가세 포함 · 1개월마다 자동결제</p>
+                                {p.trial?.enabled ? (
+                                    <p>신규 병동 최초 1회 · 카드 등록 후 3개월 무료 · 종료 전 별도 유료 전환 동의 필요</p>
+                                ) : null}
                                 <ul>
                                     <li>기본 편성 인원 {p.includedStaff}명</li>
                                     <li>OWNER 포함 관리자 {p.adminSeats}명</li>
