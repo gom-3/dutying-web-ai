@@ -8,7 +8,15 @@ import {AiAuthoringCandidate} from '../ai-authoring-candidate';
 import {AiConversationResult} from '../ai-conversation-result';
 
 function partialResult() {
-    const result = response();
+    const result = response({
+        validation: {
+            draftRevision: 0,
+            rulesHash: 'rules:1',
+            summary: {valid: true, hardCount: 0, softCount: 0, totalCount: 0},
+            violations: [],
+        },
+        engineResult: {status: 'ACCEPTED'},
+    });
 
     result.authoringOutcome!.validation.coverage = 'PARTIAL';
     result.authoringOutcome!.validation.unknownCellKeys = ['1:2026-11-02'];
