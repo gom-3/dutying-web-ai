@@ -235,6 +235,40 @@ async function renderSavedTimeWindowConstraint(params: Record<string, unknown> =
     });
 }
 
+function mockCategorizedConstraintRules(includePair = true) {
+    const rules = [
+        ...(includePair
+            ? [
+                  {
+                      shiftConstraintRuleId: 81,
+                      templateCode: 'NURSE_PAIR_NOT_SAME_SHIFT',
+                      category: 'NURSE_COMBINATION',
+                      severity: 'SOFT' as const,
+                      sortOrder: 1,
+                      params: {nurseA: {type: 'NURSE', nurseId: 1}, nurseB: {type: 'NURSE', nurseId: 2}},
+                      selected: true,
+                      isImportant: false,
+                  },
+              ]
+            : []),
+        ...recommendedServerRules,
+        {
+            shiftConstraintRuleId: 80,
+            templateCode: 'CORE_MAX_CONTINUOUS_WORK',
+            category: 'CORE',
+            severity: 'SOFT' as const,
+            sortOrder: 7,
+            params: {target: {type: 'ALL'}, count: 5},
+            selected: true,
+            isImportant: false,
+        },
+    ].map((rule, index) => ({...rule, sortOrder: index + 1}));
+
+    wardApiMocks.getShiftConstraintRules.mockResolvedValue({schemaVersion: 1, wardId: 1, shiftTeamId: 10, rules});
+
+    return rules;
+}
+
 describe('Constraints', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -318,6 +352,137 @@ describe('Constraints', () => {
         await i18n.changeLanguage('ko');
     });
 
+    it.each(['flow', 'settings'] as const)(
+        'filters and folds categories in %s without saving view changes or losing hidden rules on edit',
+        async (variant) => {
+            const originalRules = mockCategorizedConstraintRules();
+
+            render(<Constraints wardId={1} shiftTeamId={10} shiftTeams={[]} year={2026} month={6} variant={variant} />);
+
+            const categories = await screen.findByRole('group', {name: '조건 카테고리'});
+            const allCategory = within(categories).getByRole('button', {name: /^전체/});
+
+            expect(allCategory).toHaveAttribute('aria-pressed', 'true');
+            expect(allCategory).toHaveTextContent('7');
+            expect(within(categories).getAllByRole('button')).toHaveLength(4);
+            for (const categoryButton of within(categories).getAllByRole('button')) {
+                expect(categoryButton).toBeVisible();
+            }
+            expect(screen.queryByText('카테고리를 바꿔도 모든 조건은 적용돼요.')).not.toBeInTheDocument();
+            expect(screen.getByRole('region', {name: '연속 근무·휴무'})).toContainElement(
+                document.getElementById('constraint-rule-saved-80'),
+            );
+            expect(screen.getByRole('region', {name: '야간·전환'}).querySelectorAll('[data-constraint-rule-id]')).toHaveLength(5);
+
+            const pairCategory = within(categories).getByRole('button', {name: /^근무자 조합/});
+            const pairGroup = screen.getByRole('region', {name: '근무자 조합'});
+            const groupToggle = within(pairGroup).getByRole('button', {name: /근무자 조합/});
+
+            await userEvent.click(groupToggle);
+            expect(groupToggle).toHaveAttribute('aria-expanded', 'false');
+            expect(document.getElementById('constraint-rule-saved-81')).not.toBeInTheDocument();
+            expect(pairCategory).toHaveTextContent('1');
+            expect(allCategory).toHaveTextContent('7');
+            expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
+
+            await userEvent.click(pairCategory);
+            expect(pairCategory).toHaveAttribute('aria-pressed', 'true');
+            expect(document.getElementById('constraint-rule-saved-80')).not.toBeInTheDocument();
+            expect(document.querySelectorAll('[data-constraint-rule-id]')).toHaveLength(1);
+            await userEvent.click(within(screen.getByRole('region', {name: '근무자 조합'})).getByRole('checkbox', {name: '중요 표시'}));
+
+            await waitFor(() => {
+                const savedRules = getLastUpdatePayload()?.rules;
+
+                expect(savedRules?.map((rule) => rule.shiftConstraintRuleId)).toEqual(
+                    originalRules.map((rule) => rule.shiftConstraintRuleId),
+                );
+                expect(savedRules?.map((rule) => rule.sortOrder)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+                expect(savedRules?.find((rule) => rule.shiftConstraintRuleId === 81)).toMatchObject({severity: 'HARD'});
+                expect(savedRules?.find((rule) => rule.shiftConstraintRuleId === 80)).toMatchObject({
+                    params: {target: {type: 'ALL'}, count: 5},
+                });
+            });
+        },
+    );
+
+    it('reveals an existing condition even when its category is folded and another category is selected', async () => {
+        mockCategorizedConstraintRules();
+        render(<Constraints wardId={1} shiftTeamId={10} shiftTeams={[]} year={2026} month={6} variant="settings" />);
+
+        const categories = await screen.findByRole('group', {name: '조건 카테고리'});
+        const workGroup = screen.getByRole('region', {name: '연속 근무·휴무'});
+
+        await userEvent.click(within(workGroup).getByRole('button', {name: /연속 근무·휴무/}));
+        await userEvent.click(within(categories).getByRole('button', {name: /^야간·전환/}));
+        await userEvent.click(screen.getByRole('button', {name: '근무 조건 추가'}));
+
+        const modal = screen.getByRole('button', {name: '닫기'}).closest('.fixed') as HTMLElement;
+
+        await userEvent.click(within(modal).getByRole('button', {name: '연속 근무·휴무'}));
+        const card = modal.querySelector<HTMLElement>('[data-constraint-template-card="CORE_MAX_CONTINUOUS_WORK"]')!;
+
+        await userEvent.click(within(card).getByTitle('추가'));
+
+        await waitFor(() => {
+            const row = document.getElementById('constraint-rule-saved-80');
+
+            expect(row).toHaveAttribute('data-highlighted', 'true');
+            expect(within(row!).getByRole('button', {name: '모든 간호사'})).toHaveFocus();
+        });
+        expect(within(categories).getByRole('button', {name: /^연속 근무·휴무/})).toHaveAttribute('aria-pressed', 'true');
+        await userEvent.click(within(categories).getByRole('button', {name: /^전체/}));
+        expect(within(screen.getByRole('region', {name: '연속 근무·휴무'})).getByRole('button', {name: /연속 근무·휴무/})).toHaveAttribute(
+            'aria-expanded',
+            'true',
+        );
+        expect(scrollIntoViewMock).toHaveBeenCalledWith({block: 'center'});
+        expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
+    });
+
+    it('shows and highlights a newly added condition when a different category is being viewed', async () => {
+        mockCategorizedConstraintRules(false);
+        render(<Constraints wardId={1} shiftTeamId={10} shiftTeams={[]} year={2026} month={6} variant="settings" />);
+
+        const categories = await screen.findByRole('group', {name: '조건 카테고리'});
+
+        await userEvent.click(within(categories).getByRole('button', {name: /^야간·전환/}));
+        await userEvent.click(screen.getByRole('button', {name: '근무 조건 추가'}));
+        const modal = screen.getByRole('button', {name: '닫기'}).closest('.fixed') as HTMLElement;
+
+        await userEvent.click(within(modal).getByRole('button', {name: '근무자 조합'}));
+        await userEvent.click(within(modal).getByTitle('추가'));
+
+        await waitFor(() => {
+            const pairGroup = screen.getByRole('region', {name: '근무자 조합'});
+
+            expect(within(categories).getByRole('button', {name: /^근무자 조합/})).toHaveAttribute('aria-pressed', 'true');
+            expect(pairGroup.querySelector('[data-constraint-rule-id]')).toHaveAttribute('data-highlighted', 'true');
+            expect(within(pairGroup).getByRole('button', {name: 'Nurse A'})).toBeInTheDocument();
+        });
+        expect(scrollIntoViewMock).toHaveBeenCalledWith({block: 'center'});
+        expect(within(categories).getByRole('button', {name: /^전체/})).toHaveTextContent('7');
+        await waitFor(() => expect(getLastUpdatePayload()?.rules).toHaveLength(7));
+    });
+
+    it('returns to all conditions when the last condition in the selected category is deleted', async () => {
+        mockCategorizedConstraintRules();
+        render(<Constraints wardId={1} shiftTeamId={10} shiftTeams={[]} year={2026} month={6} variant="settings" />);
+
+        const categories = await screen.findByRole('group', {name: '조건 카테고리'});
+
+        await userEvent.click(within(categories).getByRole('button', {name: /^근무자 조합/}));
+        await userEvent.click(within(screen.getByRole('region', {name: '근무자 조합'})).getByRole('button', {name: '근무 조건 삭제'}));
+
+        await waitFor(() => {
+            expect(within(categories).getByRole('button', {name: /^전체/})).toHaveAttribute('aria-pressed', 'true');
+            expect(within(categories).getByRole('button', {name: /^전체/})).toHaveTextContent('6');
+            expect(within(categories).queryByRole('button', {name: /^근무자 조합/})).not.toBeInTheDocument();
+            expect(document.querySelectorAll('[data-constraint-rule-id]')).toHaveLength(6);
+        });
+        await waitFor(() => expect(getLastUpdatePayload()?.rules).toHaveLength(6));
+    });
+
     it.each(['TWO', 'THREE', 'MIXED'] as const)('exposes monthly shift counts and saves each comparison for %s', async (rotationMode) => {
         const nightId = rotationMode === 'TWO' ? 5 : 3;
 
@@ -374,7 +539,7 @@ describe('Constraints', () => {
         await userEvent.click(within(card).getByTitle('추가'));
         await waitFor(() => expect(getLastUpdatePayload()?.rules?.some((r) => r.templateCode === 'SHIFT_COUNT_PER_PERIOD')).toBe(true));
         expect(getLastUpdatePayload()?.rules?.find((r) => r.templateCode === 'SHIFT_COUNT_PER_PERIOD')?.severity).toBe('HARD');
-        await userEvent.click(screen.getAllByRole('button', {name: /모든 간호사|전체/})[0]!);
+        await userEvent.click(within(screen.getByRole('region', {name: '사람별 제한'})).getByRole('button', {name: /모든 간호사|전체/}));
         await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: 'Nurse A'}));
         await waitFor(() =>
             expect(getLastUpdatePayload()?.rules?.find((r) => r.templateCode === 'SHIFT_COUNT_PER_PERIOD')?.params).toEqual(
@@ -3605,7 +3770,7 @@ describe('Constraints', () => {
         const firstParamEditor = within(ruleRow).getByRole('button', {name: '모든 간호사'});
 
         expect(firstParamEditor).toHaveFocus();
-        expect(ruleRow).toHaveClass('ring-2');
+        expect(ruleRow).toHaveAttribute('data-highlighted', 'true');
         expect(openButton).toBeEnabled();
     });
 
@@ -3829,7 +3994,7 @@ describe('Constraints', () => {
 
         await waitFor(() => {
             expect(screen.queryByRole('button', {name: '닫기'})).not.toBeInTheDocument();
-            expect(legacyCard).toHaveClass('ring-2');
+            expect(legacyCard).toHaveAttribute('data-highlighted', 'true');
         });
 
         expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
@@ -3897,7 +4062,7 @@ describe('Constraints', () => {
 
         expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
         expect(within(modal).getByTitle('추가')).toBeEnabled();
-        expect(legacyCard).toHaveClass('ring-2');
+        expect(legacyCard).toHaveAttribute('data-highlighted', 'true');
     });
 
     it('shows recommended templates in their original modal categories too', async () => {
@@ -4273,6 +4438,8 @@ describe('Constraints', () => {
 
             expect(within(row).queryByRole('spinbutton')).not.toBeInTheDocument();
             expect(within(row).getByText('근무를 배정하지 않아요.')).toBeInTheDocument();
+            expect(screen.getByRole('region', {name: '사람별 제한'})).toContainElement(row);
+            expect(screen.queryByRole('region', {name: '인원수'})).not.toBeInTheDocument();
             await userEvent.click(within(row).getByRole('button', {name: '수요일'}));
             await userEvent.click(screen.getByRole('option', {name: '매월 15일'}));
             await waitFor(() =>
@@ -4466,12 +4633,13 @@ describe('Constraints', () => {
             shiftTeamId: 10,
             rotationMode: 'THREE',
             rules: [
+                ...recommendedServerRules,
                 {
-                    shiftConstraintRuleId: 1,
+                    shiftConstraintRuleId: 90,
                     templateCode: 'STAFF_COUNT_BY_SHIFT',
                     category: 'STAFFING_COUNT',
                     severity: 'SOFT',
-                    sortOrder: 1,
+                    sortOrder: 6,
                     params: {
                         dateScope: {type: 'EVERYDAY'},
                         shift: {type: 'WARD_SHIFT_TYPE', wardShiftTypeId: 1},
@@ -4528,6 +4696,10 @@ describe('Constraints', () => {
             return button;
         });
 
+        const categories = screen.getByRole('group', {name: '조건 카테고리'});
+
+        await userEvent.click(within(screen.getByRole('region', {name: '인원수'})).getByRole('button', {name: /인원수/}));
+        await userEvent.click(within(categories).getByRole('button', {name: /^야간·전환/}));
         await userEvent.click(openButton);
         await userEvent.click(await screen.findByRole('button', {name: '정확히'}));
         await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {name: '최소'}));
@@ -4540,6 +4712,8 @@ describe('Constraints', () => {
         });
 
         expect(wardApiMocks.updateShiftConstraintRules).not.toHaveBeenCalled();
+        expect(within(categories).getByRole('button', {name: /^인원수/})).toHaveAttribute('aria-pressed', 'true');
+        expect(document.getElementById('constraint-rule-saved-90')).toHaveAttribute('data-highlighted', 'true');
         expect(openButton).toBeEnabled();
     });
 

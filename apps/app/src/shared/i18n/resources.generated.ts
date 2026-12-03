@@ -1263,7 +1263,9 @@ export const ko = {
                     "twoShiftNightTransition": "야간·전환",
                     "nightTransition": "야간·전환",
                     "workRestStreaks": "연속 근무·휴무",
-                    "mixedParticipation": "사람별 교대 참여"
+                    "mixedParticipation": "사람별 교대 참여",
+                    "other": "기타 조건",
+                    "fairness": "공정성"
                 },
                 "count": "{{count}}개",
                 "dragHandleAria": "드래그하여 위치를 변경",
@@ -1751,6 +1753,10 @@ export const ko = {
                     "label": "{{shifts}} 합계",
                     "hint": "여러 근무를 선택하면 인원을 합산해요.",
                     "unavailable": "이 팀에서 사용할 근무유형을 선택해 주세요."
+                },
+                "list": {
+                    "all": "전체",
+                    "filterAria": "조건 카테고리"
                 }
             },
             "fixedShifts": {
@@ -4670,7 +4676,9 @@ export const en: TLocale = {
                     "twoShiftNightTransition": "Night and transitions",
                     "nightTransition": "Night and transitions",
                     "workRestStreaks": "Work and rest streaks",
-                    "mixedParticipation": "Rotation participation"
+                    "mixedParticipation": "Rotation participation",
+                    "other": "Other conditions",
+                    "fairness": "Fairness"
                 },
                 "count": "{{count}}",
                 "dragHandleAria": "Drag to reorder",
@@ -5158,6 +5166,10 @@ export const en: TLocale = {
                     "label": "{{shifts}} combined",
                     "hint": "Select multiple shifts to count their staff together.",
                     "unavailable": "Select a shift type available to this team."
+                },
+                "list": {
+                    "all": "All",
+                    "filterAria": "Condition categories"
                 }
             },
             "fixedShifts": {
@@ -8075,7 +8087,9 @@ export const ja: TLocale = {
                     "twoShiftNightTransition": "夜勤・切り替え",
                     "nightTransition": "夜勤・切り替え",
                     "workRestStreaks": "連続勤務・休み",
-                    "mixedParticipation": "個人別の交代参加"
+                    "mixedParticipation": "個人別の交代参加",
+                    "other": "その他の条件",
+                    "fairness": "公平性"
                 },
                 "count": "{{count}}件",
                 "dragHandleAria": "ドラッグして順序を変更",
@@ -8563,6 +8577,10 @@ export const ja: TLocale = {
                     "label": "{{shifts}} の合計",
                     "hint": "複数の勤務区分を選ぶと、人数を合計します。",
                     "unavailable": "このチームで使用できる勤務区分を選んでください。"
+                },
+                "list": {
+                    "all": "すべて",
+                    "filterAria": "条件のカテゴリ"
                 }
             },
             "fixedShifts": {
@@ -11480,7 +11498,9 @@ export const zh: TLocale = {
                     "twoShiftNightTransition": "夜班和转换",
                     "nightTransition": "夜班与转换",
                     "workRestStreaks": "连续工作与休息",
-                    "mixedParticipation": "个人轮班参与"
+                    "mixedParticipation": "个人轮班参与",
+                    "other": "其他条件",
+                    "fairness": "公平性"
                 },
                 "count": "{{count}}",
                 "dragHandleAria": "拖动以改变位置",
@@ -11968,6 +11988,10 @@ export const zh: TLocale = {
                     "label": "{{shifts}} 合计",
                     "hint": "选择多个班次时，将合计人数。",
                     "unavailable": "请选择本组可用的班次类型。"
+                },
+                "list": {
+                    "all": "全部",
+                    "filterAria": "条件类别"
                 }
             },
             "fixedShifts": {
@@ -14885,7 +14909,9 @@ export const zhTW: TLocale = {
                     "twoShiftNightTransition": "夜班和轉換",
                     "nightTransition": "夜班與轉換",
                     "workRestStreaks": "連續工作與休息",
-                    "mixedParticipation": "個人輪班參與"
+                    "mixedParticipation": "個人輪班參與",
+                    "other": "其他條件",
+                    "fairness": "公平性"
                 },
                 "count": "{{count}}",
                 "dragHandleAria": "拖動以改變位置",
@@ -15373,6 +15399,10 @@ export const zhTW: TLocale = {
                     "label": "{{shifts}} 合計",
                     "hint": "選擇多個班別時，會合計人數。",
                     "unavailable": "請選擇此團隊可用的班別。"
+                },
+                "list": {
+                    "all": "全部",
+                    "filterAria": "條件類別"
                 }
             },
             "fixedShifts": {
@@ -18290,7 +18320,9 @@ export const th: TLocale = {
                     "twoShiftNightTransition": "เวรกลางคืนและการเปลี่ยนกะ",
                     "nightTransition": "เวรกลางคืนและการเปลี่ยนกะ",
                     "workRestStreaks": "การทำงานต่อเนื่องและวันหยุด",
-                    "mixedParticipation": "การเข้าร่วมกะรายบุคคล"
+                    "mixedParticipation": "การเข้าร่วมกะรายบุคคล",
+                    "other": "เงื่อนไขอื่นๆ",
+                    "fairness": "ความเป็นธรรม"
                 },
                 "count": "{{count}}",
                 "dragHandleAria": "ลากเพื่อเรียงลำดับใหม่",
@@ -18778,6 +18810,10 @@ export const th: TLocale = {
                     "label": "รวม {{shifts}}",
                     "hint": "เลือกหลายประเภทเวรเพื่อนับจำนวนคนรวมกัน",
                     "unavailable": "โปรดเลือกประเภทเวรที่ทีมนี้ใช้ได้"
+                },
+                "list": {
+                    "all": "ทั้งหมด",
+                    "filterAria": "หมวดหมู่เงื่อนไข"
                 }
             },
             "fixedShifts": {
@@ -21695,7 +21731,9 @@ export const vi: TLocale = {
                     "twoShiftNightTransition": "Đêm và chuyển ca",
                     "nightTransition": "Ca đêm và chuyển ca",
                     "workRestStreaks": "Chuỗi làm việc và nghỉ",
-                    "mixedParticipation": "Tham gia ca theo người"
+                    "mixedParticipation": "Tham gia ca theo người",
+                    "other": "Điều kiện khác",
+                    "fairness": "Công bằng"
                 },
                 "count": "{{count}}",
                 "dragHandleAria": "Kéo để sắp xếp lại",
@@ -22183,6 +22221,10 @@ export const vi: TLocale = {
                     "label": "Tổng các ca {{shifts}}",
                     "hint": "Chọn nhiều loại ca để tính tổng số người.",
                     "unavailable": "Vui lòng chọn loại ca mà nhóm này có thể sử dụng."
+                },
+                "list": {
+                    "all": "Tất cả",
+                    "filterAria": "Danh mục điều kiện"
                 }
             },
             "fixedShifts": {
