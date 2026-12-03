@@ -149,9 +149,9 @@ const registration = {
 const callback =
     '/workspace/billing-return?orderId=order-fixture&registration=mandate-fixture&authKey=authorization-fixture&customerKey=customer-fixture';
 
-function mount(path = '/workspace/WARD/11/billing') {
+function mount(path = '/workspace/WARD/11/billing', client = new QueryClient({defaultOptions: {queries: {retry: false}}})) {
     return render(
-        <QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
+        <QueryClientProvider client={client}>
             <MemoryRouter initialEntries={[path]}>
                 <WorkspacePage />
             </MemoryRouter>
@@ -1555,6 +1555,37 @@ describe('embedded active Plus subscription', () => {
 });
 
 describe('card authorization callback and first charge', () => {
+    const currentBilling: Billing = {
+        scope: {
+            id: scope.scopeId,
+            scopeType: 'WARD',
+            scopeRef: scope.ref,
+            customerId: 'customer-fixture',
+            version: 4,
+            periodStart: terms.periodStart,
+            periodEnd: terms.periodEnd,
+            cancelAtPeriodEnd: false,
+        },
+        customer: {name: scope.name, plan: 'PLUS', paymentMode: 'CARD', capacity: 50},
+        invoices: [],
+        orders: [],
+        requests: [],
+    };
+
+    function mockCallbackReads(value: Order, readBilling = () => Promise.resolve(currentBilling)) {
+        const original = mocks.get.getMockImplementation()!;
+
+        mocks.get.mockImplementation((path: string) => {
+            if (path === `/orders/${value.id}`) return Promise.resolve(value);
+
+            if (path === `/billing-scopes/${value.scopeId}`) return readBilling();
+
+            return original(path);
+        });
+    }
+
+    beforeEach(() => mockCallbackReads(order));
+
     it('shows the original service period and amount, scrubs authorization and only charges on explicit confirmation', async () => {
         mount(callback);
 
@@ -1590,7 +1621,7 @@ describe('card authorization callback and first charge', () => {
     it.each(['PROCESSING', 'UNKNOWN', 'PAID_PENDING_APPLICATION', 'FAILED', 'APPLIED'])(
         'does not create another charge for an existing %s order',
         async (status) => {
-            mocks.get.mockResolvedValue({...order, status, provider: 'TOSS'});
+            mockCallbackReads({...order, status, provider: 'TOSS'});
             mount(callback);
             await screen.findByText(status === 'APPLIED' ? '결제금액' : '이번 결제금액');
             expect(screen.queryByRole('button', {name: '결제 완료하기'})).not.toBeInTheDocument();
@@ -1600,7 +1631,8 @@ describe('card authorization callback and first charge', () => {
                 expect(screen.getByRole('heading', {name: 'Plus 구독이 시작됐어요'})).toBeInTheDocument();
                 expect(screen.getByText('이용 병동').closest('div')).toHaveTextContent('검증용 병동');
                 expect(screen.getByText('결제금액').closest('div')).toHaveTextContent('19,900원');
-                expect(screen.getByText('다음 결제일').closest('div')).toHaveTextContent('월 19,900원 · 부가세 포함');
+                expect((await screen.findByText('다음 결제일')).closest('div')).toHaveTextContent('2026. 11. 23.');
+                expect(screen.getByText('해지 전까지 매월 자동결제돼요.')).toBeInTheDocument();
                 expect(screen.queryByRole('list', {name: 'Plus 구독 절차'})).not.toBeInTheDocument();
                 expect(screen.getByRole('link', {name: '구독 관리하기'})).toHaveAttribute('href', '/workspace');
             } else {
@@ -1641,20 +1673,100 @@ describe('card authorization callback and first charge', () => {
     });
 
     it.each(['AWAITING_PAYMENT', 'APPLIED'])('displays date-only Korea time for %s without changing the stored period', async (status) => {
-        mocks.get.mockResolvedValue({
-            ...order,
-            status,
-            subscriptionSummary: {
-                ...order.subscriptionSummary,
-                periodStart: '2026-10-23T16:30:00',
-                periodEnd: '2026-11-23T16:30:00Z',
-            },
-        });
+        const period = {periodStart: '2026-10-23T16:30:00', periodEnd: '2026-11-23T16:30:00Z'};
+
+        mockCallbackReads({...order, status, subscriptionSummary: {...order.subscriptionSummary!, ...period}}, async () => ({
+            ...currentBilling,
+            scope: {...currentBilling.scope, ...period},
+        }));
         mount(callback);
         await screen.findByText(status === 'APPLIED' ? '결제금액' : '이번 결제금액');
         expect(screen.getByText('이용기간').closest('div')).toHaveTextContent('2026. 10. 24. ~ 2026. 11. 24.');
-        expect(screen.getByText('다음 결제일').closest('div')).toHaveTextContent('2026. 11. 24.');
+        expect((await screen.findByText('다음 결제일')).closest('div')).toHaveTextContent('2026. 11. 24.');
         expect(screen.queryByText(/KST|16:30/)).not.toBeInTheDocument();
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
+    it('shows the current cancellation and access end while preserving the original receipt', async () => {
+        mockCallbackReads({...order, status: 'APPLIED'}, async () => ({
+            ...currentBilling,
+            scope: {...currentBilling.scope, cancelAtPeriodEnd: true, periodEnd: '2026-12-23T03:00:00Z'},
+        }));
+        mount(callback);
+        expect(await screen.findByText('다음 자동결제 없음')).toBeInTheDocument();
+        expect(screen.getByText('이용 종료일').closest('div')).toHaveTextContent('2026. 12. 23.');
+        expect(screen.getByText('결제금액').closest('div')).toHaveTextContent('19,900원');
+        expect(screen.getByText('이용기간').closest('div')).toHaveTextContent('2026. 10. 23. ~ 2026. 11. 23.');
+        expect(screen.queryByText('다음 결제일')).not.toBeInTheDocument();
+        expect(screen.queryByText('해지 전까지 매월 자동결제돼요.')).not.toBeInTheDocument();
+        expect(screen.getByText('해지가 예약됐어요. 이용 종료일까지 Plus를 이용할 수 있어요.')).toBeInTheDocument();
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(mocks.delete).not.toHaveBeenCalled();
+    });
+
+    it('reads renewal from the paid ward and current period rather than the selected ward or old receipt', async () => {
+        const paidOrder = {...order, status: 'APPLIED', scopeId: 'original-paid-ward'};
+
+        mockCallbackReads(paidOrder, async () => ({
+            ...currentBilling,
+            scope: {...currentBilling.scope, id: paidOrder.scopeId, periodEnd: '2026-12-23T03:00:00Z'},
+        }));
+        mount(callback);
+        expect((await screen.findByText('다음 결제일')).closest('div')).toHaveTextContent('2026. 12. 23.');
+        expect(screen.getByText('이용기간').closest('div')).toHaveTextContent('2026. 10. 23. ~ 2026. 11. 23.');
+        expect(mocks.get).toHaveBeenCalledWith('/billing-scopes/original-paid-ward');
+        expect(mocks.get).not.toHaveBeenCalledWith('/billing-scopes/ward-scope');
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])('waits for current renewal status without showing a stale next payment (cached: %s)', async (cached) => {
+        const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+
+        let finish!: (value: Billing) => void;
+
+        const pendingBilling = new Promise<Billing>((resolve) => {
+            finish = resolve;
+        });
+
+        if (cached) client.setQueryData(commercialQueryKey(7, 'payment-completion', order.id, order.scopeId), currentBilling);
+
+        mockCallbackReads({...order, status: 'APPLIED'}, () => pendingBilling);
+        mount(callback, client);
+        expect(await screen.findByText('자동결제 상태를 확인하고 있어요.')).toBeInTheDocument();
+        expect(screen.getByText('결제금액').closest('div')).toHaveTextContent('19,900원');
+        expect(screen.queryByText('다음 결제일')).not.toBeInTheDocument();
+        expect(screen.queryByText('해지 전까지 매월 자동결제돼요.')).not.toBeInTheDocument();
+        await act(async () => finish({...currentBilling, scope: {...currentBilling.scope, cancelAtPeriodEnd: true}}));
+        expect(await screen.findByText('다음 자동결제 없음')).toBeInTheDocument();
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
+    it('keeps confirmed payment usable when current subscription access is unavailable', async () => {
+        mockCallbackReads({...order, status: 'APPLIED'}, async () => {
+            throw new Error('Forbidden');
+        });
+        mount(callback);
+        expect(await screen.findByText('자동결제 상태는 구독 관리에서 확인해 주세요.')).toBeInTheDocument();
+        expect(screen.getByRole('heading', {name: 'Plus 구독이 시작됐어요'})).toBeInTheDocument();
+        expect(screen.getByText('결제금액').closest('div')).toHaveTextContent('19,900원');
+        expect(screen.getByRole('link', {name: '구독 관리하기'})).toHaveAttribute('href', '/workspace');
+        expect(screen.queryByText('다음 결제일')).not.toBeInTheDocument();
+        expect(screen.queryByText('다음 자동결제 없음')).not.toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        {...currentBilling, scope: {...currentBilling.scope, id: 'another-ward'}},
+        {...currentBilling, scope: {...currentBilling.scope, archived: true}},
+        {...currentBilling, scope: {...currentBilling.scope, periodEnd: 'invalid'}},
+        {...currentBilling, customer: {...currentBilling.customer, plan: 'FREE'}},
+    ])('does not infer renewal from an unrelated or inactive billing record %#', async (billing) => {
+        mockCallbackReads({...order, status: 'APPLIED'}, async () => billing);
+        mount(callback);
+        expect(await screen.findByText('자동결제 상태는 구독 관리에서 확인해 주세요.')).toBeInTheDocument();
+        expect(screen.queryByText('다음 결제일')).not.toBeInTheDocument();
+        expect(screen.queryByText('해지 전까지 매월 자동결제돼요.')).not.toBeInTheDocument();
         expect(mocks.post).not.toHaveBeenCalled();
     });
 
