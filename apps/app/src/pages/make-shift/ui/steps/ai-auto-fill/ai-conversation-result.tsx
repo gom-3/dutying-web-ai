@@ -58,6 +58,8 @@ export function AiConversationResult({
     const qualityWarnings = authoring?.requestPriority?.userQualityWarnings ?? [];
     const showPartialCoverage = authoring?.validation.coverage === 'PARTIAL' && !result?.candidate;
     const hasUnmetConditions =
+        (result?.validation?.summary.hardCount ?? 0) > 0 ||
+        result?.validation?.violations.some((violation) => violation.severity === 'HARD') === true ||
         requestState === 'PARTIAL' ||
         requestState === 'UNSATISFIED' ||
         authoring?.clauses.some((clause) => clause.status === 'UNSATISFIED') === true;
@@ -70,6 +72,9 @@ export function AiConversationResult({
         showPartialCoverage ||
         review ||
         result?.reviewRequired === true ||
+        result?.engineResult?.reviewRequired === true ||
+        authoring?.draftState === 'CONSENT_REQUIRED' ||
+        authoring?.draftState === 'PREVIEW_ONLY' ||
         Boolean(result?.conflictReview);
     const appliedWithReview = saved && completedChanges && needsReview;
     const succeeded = saved && completedChanges && !needsReview && (!authoring || authoring.draftState === 'APPLICABLE');
