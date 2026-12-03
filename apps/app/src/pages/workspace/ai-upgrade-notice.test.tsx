@@ -29,7 +29,7 @@ vi.mock('@/features/commercial/api', async (original) => ({
 vi.mock('@/features/auth/model/store', () => ({default: (select: (state: object) => unknown) => select({accountId: 7})}));
 vi.mock('@/pages/subscription-info', async (original) => ({...(await original<typeof OfferModule>()), fetchPublicOffer: mocks.offer}));
 vi.mock('@/features/commercial/toss-sdk', () => ({loadToss: mocks.load, openTossBilling: mocks.open}));
-vi.mock('@/shared/business/profile', () => ({sellerReady: true}));
+vi.mock('@/shared/business/profile', async (original) => ({...(await original<object>()), sellerReady: true}));
 
 let trial: TPlusTrialStatus;
 
@@ -106,11 +106,32 @@ describe('AI trial upgrade notice', () => {
         expect(screen.getByText('카드 등록 필요 · 오늘 청구 0원')).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', {name: '3개월 무료로 계속하기'}));
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
-        expect(screen.getByRole('dialog')).toHaveTextContent('오늘 결제금액 0원');
+        expect(screen.getByRole('dialog')).toHaveTextContent('오늘 결제금액₩0');
         await userEvent.click(screen.getByRole('button', {name: '체험 신청 팝업 닫기'}));
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(screen.getByRole('button', {name: '3개월 무료로 계속하기'})).toHaveFocus();
         expect(preserve).not.toHaveBeenCalled();
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
+    it('opens terms over signup and returns to the same staff input without accepting consent', async () => {
+        page();
+        await userEvent.click(await screen.findByRole('button', {name: '3개월 무료로 계속하기'}));
+
+        const capacity = await screen.findByRole('spinbutton', {name: '편성할 총 인원'});
+
+        await userEvent.clear(capacity);
+        await userEvent.type(capacity, '30');
+        await userEvent.click(screen.getByRole('button', {name: '이용 조건 보기'}));
+
+        const terms = await screen.findByRole('dialog', {name: '이용 조건 보기'});
+
+        expect(terms).toHaveTextContent('달력 기준 3개월');
+        await userEvent.click(within(terms).getByRole('button', {name: /^닫기$/}));
+        expect(screen.getByRole('dialog', {name: 'Plus 3개월 무료 체험'})).toBeInTheDocument();
+        expect(screen.getByRole('spinbutton')).toHaveValue(30);
+        expect(screen.getByRole('checkbox')).not.toBeChecked();
+        expect(screen.getByRole('button', {name: '이용 조건 보기'})).toHaveFocus();
         expect(mocks.post).not.toHaveBeenCalled();
     });
 

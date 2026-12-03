@@ -20,7 +20,7 @@ vi.mock('@/features/auth/model/store', () => ({
     default: (selector: (state: object) => unknown) => selector({accountId: mocks.accountId, wardId: mocks.wardId}),
 }));
 vi.mock('@/features/commercial/toss-sdk', () => ({loadToss: mocks.load, openTossBilling: mocks.open}));
-vi.mock('@/shared/business/profile', () => ({sellerReady: true}));
+vi.mock('@/shared/business/profile', async (original) => ({...(await original<object>()), sellerReady: true}));
 
 const scope: Scope = {type: 'WARD', ref: '11', scopeId: 'ward-scope', name: '병동', role: 'OWNER'};
 const offer: TPublicOffer = {
@@ -74,7 +74,7 @@ function page(node?: React.ReactNode) {
 }
 
 async function acceptTrial() {
-    await userEvent.click(await screen.findByRole('checkbox', {name: /무료 기간/}));
+    await userEvent.click(await screen.findByRole('checkbox', {name: /무료 체험 및 카드 등록/}));
 
     return screen.getByRole('button', {name: '카드 등록하고 무료 시작'});
 }
@@ -112,7 +112,8 @@ afterEach(() => {
 describe('card-backed free trial', () => {
     it('shows no payment today, 20-person base and exact future price without inheriting free capacity', async () => {
         page();
-        expect(await screen.findByText('오늘 결제금액 0원')).toBeInTheDocument();
+        expect(await screen.findByText('오늘 결제금액')).toBeInTheDocument();
+        expect(screen.getByText('₩0')).toBeInTheDocument();
         expect(screen.getByRole('spinbutton', {name: '편성할 총 인원'})).toHaveValue(20);
         expect(screen.getByText('₩9,900')).toBeInTheDocument();
         expect(screen.getByText('2027. 03. 03. · 예상')).toBeInTheDocument();
@@ -183,6 +184,19 @@ describe('card-backed free trial', () => {
         page();
         expect(await screen.findByRole('alert')).toBeInTheDocument();
         expect(screen.queryByRole('button', {name: '카드 등록하고 무료 시작'})).not.toBeInTheDocument();
+    });
+
+    it('explains the actual ward minimum when it exceeds the base included capacity', async () => {
+        status.minimumCapacity = 30;
+        page();
+
+        const input = await screen.findByRole('spinbutton', {name: '편성할 총 인원'});
+
+        await userEvent.clear(input);
+        await userEvent.type(input, '20');
+        expect(input).toHaveAccessibleDescription('30~10,000명 사이의 정수로 입력해 주세요.');
+        expect(screen.getByRole('button', {name: '카드 등록하고 무료 시작'})).toBeDisabled();
+        expect(mocks.post).not.toHaveBeenCalled();
     });
 
     it('keeps existing paid enrollment for ineligible wards', async () => {

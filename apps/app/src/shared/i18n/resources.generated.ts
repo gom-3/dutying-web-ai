@@ -3484,7 +3484,14 @@ export const ko = {
                 "backToBilling": "요금제·결제로 돌아가기",
                 "policyTerms": "3개월 무료 체험은 카드 등록 완료일부터 달력 기준 3개월 동안 제공되며 등록 시 이용료를 청구하지 않습니다. 종료 전 30일 이내에 첫 결제일·월 요금·결제수단을 확인하고 별도로 유료 전환에 동의한 경우에만 종료일부터 매월 결제합니다. 동의하지 않거나 체험 중 해지하면 청구하지 않습니다. 무료 체험은 계정과 병동당 최초 한 번 제공됩니다.",
                 "payerChanged": "무료 체험의 결제 담당자가 변경됐어요. 등록 정보를 확인한 뒤 다시 진행해 주세요. 지금은 추가로 청구하지 않습니다.",
-                "publicOfferLine": "신규 병동 최초 1회 · 카드 등록 후 3개월 무료 · 종료 전 별도 유료 전환 동의 필요"
+                "publicOfferLine": "신규 병동 최초 1회 · 카드 등록 후 3개월 무료 · 종료 전 별도 유료 전환 동의 필요",
+                "dueTodayLabel": "오늘 결제금액",
+                "registrationConsentShort": "[필수] 무료 체험 및 카드 등록에 동의해요",
+                "conversionSummary": "유료 전환은 무료 종료 전 별도 동의 후 진행돼요.",
+                "registerHint": "카드를 등록하면 무료 이용이 시작돼요.",
+                "termsDetails": "이용 조건 보기",
+                "summaryAfterTrial": "유료 전환 시 월 요금",
+                "capacityValidation": "{{minimum}}~10,000명 사이의 정수로 입력해 주세요."
             },
             "aiUpgrade": {
                 "headline": "이어서 근무표를 AI로 원하는 대로 조절해 보세요.",
@@ -7119,7 +7126,14 @@ export const en: TLocale = {
                 "backToBilling": "Back to plans & billing",
                 "policyTerms": "The 3-month free trial starts when card registration is complete and lasts 3 calendar months, with no charge at registration. Monthly billing begins at the end only after separate consent to the first charge date, monthly price and payment method within the final 30 days. No charge is made if you do not consent or cancel during the trial. Each account and ward can receive the trial only once.",
                 "payerChanged": "The trial billing owner has changed. Review the registration details before continuing. No additional charge is made now.",
-                "publicOfferLine": "Once per eligible new ward · 3 months free after card registration · Separate consent required before paid conversion"
+                "publicOfferLine": "Once per eligible new ward · 3 months free after card registration · Separate consent required before paid conversion",
+                "dueTodayLabel": "Due today",
+                "registrationConsentShort": "[Required] I agree to the free trial and card registration.",
+                "conversionSummary": "Paid conversion requires separate consent before your trial ends.",
+                "registerHint": "Your free trial starts when you register your card.",
+                "termsDetails": "View terms",
+                "summaryAfterTrial": "Monthly price if you switch to paid",
+                "capacityValidation": "Enter a whole number between {{minimum}} and 10,000."
             },
             "aiUpgrade": {
                 "headline": "Keep adjusting your schedule with AI.",
@@ -10752,7 +10766,14 @@ export const ja: TLocale = {
                 "backToBilling": "プラン・お支払いに戻る",
                 "policyTerms": "3か月無料トライアルはカード登録の完了日から暦で3か月間提供され、登録時の料金はかかりません。終了前の30日以内に初回請求日・月額料金・支払い方法を確認し、有料への切り替えに別途同意した場合に限り、終了日から毎月決済されます。同意しない場合やトライアル中に解約した場合、請求はありません。無料トライアルは、アカウントと病棟ごとに初回の1回のみ利用できます。",
                 "payerChanged": "無料トライアルの決済担当者が変更されました。登録情報を確認してから、もう一度お進みください。現在、追加の請求はありません。",
-                "publicOfferLine": "対象の新規病棟につき初回1回 · カード登録後3か月無料 · 有料への切り替え前に別途同意が必要"
+                "publicOfferLine": "対象の新規病棟につき初回1回 · カード登録後3か月無料 · 有料への切り替え前に別途同意が必要",
+                "dueTodayLabel": "本日の請求額",
+                "registrationConsentShort": "[必須] 無料トライアルとカード登録に同意します。",
+                "conversionSummary": "無料期間の終了前に別途同意いただいた場合のみ、有料へ切り替わります。",
+                "registerHint": "カードを登録すると無料トライアルが始まります。",
+                "termsDetails": "利用条件を見る",
+                "summaryAfterTrial": "有料に切り替えた場合の月額料金",
+                "capacityValidation": "{{minimum}}〜10,000人の範囲で整数を入力してください。"
             },
             "aiUpgrade": {
                 "headline": "引き続きAIで勤務表をご希望の形に調整しましょう。",
@@ -14385,7 +14406,14 @@ export const zh: TLocale = {
                 "backToBilling": "返回套餐与付款",
                 "policyTerms": "3个月免费试用自完成银行卡登记之日起开始，按日历计算为期3个月，登记时不收取费用。只有在结束前30天内确认首次扣款日期、月费和付款方式，并另行同意转为付费后，才会从试用结束日起按月扣款。如未同意或在试用期间取消，不会扣款。每个账号及病区均仅可享受一次免费试用。",
                 "payerChanged": "免费试用的付款负责人已变更。请确认登记信息后再继续。现在不会额外扣款。",
-                "publicOfferLine": "符合条件的新病区仅限首次 · 登记银行卡后免费3个月 · 转为付费前需另行同意"
+                "publicOfferLine": "符合条件的新病区仅限首次 · 登记银行卡后免费3个月 · 转为付费前需另行同意",
+                "dueTodayLabel": "今日应付",
+                "registrationConsentShort": "[必选] 我同意免费试用并登记银行卡。",
+                "conversionSummary": "转为付费需在免费试用结束前另行同意。",
+                "registerHint": "登记银行卡后即可开始免费试用。",
+                "termsDetails": "查看使用条款",
+                "summaryAfterTrial": "转为付费后的月费",
+                "capacityValidation": "请输入{{minimum}}至10,000之间的整数。"
             },
             "aiUpgrade": {
                 "headline": "继续使用AI，按您的需求调整排班表。",
@@ -18018,7 +18046,14 @@ export const zhTW: TLocale = {
                 "backToBilling": "返回方案與付款",
                 "policyTerms": "3個月免費試用自完成卡片登錄之日起開始，按日曆計算為期3個月，登錄時不收取費用。只有在結束前30天內確認首次扣款日期、月費及付款方式，並另行同意轉為付費後，才會從試用結束日起按月扣款。如未同意或在試用期間取消，不會扣款。每個帳號及病房均僅可享有一次免費試用。",
                 "payerChanged": "免費試用的付款負責人已變更。請確認登錄資訊後再繼續。現在不會額外扣款。",
-                "publicOfferLine": "符合條件的新病房僅限首次 · 登錄卡片後免費3個月 · 轉為付費前須另行同意"
+                "publicOfferLine": "符合條件的新病房僅限首次 · 登錄卡片後免費3個月 · 轉為付費前須另行同意",
+                "dueTodayLabel": "今日應付",
+                "registrationConsentShort": "[必要] 我同意免費試用並登錄卡片。",
+                "conversionSummary": "轉為付費須在免費試用結束前另行同意。",
+                "registerHint": "登錄卡片後即可開始免費試用。",
+                "termsDetails": "查看使用條款",
+                "summaryAfterTrial": "轉為付費後的月費",
+                "capacityValidation": "請輸入{{minimum}}至10,000之間的整數。"
             },
             "aiUpgrade": {
                 "headline": "繼續使用AI，依您的需求調整班表。",
@@ -21651,7 +21686,14 @@ export const th: TLocale = {
                 "backToBilling": "กลับไปหน้าแพ็กเกจและการชำระเงิน",
                 "policyTerms": "การทดลองใช้ฟรีเริ่มเมื่อลงทะเบียนบัตรสำเร็จและมีระยะเวลา 3 เดือนตามปฏิทิน โดยไม่มีการเรียกเก็บค่าบริการขณะลงทะเบียน การเรียกเก็บเงินรายเดือนจะเริ่มในวันสิ้นสุดการทดลองใช้ก็ต่อเมื่อคุณตรวจสอบวันเรียกเก็บเงินครั้งแรก ค่าบริการรายเดือน และวิธีชำระเงิน แล้วให้ความยินยอมแยกต่างหากในการเปลี่ยนเป็นแบบชำระเงินภายใน 30 วันสุดท้าย หากคุณไม่ยินยอมหรือยกเลิกระหว่างการทดลองใช้ จะไม่มีการเรียกเก็บเงิน แต่ละบัญชีและแต่ละวอร์ดมีสิทธิ์ทดลองใช้ฟรีได้เพียงครั้งเดียว",
                 "payerChanged": "ผู้รับผิดชอบการชำระเงินของการทดลองใช้ฟรีเปลี่ยนไปแล้ว โปรดตรวจสอบข้อมูลที่ลงทะเบียนก่อนดำเนินการต่อ ตอนนี้จะไม่มีการเรียกเก็บเงินเพิ่มเติม",
-                "publicOfferLine": "ครั้งเดียวสำหรับหอผู้ป่วยใหม่ที่มีสิทธิ์ · ฟรี 3 เดือนหลังลงทะเบียนบัตร · ต้องยินยอมแยกต่างหากก่อนเปลี่ยนเป็นแบบชำระเงิน"
+                "publicOfferLine": "ครั้งเดียวสำหรับหอผู้ป่วยใหม่ที่มีสิทธิ์ · ฟรี 3 เดือนหลังลงทะเบียนบัตร · ต้องยินยอมแยกต่างหากก่อนเปลี่ยนเป็นแบบชำระเงิน",
+                "dueTodayLabel": "ยอดชำระวันนี้",
+                "registrationConsentShort": "[จำเป็น] ฉันยินยอมทดลองใช้ฟรีและลงทะเบียนบัตร",
+                "conversionSummary": "การเปลี่ยนเป็นแบบชำระเงินต้องได้รับความยินยอมแยกต่างหากก่อนสิ้นสุดการทดลองใช้ฟรี",
+                "registerHint": "การทดลองใช้ฟรีจะเริ่มเมื่อคุณลงทะเบียนบัตร",
+                "termsDetails": "ดูเงื่อนไขการใช้งาน",
+                "summaryAfterTrial": "ค่าบริการรายเดือนหากเปลี่ยนเป็นแบบชำระเงิน",
+                "capacityValidation": "กรอกจำนวนเต็มระหว่าง {{minimum}} ถึง 10,000 คน"
             },
             "aiUpgrade": {
                 "headline": "ปรับตารางเวรต่อด้วย AI ให้ได้ตามที่ต้องการ",
@@ -25284,7 +25326,14 @@ export const vi: TLocale = {
                 "backToBilling": "Quay lại gói dịch vụ và thanh toán",
                 "policyTerms": "Thời gian dùng thử miễn phí bắt đầu khi hoàn tất đăng ký thẻ và kéo dài 3 tháng theo lịch. Bạn không bị thu phí khi đăng ký. Việc thu phí hằng tháng chỉ bắt đầu vào ngày kết thúc dùng thử nếu trong 30 ngày cuối, bạn đã xác nhận ngày thu phí đầu tiên, mức phí hằng tháng và phương thức thanh toán, đồng thời đồng ý riêng về việc chuyển sang trả phí. Bạn không bị thu phí nếu không đồng ý hoặc hủy trong thời gian dùng thử. Mỗi tài khoản và mỗi khoa chỉ được dùng thử một lần.",
                 "payerChanged": "Người phụ trách thanh toán của gói dùng thử đã thay đổi. Hãy kiểm tra thông tin đăng ký trước khi tiếp tục. Hiện không thu thêm khoản phí nào.",
-                "publicOfferLine": "Một lần cho mỗi khoa mới đủ điều kiện · Miễn phí 3 tháng sau khi đăng ký thẻ · Cần đồng ý riêng trước khi chuyển sang trả phí"
+                "publicOfferLine": "Một lần cho mỗi khoa mới đủ điều kiện · Miễn phí 3 tháng sau khi đăng ký thẻ · Cần đồng ý riêng trước khi chuyển sang trả phí",
+                "dueTodayLabel": "Số tiền thanh toán hôm nay",
+                "registrationConsentShort": "[Bắt buộc] Tôi đồng ý dùng thử miễn phí và đăng ký thẻ.",
+                "conversionSummary": "Việc chuyển sang trả phí cần có sự đồng ý riêng trước khi kết thúc dùng thử.",
+                "registerHint": "Thời gian dùng thử miễn phí bắt đầu khi bạn đăng ký thẻ.",
+                "termsDetails": "Xem điều khoản",
+                "summaryAfterTrial": "Phí hằng tháng nếu chuyển sang trả phí",
+                "capacityValidation": "Nhập số nguyên từ {{minimum}} đến 10.000 người."
             },
             "aiUpgrade": {
                 "headline": "Tiếp tục điều chỉnh lịch trực bằng AI theo ý bạn.",

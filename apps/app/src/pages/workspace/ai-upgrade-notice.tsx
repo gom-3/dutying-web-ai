@@ -158,9 +158,9 @@ function RoutedAiUpgradeNotice({wardId, reason, beforeRegister, onEditManually, 
                         >
                             <header className="ai-upgrade-dialog__header">
                                 <div>
-                                    <Dialog.Title>{t('3개월 무료로 계속하기', 'Continue free for 3 months')}</Dialog.Title>
+                                    <Dialog.Title>{t('Plus 3개월 무료 체험', 'Try Plus free for 3 months')}</Dialog.Title>
                                     <Dialog.Description>
-                                        {t('신청 조건과 카드 등록 안내', 'Trial terms and card registration')}
+                                        {t('카드를 등록하면 무료 이용이 시작돼요.', 'Your free trial starts when you register your card.')}
                                     </Dialog.Description>
                                 </div>
                                 <Dialog.Close asChild>

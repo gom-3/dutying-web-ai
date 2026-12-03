@@ -1,5 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useId, useRef, useState, type ReactNode} from 'react';
+import {useTranslation} from 'react-i18next';
 import {Link, useLocation} from 'react-router';
 import useAuthStore from '@/features/auth/model/store';
 import {commercialGet, commercialPost, commercialQueryKey, type Scope} from '@/features/commercial/api';
@@ -9,8 +10,9 @@ import {quoteTimestamp} from '@/features/commercial/quote-terms';
 import {loadToss, openTossBilling} from '@/features/commercial/toss-sdk';
 import {clearTrialEditorReturn, readTrialEditorReturn, saveTrialEditorReturn} from '@/features/commercial/trial-editor-return';
 import type {TBeforeTrialRegistration} from '@/features/commercial/trial-editor-return';
-import type {TPublicOffer} from '@/pages/subscription-info';
+import {RefundConditions, SubscriptionConditions, type TPublicOffer} from '@/pages/subscription-info';
 import {sellerReady} from '@/shared/business/profile';
+import {PlusCheckoutInfoDialog} from './plus-checkout-dialog';
 import {ActionsFeedback, ErrorView, Field, Notice, Section, useAction, useCopy} from './workspace-ui';
 import './plus-trial.css';
 
@@ -104,6 +106,8 @@ export function PlusTrialPanel({
     onProviderSettled?: (error?: unknown) => void;
 }) {
     const t = useCopy();
+    const {t: translate} = useTranslation();
+    const capacityHintId = useId();
     const {money, date: formatDate} = usePaymentFormat();
     const date = (value: string | null) => formatDate(value ?? undefined);
     const accountId = useAuthStore((s) => s.accountId);
@@ -214,11 +218,16 @@ export function PlusTrialPanel({
     return (
         <Section
             title={current ? t('Plus 무료 체험 이용 중', 'Your Plus free trial') : t('Plus 3개월 무료 체험', 'Try Plus free for 3 months')}
-            className="plus-trial"
+            className={current ? 'plus-trial' : 'plus-trial plus-trial--signup'}
         >
-            <p className="plus-trial__price">
-                {current ? t('무료 이용 중', 'Free trial active') : t('오늘 결제금액 0원', 'Due today: ₩0')}
-            </p>
+            {current ? (
+                <p className="plus-trial__price">{t('무료 이용 중', 'Free trial active')}</p>
+            ) : (
+                <p className="plus-trial__today">
+                    <span>{t('오늘 결제금액', 'Due today')}</span>
+                    <strong>{money(0)}</strong>
+                </p>
+            )}
             <dl className="plus-trial__facts">
                 <div>
                     <dt>{t('무료 이용 종료일', 'Free trial ends')}</dt>
@@ -228,16 +237,25 @@ export function PlusTrialPanel({
                     </dd>
                 </div>
                 <div>
-                    <dt>{t('무료 종료 후 월 요금 · VAT 포함', 'Monthly price after trial · VAT included')}</dt>
-                    <dd>{current ? money(current.monthlyGross) : valid ? money(monthly) : '—'}</dd>
-                </div>
-                <div>
-                    <dt>{t('매월 AI 채우기', 'AI fills per month')}</dt>
+                    <dt>
+                        {current
+                            ? t('무료 종료 후 월 요금 · VAT 포함', 'Monthly price after trial · VAT included')
+                            : t('유료 전환 시 월 요금', 'Monthly price if you switch to paid')}
+                    </dt>
                     <dd>
-                        {current?.generate ?? p.generate}
-                        {t('회', ' uses')}
+                        {current ? money(current.monthlyGross) : valid ? money(monthly) : '—'}
+                        {!current ? <small>{t('부가세 포함', 'VAT included')}</small> : null}
                     </dd>
                 </div>
+                {current ? (
+                    <div>
+                        <dt>{t('매월 AI 채우기', 'AI fills per month')}</dt>
+                        <dd>
+                            {current.generate}
+                            {t('회', ' uses')}
+                        </dd>
+                    </div>
+                ) : null}
                 {current ? (
                     <div>
                         <dt>{t('계약 인원', 'Staff capacity')}</dt>
@@ -254,107 +272,130 @@ export function PlusTrialPanel({
                     </div>
                 ) : null}
             </dl>
-            <Notice>
-                {current
-                    ? t(
-                          '카드 등록 완료일부터 달력 기준 3개월 무료예요. 종료 전 30일 이내에 유료 전환에 별도로 동의해야 결제가 시작돼요.',
-                          'Your trial lasts 3 calendar months from card registration. A separate paid-conversion consent is required within the final 30 days.',
-                      )
-                    : t(
-                          '지금은 카드만 등록해요. 등록이 완료되면 3개월 무료 이용이 시작돼요.',
-                          'Register your card now. Your 3 free months start when registration is complete.',
-                      )}
-            </Notice>
+            {current ? (
+                <Notice>
+                    {t(
+                        '카드 등록 완료일부터 달력 기준 3개월 무료예요. 종료 전 30일 이내에 유료 전환에 별도로 동의해야 결제가 시작돼요.',
+                        'Your trial lasts 3 calendar months from card registration. A separate paid-conversion consent is required within the final 30 days.',
+                    )}
+                </Notice>
+            ) : null}
             {!current ? (
                 <>
-                    <Field label={t('편성할 총 인원', 'Total staff capacity')}>
-                        <input
-                            type="number"
-                            min={p.minimumCapacity}
-                            max={10000}
-                            value={capacityText}
-                            onChange={(e) => {
-                                setStaff(e.target.value);
-                                setConsent(false);
-                            }}
-                            aria-invalid={!valid}
-                        />
-                    </Field>
-                    <p>
-                        {t('기본', 'Includes')} {p.includedStaff}
-                        {t('명 · 초과 1명당 월', ' staff · each extra staff per month')} {money(p.extraStaffGross)}
+                    <div className="plus-trial__capacity">
+                        <Field label={t('편성할 총 인원', 'Total staff capacity')} suffix={t('명', ' staff')}>
+                            <input
+                                type="number"
+                                min={p.minimumCapacity}
+                                max={10000}
+                                value={capacityText}
+                                onChange={(e) => {
+                                    setStaff(e.target.value);
+                                    setConsent(false);
+                                }}
+                                aria-invalid={!valid}
+                                aria-describedby={!valid ? capacityHintId : undefined}
+                            />
+                        </Field>
+                        {!valid ? (
+                            <p id={capacityHintId} className="plus-trial__capacity-error" role="alert">
+                                {translate('page.plusBilling.trial.capacityValidation', {
+                                    minimum: Math.max(p.minimumCapacity, p.includedStaff),
+                                })}
+                            </p>
+                        ) : null}
+                        <p className="plus-trial__capacity-hint">
+                            {t('기본', 'Includes')} {p.includedStaff}
+                            {t('명 · 초과 1명당 월', ' staff · each extra staff per month')} {money(p.extraStaffGross)}
+                        </p>
+                        <p className="plus-trial__allowance">
+                            {t('매월 AI 채우기', 'AI fills per month')} {p.generate}
+                            {t('회', ' uses')}
+                        </p>
+                    </div>
+                    <div className="plus-trial__agreement">
+                        <label className="plus-trial__consent">
+                            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                            <span>
+                                {t(
+                                    '[필수] 무료 체험 및 카드 등록에 동의해요',
+                                    '[Required] I agree to the free trial and card registration.',
+                                )}
+                            </span>
+                        </label>
+                        <PlusCheckoutInfoDialog
+                            className="plus-trial__terms"
+                            stacked
+                            label={t('이용 조건 보기', 'View terms')}
+                            description={t('이용 조건·해지 안내', 'Terms and cancellation')}
+                        >
+                            <SubscriptionConditions />
+                            <RefundConditions />
+                        </PlusCheckoutInfoDialog>
+                    </div>
+                    <p className="plus-trial__future-consent">
+                        {t(
+                            '유료 전환은 무료 종료 전 별도 동의 후 진행돼요.',
+                            'Paid conversion requires separate consent before your trial ends.',
+                        )}
                     </p>
-                    <label className="plus-trial__consent">
-                        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                        <span>
-                            {t(
-                                '무료 기간, 종료 후 월 요금과 해지 조건을 확인했으며, 카드 등록 및 무료 체험 시작에 동의합니다.',
-                                'I have reviewed the trial, future monthly price and cancellation conditions, and agree to register my card and start the trial.',
-                            )}
-                        </span>
-                    </label>
-                    <Link to="/subscription-terms">{t('이용 조건·해지 안내', 'Terms and cancellation')}</Link>
-                    <button
-                        className="primary"
-                        disabled={!ready || !consent || action.busy}
-                        onClick={() =>
-                            void action.run(async () => {
-                                const requestingAccount = accountId;
+                    <div className="plus-trial__submit">
+                        <button
+                            className="primary"
+                            disabled={!ready || !consent || action.busy}
+                            onClick={() =>
+                                void action.run(async () => {
+                                    const requestingAccount = accountId;
 
-                                await loadToss();
-
-                                if (!mounted.current || requestingAccount !== actor.current) return;
-
-                                const restore = await beforeRegister?.();
-
-                                let providerStarted = false;
-                                let providerError: unknown;
-
-                                try {
-                                    const body = {capacity, priceVersion: p.priceVersion, termsVersion: p.termsVersion, consent: true};
-                                    const registration = await commercialPost<{
-                                        id: string;
-                                        trialId: string;
-                                        clientKey: string;
-                                        customerKey: string;
-                                        returnUrl: string;
-                                    }>(`/v2/billing-scopes/${scope.scopeId}/trial`, body, action.keyFor(`plus-trial:${attempt}`, body));
+                                    await loadToss();
 
                                     if (!mounted.current || requestingAccount !== actor.current) return;
 
-                                    if (returnTo && requestingAccount !== null)
-                                        saveTrialEditorReturn({
-                                            accountId: requestingAccount,
-                                            wardId: Number(scope.ref),
-                                            scopeId: scope.scopeId,
-                                            trialId: registration.trialId,
-                                            path: returnTo,
-                                        });
+                                    const restore = await beforeRegister?.();
 
-                                    providerStarted = true;
-                                    onProviderOpen?.();
-                                    await openTossBilling(registration);
-                                } catch (error) {
-                                    providerError = error;
-                                    throw error;
-                                } finally {
-                                    if (typeof restore === 'function') restore();
+                                    let providerStarted = false;
+                                    let providerError: unknown;
 
-                                    setAttempt((value) => value + 1);
+                                    try {
+                                        const body = {capacity, priceVersion: p.priceVersion, termsVersion: p.termsVersion, consent: true};
+                                        const registration = await commercialPost<{
+                                            id: string;
+                                            trialId: string;
+                                            clientKey: string;
+                                            customerKey: string;
+                                            returnUrl: string;
+                                        }>(`/v2/billing-scopes/${scope.scopeId}/trial`, body, action.keyFor(`plus-trial:${attempt}`, body));
 
-                                    if (providerStarted) onProviderSettled?.(providerError);
-                                }
-                            })
-                        }
-                    >
-                        {t('카드 등록하고 무료 시작', 'Register card & start free')}
-                    </button>
-                    <p className="plus-trial__future-consent">
-                        {t(
-                            '카드 등록 완료일부터 달력 기준 3개월 무료예요. 종료 전 30일 이내에 유료 전환에 별도로 동의해야 결제가 시작돼요.',
-                            'Your trial lasts 3 calendar months from card registration. A separate paid-conversion consent is required within the final 30 days.',
-                        )}
-                    </p>
+                                        if (!mounted.current || requestingAccount !== actor.current) return;
+
+                                        if (returnTo && requestingAccount !== null)
+                                            saveTrialEditorReturn({
+                                                accountId: requestingAccount,
+                                                wardId: Number(scope.ref),
+                                                scopeId: scope.scopeId,
+                                                trialId: registration.trialId,
+                                                path: returnTo,
+                                            });
+
+                                        providerStarted = true;
+                                        onProviderOpen?.();
+                                        await openTossBilling(registration);
+                                    } catch (error) {
+                                        providerError = error;
+                                        throw error;
+                                    } finally {
+                                        if (typeof restore === 'function') restore();
+
+                                        setAttempt((value) => value + 1);
+
+                                        if (providerStarted) onProviderSettled?.(providerError);
+                                    }
+                                })
+                            }
+                        >
+                            {t('카드 등록하고 무료 시작', 'Register card & start free')}
+                        </button>
+                    </div>
                 </>
             ) : current.status === 'CANCELED' ? (
                 <p role="status">
