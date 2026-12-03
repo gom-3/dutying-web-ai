@@ -55,6 +55,7 @@ type TSelectOption = {
     name?: string;
     color?: string;
     classification?: TShiftTypeLike['classification'];
+    rotationSystem?: TShiftTypeLike['rotationSystem'];
     isOff?: boolean;
     isPreceptor?: boolean;
     isPreceptee?: boolean;
@@ -1549,7 +1550,7 @@ function createSoftRuleTemplates(templates: TShiftConstraintTemplate[], t: TType
             }
 
             if (template.templateCode === 'STAFF_COUNT_BY_SHIFT' && control.key === 'shift') {
-                return {...control, optionsKey: 'dutyStrict'};
+                return {...control, optionsKey: template.supportsShiftTotal ? 'staffingShifts' : 'dutyStrict'};
             }
 
             return control;
@@ -1576,7 +1577,9 @@ function createSoftRuleTemplates(templates: TShiftConstraintTemplate[], t: TType
                       const interpolation = {
                           target: params.target ?? '',
                           dateScope: params.dateScope ?? '',
-                          shift: params.shift ?? '',
+                          shift: params.isShiftTotal
+                              ? t('page.makeShift.constraints.shiftTotal.label', {shifts: params.shift})
+                              : (params.shift ?? ''),
                           count: params.count ?? '',
                       };
 
@@ -1638,7 +1641,9 @@ function isPersonalDateExclusion(templateCode: string, params: Record<string, un
 }
 
 function personalDateExclusionTemplate(template: TSoftRuleTemplate, t: TTypedT): TSoftRuleTemplate {
-    const controls = template.controls.filter((control) => ['target', 'dateScope', 'shift'].includes(control.key));
+    const controls = template.controls
+        .filter((control) => ['target', 'dateScope', 'shift'].includes(control.key))
+        .map((control) => (control.key === 'shift' ? {...control, optionsKey: 'dutyStrict'} : control));
     const pattern = t('page.makeShift.constraints.personalExclusion.sentence');
 
     return {
@@ -2269,10 +2274,18 @@ function getStaffingDuplicateOperator(rule: TShiftConstraintRuleDraft) {
     return null;
 }
 
+function selectedStaffingShiftIds(value: unknown): number[] {
+    if (!isConstraintOption(value)) return [];
+    if (value.type === 'SHIFT_TOTAL') return value.wardShiftTypeIds ?? [];
+    return value.wardShiftTypeId == null ? [] : [value.wardShiftTypeId];
+}
+
 function getStaffingDuplicateShift(rule: TShiftConstraintRuleDraft) {
     const value = rule.params.shift ?? rule.params.duty;
 
     if (isConstraintOption(value)) {
+        if (value.type === 'SHIFT_TOTAL') return `SHIFT_TOTAL:${[...(value.wardShiftTypeIds ?? [])].sort((a, b) => a - b).join(',')}`;
+
         if (value.wardShiftTypeId != null) return `SHIFT_ID:${value.wardShiftTypeId}`;
 
         if (value.code) return `SHIFT_CODE:${String(value.code).trim().toUpperCase()}`;
@@ -2526,6 +2539,7 @@ function mergeSelectOptionDetails(left: TSelectOption, right: TSelectOption): TS
         name: left.name ?? right.name,
         color: left.color ?? right.color,
         classification: left.classification ?? right.classification,
+        rotationSystem: left.rotationSystem ?? right.rotationSystem,
         isOff: left.isOff ?? right.isOff,
         isPreceptor: left.isPreceptor === true || right.isPreceptor === true ? true : (left.isPreceptor ?? right.isPreceptor),
         isPreceptee: left.isPreceptee === true || right.isPreceptee === true ? true : (left.isPreceptee ?? right.isPreceptee),
@@ -2772,6 +2786,7 @@ function toSelectOption(option: TShiftConstraintOption, optionMapKey: string, sh
         name,
         color: shiftType?.color,
         classification: shiftType?.classification ?? option.classification,
+        rotationSystem: shiftType?.rotationSystem ?? option.rotationSystem,
         isOff: shiftType?.isOff,
         raw: option,
     };
@@ -3104,6 +3119,15 @@ function getControlParamString(control: TControlDef, value: unknown, optionMap: 
             .join(', ');
     }
 
+    if (control.optionsKey === 'staffingShifts' && isConstraintOption(value) && value.type === 'SHIFT_TOTAL') {
+        return (value.wardShiftTypeIds ?? [])
+            .map((id) => {
+                const option = options.find((item) => item.raw?.wardShiftTypeId === id);
+                return option?.shortName ?? option?.label ?? String(id);
+            })
+            .join(' + ');
+    }
+
     const matchedOption = options.find((option) => doesSelectOptionMatchValue(option, value));
 
     return matchedOption?.label ?? stringValue;
@@ -3123,6 +3147,7 @@ function normalizeSoftRuleParams(
         normalized[control.key] = getControlParamString(control, params[control.key], optionMap);
     });
 
+    if (getConstraintOptionType(params.shift) === 'SHIFT_TOTAL') normalized.isShiftTotal = 'true';
     return normalized;
 }
 
@@ -3256,11 +3281,12 @@ type TInlineDropdownProps = {
     value: string;
     options: TSelectOption[];
     minWidth?: number;
+    selectedShiftIds?: number[];
     ariaLabel?: string;
     onChange: (option: TSelectOption) => void;
 };
 
-function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TInlineDropdownProps) {
+function InlineDropdown({value, options, minWidth = 72, selectedShiftIds, ariaLabel, onChange}: TInlineDropdownProps) {
     const {t} = useTypedTranslation();
     const editorContext = useConstraintEditorContext();
     const [open, setOpen] = useState(false);
@@ -3269,7 +3295,10 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
     const ref = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const selected = options.find((option) => option.label === value || option.value === value) ?? options[0];
-    const alignOptionsLeft = options.some((option) => option.kind === 'nurse');
+    const isShiftPicker = selectedShiftIds !== undefined;
+    const alignOptionsLeft = isShiftPicker || options.some((option) => option.kind === 'nurse');
+    const selectionText =
+        selectedShiftIds && selectedShiftIds.length > 1 ? t('page.makeShift.constraints.shiftTotal.label', {shifts: value}) : value;
     const buttonClassName =
         'inline-flex h-8 cursor-pointer items-center justify-between gap-1.5 rounded-[8px] bg-white px-2.5 font-apple text-[14px] font-semibold text-main-1 ring-1 ring-main-4 transition-[box-shadow,background-color] hover:bg-[#FBFAFF] focus-visible:ring-2 focus-visible:ring-main-1/25 focus-visible:outline-none';
     const updateMenuPosition = useCallback(() => {
@@ -3280,7 +3309,7 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
         const spaceBelow = window.innerHeight - rect.bottom;
         const spaceAbove = rect.top;
         const nextOpenUpward = spaceBelow < estimatedMenuHeight && spaceAbove > spaceBelow;
-        const menuMinWidth = Math.max(rect.width, minWidth);
+        const menuMinWidth = Math.min(window.innerWidth - 24, Math.max(rect.width, minWidth, isShiftPicker ? 228 : 0));
         const viewportPadding = 12;
         const left = Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - menuMinWidth - viewportPadding));
 
@@ -3290,7 +3319,7 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
                 ? {left, bottom: window.innerHeight - rect.top + 4, minWidth: menuMinWidth}
                 : {left, top: rect.bottom + 4, minWidth: menuMinWidth},
         );
-    }, [minWidth, options.length]);
+    }, [minWidth, options.length, isShiftPicker]);
     const toggleOpen = () => {
         if (!open) updateMenuPosition();
 
@@ -3318,6 +3347,14 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
         };
     }, [open, updateMenuPosition]);
 
+    const shiftMenuVisible = open && isShiftPicker && menuPosition !== null;
+    useEffect(() => {
+        const menu = menuRef.current;
+        if (shiftMenuVisible && menu && !menu.contains(document.activeElement)) {
+            menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({preventScroll: true});
+        }
+    }, [shiftMenuVisible]);
+
     const menuStyle = menuPosition
         ? {
               left: `${menuPosition.left}px`,
@@ -3332,7 +3369,8 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
                 type="button"
                 aria-haspopup="listbox"
                 aria-expanded={open}
-                aria-label={ariaLabel}
+                aria-label={selectedShiftIds ? `${ariaLabel} · ${selectionText}` : ariaLabel}
+                title={selectedShiftIds ? t('page.makeShift.constraints.shiftTotal.hint') : undefined}
                 onClick={toggleOpen}
                 onKeyDown={(event) => {
                     if (open && event.key === 'Escape') {
@@ -3341,10 +3379,20 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
                         setOpen(false);
                     }
                 }}
-                className={buttonClassName}
+                className={
+                    selectedShiftIds
+                        ? 'inline-flex min-h-8 max-w-full items-center gap-1 rounded-[8px] bg-main-light px-2 py-1 text-sm font-semibold text-main-1 hover:bg-main-4 focus-visible:bg-main-1 focus-visible:text-white'
+                        : buttonClassName
+                }
                 style={{minWidth}}
             >
-                {selected ? <SelectOptionContent option={selected} compact /> : <span className="max-w-[120px] truncate">{value}</span>}
+                {selectedShiftIds ? (
+                    <span className="max-w-56 text-left break-words">{selectionText}</span>
+                ) : selected ? (
+                    <SelectOptionContent option={selected} compact />
+                ) : (
+                    <span className="max-w-[120px] truncate">{value}</span>
+                )}
                 <ChevronDown className={`size-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
 
@@ -3353,8 +3401,24 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
                       <div
                           ref={menuRef}
                           role="listbox"
+                          aria-multiselectable={selectedShiftIds ? true : undefined}
                           aria-label={ariaLabel}
                           onKeyDown={(event) => {
+                              if (isShiftPicker && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+                                  const items = Array.from(
+                                      event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+                                  );
+                                  const index = items.indexOf(document.activeElement as HTMLButtonElement);
+                                  const next =
+                                      event.key === 'Home'
+                                          ? 0
+                                          : event.key === 'End'
+                                            ? items.length - 1
+                                            : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                                  event.preventDefault();
+                                  items[next]?.focus();
+                                  return;
+                              }
                               if (event.key !== 'Escape') return;
 
                               event.preventDefault();
@@ -3363,14 +3427,26 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
                               ref.current?.querySelector('button')?.focus();
                           }}
                           style={menuStyle}
-                          className={`dropdown-scrollbar-visible fixed z-[2147483647] max-h-[220px] animate-in overflow-y-auto rounded-[10px] border border-gray-6 bg-white py-1 shadow-[0px_10px_28px_rgba(95,100,135,0.16)] duration-150 fade-in-0 zoom-in-95 ${
-                              openUpward ? 'slide-in-from-bottom-1' : 'slide-in-from-top-1'
-                          }`}
+                          className={
+                              selectedShiftIds
+                                  ? 'dropdown-scrollbar-visible fixed z-[2147483647] max-h-[220px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-[10px] bg-gray-7 p-1'
+                                  : `dropdown-scrollbar-visible fixed z-[2147483647] max-h-[220px] animate-in overflow-y-auto rounded-[10px] border border-gray-6 bg-white py-1 shadow-[0px_10px_28px_rgba(95,100,135,0.16)] duration-150 fade-in-0 zoom-in-95 ${
+                                        openUpward ? 'slide-in-from-bottom-1' : 'slide-in-from-top-1'
+                                    }`
+                          }
                       >
+                          {selectedShiftIds && (
+                              <div role="presentation" className="px-2 py-1 text-xs text-sub-1">
+                                  {t('page.makeShift.constraints.shiftTotal.hint')}
+                              </div>
+                          )}
                           {options.map((option) => {
-                              const isSelected = option.label === selected?.label;
+                              const isSelected = selectedShiftIds
+                                  ? selectedShiftIds.includes(option.raw?.wardShiftTypeId ?? -1)
+                                  : option.label === selected?.label;
                               const disabledReason = option.disabledReasonKey ? t(option.disabledReasonKey) : null;
-                              const disabled = Boolean(disabledReason && !isSelected);
+                              const disabled =
+                                  Boolean(disabledReason && !isSelected) || Boolean(selectedShiftIds?.length === 1 && isSelected);
 
                               return (
                                   <button
@@ -3382,19 +3458,41 @@ function InlineDropdown({value, options, minWidth = 72, ariaLabel, onChange}: TI
                                       disabled={disabled}
                                       title={disabledReason ?? undefined}
                                       className={cn(
-                                          'flex w-full cursor-pointer items-center px-3 py-2 font-apple text-[14px] whitespace-nowrap transition-colors hover:bg-gray-7 focus-visible:outline-2 focus-visible:outline-main-1',
+                                          selectedShiftIds
+                                              ? 'flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-white focus-visible:bg-main-4 focus-visible:font-bold'
+                                              : 'flex w-full cursor-pointer items-center px-3 py-2 font-apple text-[14px] whitespace-nowrap transition-colors hover:bg-gray-7 focus-visible:outline-2 focus-visible:outline-main-1',
                                           alignOptionsLeft ? 'justify-start text-left' : 'justify-center text-center',
                                           isSelected ? 'bg-main-light font-semibold text-main-1' : 'text-sub-1',
-                                          disabled ? 'cursor-not-allowed text-gray-4 opacity-55 hover:bg-transparent' : null,
+                                          disabled && !isSelected ? 'cursor-not-allowed text-gray-4 opacity-55 hover:bg-transparent' : null,
                                       )}
                                       onClick={() => {
                                           if (disabled) return;
 
                                           onChange(option);
-                                          setOpen(false);
+                                          if (!selectedShiftIds) setOpen(false);
                                       }}
                                   >
-                                      <SelectOptionContent option={option} />
+                                      {selectedShiftIds ? (
+                                          <>
+                                              <span className="h-3 w-3 shrink-0 rounded-full" style={{backgroundColor: option.color}} />
+                                              <span className="min-w-0 flex-1 text-left break-words">
+                                                  <strong>{option.shortName}</strong>
+                                                  {option.name && option.name !== option.shortName && ` · ${option.name}`}
+                                                  {option.rotationSystem && option.rotationSystem !== 'NONE' && (
+                                                      <small className="block text-gray-3">
+                                                          {t(
+                                                              option.rotationSystem === 'TWO'
+                                                                  ? 'page.wardSettings.shiftTypes.rotation.twoBadge'
+                                                                  : 'page.wardSettings.shiftTypes.rotation.threeBadge',
+                                                          )}
+                                                      </small>
+                                                  )}
+                                              </span>
+                                              {isSelected && <span aria-hidden="true">✓</span>}
+                                          </>
+                                      ) : (
+                                          <SelectOptionContent option={option} />
+                                      )}
                                       {disabledReason ? (
                                           <span className="ml-2 shrink-0 rounded-full bg-gray-7 px-1.5 py-0.5 text-[11px] font-semibold text-gray-4">
                                               {disabledReason}
@@ -3982,6 +4080,35 @@ function SoftSentence({template, params, optionMap, onParamChange}: TSoftSentenc
 
                 const options = getOptionsForControl(control, template, params, optionMap);
                 const selected = getControlDisplayValue(control, template, displayParams, optionMap);
+                if (control.optionsKey === 'staffingShifts') {
+                    const ids = selectedStaffingShiftIds(params[control.key]);
+                    return (
+                        <InlineDropdown
+                            key={`${template.id}-staffing-shifts-${idx}`}
+                            value={selected}
+                            options={options}
+                            ariaLabel={accessibleLabel}
+                            selectedShiftIds={ids}
+                            onChange={(option) => {
+                                const id = option.raw?.wardShiftTypeId;
+                                if (id == null) return;
+                                const available = ids.filter((item) =>
+                                    options.some((candidate) => candidate.raw?.wardShiftTypeId === item),
+                                );
+                                const next = (available.includes(id) ? available.filter((item) => item !== id) : [...available, id]).sort(
+                                    (a, b) => a - b,
+                                );
+                                if (!next.length) return;
+                                onParamChange(
+                                    control.key,
+                                    next.length === 1
+                                        ? {type: 'WARD_SHIFT_TYPE', wardShiftTypeId: next[0]}
+                                        : {type: 'SHIFT_TOTAL', wardShiftTypeIds: next},
+                                );
+                            }}
+                        />
+                    );
+                }
                 const fixedNightOption = getFixedTwoShiftDutyOption(template, control, optionMap);
 
                 if (fixedNightOption) {
@@ -4565,6 +4692,14 @@ function getSoftRuleAddIssue(
     const backupIssue = getRuleBackupIssue(template.id, params);
 
     if (backupIssue) return backupIssue;
+
+    if (template.controls.some((control) => control.optionsKey === 'staffingShifts')) {
+        const ids = selectedStaffingShiftIds(params.shift);
+        const options = _optionMap.staffingShifts ?? [];
+        if (!ids.length || !ids.every((id) => options.some((option) => option.raw?.wardShiftTypeId === id))) {
+            return 'page.makeShift.constraints.shiftTotal.unavailable';
+        }
+    }
 
     if (
         template.personalExclusion &&
@@ -5219,7 +5354,12 @@ function ConstraintsContent({
                 );
             }
 
-            return shiftType.classification === 'DAY' || shiftType.classification === 'EVENING' || shiftType.classification === 'NIGHT';
+            return (
+                shiftType.classification === 'DAY' ||
+                shiftType.classification === 'NIGHT' ||
+                (shiftType.rotationSystem === 'THREE' && shiftType.classification === 'EVENING') ||
+                (shiftType.rotationSystem === 'TWO' && shiftType.classification === 'NIGHT_CONTINUATION')
+            );
         });
         const dutyOptions = uniqueByValue([
             {value: 'ALL_DUTY', label: t('page.makeShift.constraints.option.all'), raw: {type: 'ALL'}},
@@ -5234,6 +5374,7 @@ function ConstraintsContent({
                     color: shiftType.color,
                     raw: {type: 'WARD_SHIFT_TYPE', wardShiftTypeId: shiftType.wardShiftTypeId},
                     classification: shiftType.classification,
+                    rotationSystem: shiftType.rotationSystem,
                     isOff: shiftType.isOff,
                 })),
         ]);
@@ -5482,6 +5623,7 @@ function ConstraintsContent({
             // Leave is entered through leave management and dated shift requests.
             quotaDuty: filteredDutyOptions,
             dutyStrict: filteredDutyOptions.filter((option) => !isAllSelectOption(option)),
+            staffingShifts: filteredDutyOptions.filter((option) => option.raw?.wardShiftTypeId != null),
             date: (mergedOptionMap.date ?? []).filter(isOptionInCurrentMonth),
             dateScope: (mergedOptionMap.dateScope ?? []).filter(isOptionInCurrentMonth),
         };
@@ -5540,7 +5682,8 @@ function ConstraintsContent({
         onError: (_error, variables, context) => {
             if (variables.requestId === saveRulesRequestSeqRef.current) lastAutomaticSaveRef.current = null;
 
-            const conflict = (_error as {serverCode?: string; code?: number} | null)?.serverCode === 'SHIFT_CONSTRAINT_RULES_CHANGED';
+            const error = _error as {serverCode?: string; toastId?: string} | null;
+            const conflict = error?.serverCode === 'SHIFT_CONSTRAINT_RULES_CHANGED';
 
             if (variables.requestId !== saveRulesRequestSeqRef.current) {
                 if (conflict) void queryClient.invalidateQueries({queryKey: rulesQueryKey});
@@ -5566,6 +5709,10 @@ function ConstraintsContent({
             if (conflict) {
                 void queryClient.invalidateQueries({queryKey: rulesQueryKey});
                 notify.error(t('page.makeShift.constraints.toast.changedElsewhere'));
+            } else if (error?.serverCode === 'INVALID_STAFFING_SHIFT_SELECTION') {
+                void candidatesQuery.refetch();
+                void shiftTypeQuery.refetch();
+                if (!error.toastId) notify.error(t('page.makeShift.constraints.shiftTotal.unavailable'));
             } else notify.error(t('page.makeShift.constraints.toast.saveFailed'));
         },
     });
@@ -5835,7 +5982,8 @@ function ConstraintsContent({
             return true;
         } catch (error) {
             if (mounted.current) {
-                const conflict = (error as {serverCode?: string} | null)?.serverCode === 'SHIFT_CONSTRAINT_RULES_CHANGED';
+                const serverCode = (error as {serverCode?: string} | null)?.serverCode;
+                const conflict = serverCode === 'SHIFT_CONSTRAINT_RULES_CHANGED';
 
                 setEditorMessage({
                     reload: conflict,
@@ -5843,7 +5991,9 @@ function ConstraintsContent({
                         ? t('page.makeShift.constraints.toast.changedElsewhere')
                         : saved
                           ? t('page.makeShift.constraints.toast.appliedRefreshFailed')
-                          : t('page.makeShift.constraints.toast.saveFailed'),
+                          : serverCode === 'INVALID_STAFFING_SHIFT_SELECTION'
+                            ? t('page.makeShift.constraints.shiftTotal.unavailable')
+                            : t('page.makeShift.constraints.toast.saveFailed'),
                     error: true,
                 });
             }

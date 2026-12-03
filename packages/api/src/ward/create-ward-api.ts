@@ -28,6 +28,7 @@ import type {
     TReadWardChatDTO,
     TReqShiftReceptionSettingsResponse,
     TRequestShiftResponse,
+    TShiftConstraintOption,
     TShiftConstraintRuleCandidatesResponse,
     TShiftConstraintRulesResponse,
     TShiftResponse,
@@ -281,13 +282,13 @@ export const createWardApi = (client: IApiClient, options: TCreateWardApiOptions
                     ),
                 )
             ).data,
-        updateShiftConstraintRules: async (wardId: number, shiftTeamId: number, constraintRules: TUpdateShiftConstraintRulesDTO) =>
-            (
-                await client.put<TShiftConstraintRulesResponse>(
-                    wardPath(`/${wardId}/shift-teams/${shiftTeamId}/shift-constraint-rules`),
-                    constraintRules,
-                )
-            ).data,
+        updateShiftConstraintRules: async (wardId: number, shiftTeamId: number, constraintRules: TUpdateShiftConstraintRulesDTO) => {
+            const hasShiftTotal = constraintRules.rules?.some(
+                (rule) => (rule.params.shift as TShiftConstraintOption | undefined)?.type === 'SHIFT_TOTAL',
+            );
+            const path = `/${wardId}/shift-teams/${shiftTeamId}/shift-constraint-rules${hasShiftTotal ? '/v2' : ''}`;
+            return (await client.put<TShiftConstraintRulesResponse>(wardPath(path), constraintRules)).data;
+        },
         updateWardConstraint: async (wardId: number, shiftTeamId: number, constraint: TWardConstraintDTO) =>
             (await client.patch<TWardConstraintResponse>(wardPath(`/${wardId}/shift-teams/${shiftTeamId}/constraint`), constraint)).data,
         getWardByCode: async (code: string) =>

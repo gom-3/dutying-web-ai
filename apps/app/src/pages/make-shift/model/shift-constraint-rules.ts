@@ -47,10 +47,12 @@ export type TShiftConstraintRulesSavePayload = TUpdateShiftConstraintRulesDTO;
 
 export const shiftConstraintRuleQueryKeys = {
     all: () => ['shiftConstraintRules'] as const,
+    wardCandidates: (wardId: number) => [...shiftConstraintRuleQueryKeys.all(), 'candidates', wardId] as const,
+    wardRules: (wardId: number) => [...shiftConstraintRuleQueryKeys.all(), 'rules', wardId] as const,
     candidates: (wardId: number, shiftTeamId: number, language?: string) =>
-        [...shiftConstraintRuleQueryKeys.all(), 'candidates', wardId, shiftTeamId, language ?? 'default'] as const,
+        [...shiftConstraintRuleQueryKeys.wardCandidates(wardId), shiftTeamId, language ?? 'default'] as const,
     rules: (wardId: number, shiftTeamId: number, language?: string, year?: number, month?: number) =>
-        [...shiftConstraintRuleQueryKeys.all(), 'rules', wardId, shiftTeamId, language ?? 'default', year, month] as const,
+        [...shiftConstraintRuleQueryKeys.wardRules(wardId), shiftTeamId, language ?? 'default', year, month] as const,
     save: (wardId: number | null | undefined, shiftTeamId: number | null | undefined) =>
         [...shiftConstraintRuleQueryKeys.all(), 'save', wardId, shiftTeamId] as const,
 };

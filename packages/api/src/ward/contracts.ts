@@ -211,6 +211,7 @@ export type TShiftConstraintTemplate = {
     displayTemplate: string;
     severity: TShiftConstraintSeverity;
     allowedSeverities: TShiftConstraintSeverity[];
+    supportsShiftTotal?: boolean;
     supportedInGenerator: boolean;
     supportedInValidator: boolean;
     slots: TShiftConstraintSlot[];
