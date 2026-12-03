@@ -1328,7 +1328,7 @@ function ShiftTypeTable({
                 </div>
             </div>
 
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex justify-end pr-20 sm:pr-24">
                 <button
                     type="button"
                     onClick={saveAllShiftTypes}

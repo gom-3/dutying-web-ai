@@ -214,7 +214,15 @@ describe('plain candidate copy', () => {
                     operation={{
                         ...operation,
                         applyStatus: 'APPLIED',
-                        result: response({authoringOutcome: outcome({requestState: 'NEEDS_REVIEW'})}),
+                        result: response({
+                            authoringOutcome: outcome({requestState: 'NEEDS_REVIEW'}),
+                            validation: {
+                                draftRevision: 0,
+                                rulesHash: 'rules:1',
+                                summary: {valid: true, hardCount: 0, softCount: 0, totalCount: 0},
+                                violations: [],
+                            },
+                        }),
                     }}
                     attempt={1}
                     copy={(ko) => ko}
