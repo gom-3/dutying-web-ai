@@ -6,6 +6,11 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.64 - 2026-12-03
+
+- `@dutying/api` (patch), `@dutying/app` (patch): 인원 제약조건에서 여러 근무유형을 직접 선택하고 그룹별 합계 인원을 설정할 수 있습니다. 같은 이름의 근무는 약어와 교대제로 구분할 수 있습니다.
+- `@dutying/app` (patch): 잠금화면 가이드의 자동화 추가 순서를 하단 검색 영역을 위로 올린 다음 자동화를 선택하도록 수정했습니다.
+
 ## 1.3.63 - 2026-12-02
 
 - `@dutying/app` (patch): 병동 설정에서 불러오는 근무표 사진과 엑셀의 원본을 저장하고, 브라우저에서 읽은 엑셀 근무표도 원본과 함께 보관합니다.

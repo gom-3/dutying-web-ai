@@ -3976,12 +3976,110 @@ describe('Constraints', () => {
         });
     });
 
-    it('shows date-scope staffing options above the add modal and saves the selected option', async () => {
+    it.each([
+        ['ko', '日3 + 日2 합계'],
+        ['en', '日3 + 日2 combined'],
+        ['ja', '日3 + 日2 の合計'],
+        ['zh', '日3 + 日2 合计'],
+        ['zh-TW', '日3 + 日2 合計'],
+        ['th', 'รวม 日3 + 日2'],
+        ['vi', 'Tổng các ca 日3 + 日2'],
+    ])('edits a saved mixed-rotation staffing total in %s', async (language, totalLabel) => {
+        await i18n.changeLanguage(language);
+        const shifts = [
+            {wardShiftTypeId: 11, shortName: '日3', name: '日勤', rotationSystem: 'THREE', classification: 'DAY', isActive: true},
+            {wardShiftTypeId: 21, shortName: '日2', name: '日勤', rotationSystem: 'TWO', classification: 'DAY', isActive: true},
+            {wardShiftTypeId: 99, shortName: 'old', name: 'Old', rotationSystem: 'TWO', classification: 'DAY', isActive: false},
+        ];
+        wardApiMocks.getShiftTypes.mockResolvedValueOnce(shifts as never);
+        wardApiMocks.getShiftConstraintRuleCandidates.mockResolvedValueOnce({
+            schemaVersion: 1,
+            rotationMode: 'MIXED',
+            wardId: 1,
+            shiftTeamId: 10,
+            options: {staffingTargets: [{type: 'DIVISION', divisionNum: 1, label: 'グループA'}]},
+            templates: [
+                {
+                    templateCode: 'STAFF_COUNT_BY_SHIFT',
+                    category: 'STAFFING_COUNT',
+                    severity: 'HARD',
+                    displayTemplate: '{target} {dateScope} {shift} {operator} {count}',
+                    allowedSeverities: ['HARD', 'SOFT'],
+                    supportedInGenerator: true,
+                    supportedInValidator: true,
+                    supportsShiftTotal: true,
+                    slots: [
+                        {key: 'target', label: '', inputType: 'SELECT', optionGroup: 'staffingTargets'},
+                        {key: 'dateScope', label: '', inputType: 'SELECT', optionGroup: 'dateScopes'},
+                        {key: 'shift', label: '', inputType: 'SELECT', optionGroup: 'shifts'},
+                        {key: 'operator', label: '', inputType: 'SELECT', optionGroup: 'staffCountOperators'},
+                        {key: 'count', label: '', inputType: 'NUMBER', min: 1, max: 5},
+                    ],
+                },
+            ],
+        });
+        const target = {type: 'DIVISION', divisionNum: 1};
+        const shift = {type: 'SHIFT_TOTAL', wardShiftTypeIds: [11, 21]};
+        wardApiMocks.getShiftConstraintRules.mockResolvedValueOnce({
+            schemaVersion: 1,
+            wardId: 1,
+            shiftTeamId: 10,
+            rules: [
+                {
+                    shiftConstraintRuleId: 71,
+                    templateCode: 'STAFF_COUNT_BY_SHIFT',
+                    category: 'STAFFING_COUNT',
+                    severity: 'HARD',
+                    sortOrder: 1,
+                    selected: true,
+                    isValid: true,
+                    params: {target, shift, operator: {type: 'EXACT'}, count: 5, dateScope: {type: 'EVERYDAY'}},
+                },
+            ],
+        });
+        wardApiMocks.getShiftTeamNurses.mockResolvedValueOnce(
+            Array.from({length: 5}, (_, i) => ({
+                nurseId: i + 1,
+                name: String(i),
+                divisionNum: 1,
+                isActive: true,
+            })) as never,
+        );
+        render(<Constraints wardId={1} shiftTeamId={10} shiftTeams={[]} year={2026} month={6} variant="settings" />);
+        const trigger = await screen.findByRole('button', {name: (name) => name.includes(totalLabel)});
+        await userEvent.click(trigger);
+        const menu = await screen.findByRole('listbox');
+        expect(menu).toHaveAttribute('aria-multiselectable', 'true');
+        expect(within(menu).getAllByRole('option')).toHaveLength(2);
+        expect(within(menu).getAllByRole('option', {selected: true})).toHaveLength(2);
+        const first = within(menu).getByRole('option', {name: /日3/});
+        await userEvent.click(first);
+        await waitFor(() =>
+            expect(getLastUpdatePayload()?.rules?.[0]?.params).toEqual(
+                expect.objectContaining({
+                    target,
+                    count: 5,
+                    shift: {type: 'WARD_SHIFT_TYPE', wardShiftTypeId: 21},
+                }),
+            ),
+        );
+        const currentMenu = screen.queryByRole('listbox');
+        if (!currentMenu) await userEvent.click(await screen.findByRole('button', {name: (name) => name.includes('日2')}));
+        await userEvent.click(await screen.findByRole('option', {name: /日3/}));
+        await waitFor(() => expect(getLastUpdatePayload()?.rules?.[0]?.params).toEqual(expect.objectContaining({target, count: 5, shift})));
+        await userEvent.keyboard('{Escape}');
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+        expect(await screen.findByRole('button', {name: (name) => name.includes(totalLabel)})).toBeInTheDocument();
+    });
+
+    it.each([false, true])('adds date-scoped staffing from the dialog (multiple shifts supported: %s)', async (supportsShiftTotal) => {
         wardApiMocks.getShiftTypes.mockResolvedValueOnce([
             {wardShiftTypeId: 11, shortName: 'D', name: '데이', classification: 'DAY', rotationSystem: 'THREE', isActive: true},
+            {wardShiftTypeId: 21, shortName: 'D12', name: '주간', classification: 'DAY', rotationSystem: 'TWO', isActive: true},
         ] as never);
         wardApiMocks.getShiftConstraintRuleCandidates.mockResolvedValueOnce({
             schemaVersion: 1,
+            rotationMode: 'MIXED',
             wardId: 1,
             shiftTeamId: 10,
             options: {
@@ -3991,7 +4089,10 @@ describe('Constraints', () => {
                     {type: 'WEEKDAY', label: '평일'},
                     {type: 'WEEKEND_OR_HOLIDAY', label: '주말/공휴일'},
                 ],
-                shifts: [{type: 'WARD_SHIFT_TYPE', wardShiftTypeId: 11, label: 'D 데이', code: 'D', name: '데이'}],
+                shifts: [
+                    {type: 'WARD_SHIFT_TYPE', wardShiftTypeId: 11, label: 'D 데이', code: 'D', name: '데이'},
+                    {type: 'WARD_SHIFT_TYPE', wardShiftTypeId: 21, label: 'D12 주간', code: 'D12', name: '주간'},
+                ],
                 staffCountOperators: [
                     {type: 'MIN', label: '최소'},
                     {type: 'MAX', label: '최대'},
@@ -4005,6 +4106,7 @@ describe('Constraints', () => {
                     displayTemplate: '{dateScope}에는 {shift} 근무 인원이 {operator} {count}명이어야 해요',
                     severity: 'SOFT',
                     allowedSeverities: ['SOFT'],
+                    supportsShiftTotal,
                     supportedInGenerator: true,
                     supportedInValidator: true,
                     slots: [
@@ -4040,6 +4142,12 @@ describe('Constraints', () => {
 
         await userEvent.click(within(listbox).getByRole('option', {name: '주말/공휴일'}));
 
+        if (supportsShiftTotal) {
+            await userEvent.click(await screen.findByTitle('여러 근무를 선택하면 인원을 합산해요.'));
+            await userEvent.click(await screen.findByRole('option', {name: /D12/}));
+            await userEvent.keyboard('{Escape}');
+        }
+
         const modalAddButtons = screen.getAllByRole('button', {name: /^근무 조건 추가:/});
 
         await userEvent.click(modalAddButtons[modalAddButtons.length - 1]!);
@@ -4054,7 +4162,9 @@ describe('Constraints', () => {
                             templateCode: 'STAFF_COUNT_BY_SHIFT',
                             params: expect.objectContaining({
                                 dateScope: {type: 'WEEKEND_OR_HOLIDAY'},
-                                shift: expect.objectContaining({type: 'WARD_SHIFT_TYPE', wardShiftTypeId: 11}),
+                                shift: supportsShiftTotal
+                                    ? {type: 'SHIFT_TOTAL', wardShiftTypeIds: [11, 21]}
+                                    : expect.objectContaining({type: 'WARD_SHIFT_TYPE', wardShiftTypeId: 11}),
                                 operator: expect.objectContaining({type: 'EXACT'}),
                                 count: 2,
                             }),

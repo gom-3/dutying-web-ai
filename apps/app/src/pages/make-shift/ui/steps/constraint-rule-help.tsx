@@ -322,13 +322,21 @@ function getConstraintHelpContent(
                 };
             }
 
+            const selectedIds = (selectedShiftValue as TShiftConstraintOption | undefined)?.wardShiftTypeIds;
+            const totalDuties =
+                getOptionType(selectedShiftValue) === 'SHIFT_TOTAL' && selectedIds
+                    ? dutyOptions.filter(
+                          (option) => option.raw?.wardShiftTypeId != null && selectedIds.includes(option.raw.wardShiftTypeId),
+                      )
+                    : [];
+            const shiftPart = totalDuties.length ? dutyGroup(totalDuties) : selectedShiftPart;
             const goodCount = count;
             const badCount = operator === 'MIN' ? Math.max(0, count - 1) : count + 1;
 
             return {
-                description,
-                good: {parts: [text(dateScope), selectedShiftPart, text(people(goodCount))]},
-                second: {parts: [text(dateScope), selectedShiftPart, text(people(badCount))]},
+                description: totalDuties.length ? t('page.makeShift.constraints.shiftTotal.hint') : description,
+                good: {parts: [text(dateScope), shiftPart, text(people(goodCount))]},
+                second: {parts: [text(dateScope), shiftPart, text(people(badCount))]},
             };
         }
         case 'CORE_MAX_CONTINUOUS_WORK':
