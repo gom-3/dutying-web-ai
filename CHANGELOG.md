@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.65 - 2026-12-03
+
+- `@dutying/app` (patch): 좁은 화면에서 근무유형 저장 버튼이 병동 채팅과 겹치지 않도록 배치합니다. 필수 인원 조건이나 동의·검토가 남은 AI 결과는 완료 대신 확인이 필요한 상태로 안내합니다.
+
 ## 1.3.64 - 2026-12-03
 
 - `@dutying/api` (patch), `@dutying/app` (patch): 인원 제약조건에서 여러 근무유형을 직접 선택하고 그룹별 합계 인원을 설정할 수 있습니다. 같은 이름의 근무는 약어와 교대제로 구분할 수 있습니다.
