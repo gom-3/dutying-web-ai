@@ -2,19 +2,9 @@ import {useQuery} from '@tanstack/react-query';
 import {useId, useRef, useState, type ReactNode} from 'react';
 import useAuthStore from '@/features/auth/model/store';
 import {commercialGet, commercialPost, commercialQueryKey, type Billing, type Entitlement, type Scope} from '@/features/commercial/api';
+import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {ActionsFeedback, useAction, useCopy} from './workspace-ui';
 import './plus-subscription.css';
-
-const money = (amount: number) => new Intl.NumberFormat('ko-KR', {style: 'currency', currency: 'KRW'}).format(amount);
-const day = (value?: string) => {
-    if (!value) return '—';
-
-    const timestamp = new Date(/[Z+-]\d*:?.*$/.test(value.slice(10)) ? value : `${value}Z`);
-
-    return Number.isNaN(timestamp.getTime())
-        ? '—'
-        : new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'}).format(timestamp);
-};
 
 export function PlusSubscriptionOverview({
     billing,
@@ -26,6 +16,7 @@ export function PlusSubscriptionOverview({
     children: ReactNode;
 }) {
     const t = useCopy();
+    const {money, date: day} = usePaymentFormat();
     const capacity = billing.customer?.capacity ?? entitlement.capacity.purchased;
     const policy = entitlement.policy;
     const price = (staff: number) => policy.baseGross + Math.max(0, staff - policy.includedStaff) * policy.extraStaffGross;
@@ -80,6 +71,7 @@ export function PlusSubscriptionOverview({
 
 export function PlusSubscriptionCancellation({scope, billing}: {scope: Scope; billing: Billing}) {
     const t = useCopy();
+    const {date: day} = usePaymentFormat();
     const action = useAction();
     const [confirming, setConfirming] = useState(false);
     const titleId = useId();
