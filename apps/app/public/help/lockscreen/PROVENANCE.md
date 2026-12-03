@@ -175,3 +175,19 @@ still the existing app-rendered example, without altered calendar/task pixels.
 The quick-add dialog remains the existing native screenshot. Completed flows
 now clear their saved resume state. Routing, installation links and automation
 steps are unchanged. Mobile light/dark review uses 390px-wide Safari iframes.
+
+## 2026-12-02 automation entry correction
+
+The supplied user screenshots show that the plus button opens an empty shortcut
+editor without an Automation item. The accompanying correction identifies the
+bottom Search panel: swipe that panel upward, then choose Automation below Search.
+The app-close, daily and notification instructions now use that sequence in both
+the wallpaper and legacy auto flow data. The older Automation-tab alternative
+remains available for users whose Shortcuts interface has that tab.
+
+The first automation illustration reuses the actual bottom Search panel from
+`assets/capture-wallpaper-run.jpg`, with a separate static upward-arrow annotation.
+The next illustration retains `assets/capture-automation-category.jpg`. No native
+controls or text were recreated, and the supplied chat screenshots are not
+published. Step IDs, saved-progress keys and shortcut installation links remain
+unchanged.
