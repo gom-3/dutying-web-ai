@@ -14,6 +14,17 @@ describe.each(['ko', 'en'])('user-facing AI errors (%s)', (language) => {
             recovery: 'retry',
         });
     });
+    it('explains the chat feature restriction without claiming ward access was revoked', () => {
+        const failure = aiConversationFailure({code: 403, serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+
+        expect(failure).toMatchObject({blocked: true, checkOutcome: false});
+        expect(failure.message).toBe(
+            language === 'ko'
+                ? '현재 요금제에서는 채팅으로 AI 조절을 사용할 수 없어요. 자동 채우기와 직접 수정은 계속 이용할 수 있어요.'
+                : 'Chat AI adjustments are unavailable on this plan. You can still use automatic fill and edit the schedule directly.',
+        );
+        expect(failure.message).not.toBe(i18n.t('aiAdjust.failure.access'));
+    });
     it.each([
         {message: 'java.lang.IllegalStateException: SOLVER_RESULT_FAILED_FINAL_GATE', code: 500},
         {message: 'revision mismatch expectedRevision=4', code: 409},

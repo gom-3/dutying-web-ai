@@ -106,7 +106,7 @@ export function AiPlanNotice({hasResult = false}: {hasResult?: boolean}) {
             </Link>
             {hasResult && e.plan === 'FREE' && usage?.enforced !== false && !dismissed ? (
                 <span>
-                    {ko ? '다음 달 편성도 Plus로 이어가세요.' : 'Continue next month’s scheduling with Plus.'}{' '}
+                    {ko ? '자동 채우기가 더 필요하면 Plus로 이어가세요.' : 'Use Plus when you need more automatic fills.'}{' '}
                     <button onClick={() => setDismissed(true)}>{ko ? '나중에' : 'Later'}</button>
                 </span>
             ) : null}

@@ -15,7 +15,8 @@ import {useAnnualLeaveSchedule} from '@/features/annual-leave/queries';
 import {useAnnualLeaveScheduleColumns} from '@/features/annual-leave/schedule-columns';
 import useAuth from '@/features/auth';
 import useAuthStore from '@/features/auth/model/store';
-import {commercialGet} from '@/features/commercial/api';
+import {aiChatAdjustmentNotice, isAiChatAdjustmentAllowed} from '@/features/commercial/ai-chat-adjustment';
+import {commercialGet, useWardEntitlement} from '@/features/commercial/api';
 import {batchCellsForReview, type CommercialBatchResult} from '@/features/commercial/batch-result';
 import {AiPlanNotice} from '@/features/commercial/entry';
 import {
@@ -323,6 +324,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const [loadingBatch, setLoadingBatch] = useState(false);
     const {t} = useTypedTranslation();
     const language = i18n.resolvedLanguage ?? i18n.language;
+    const entitlement = useWardEntitlement();
+    const chatAdjustmentAllowed = isAiChatAdjustmentAllowed(entitlement.data);
+    const chatAdjustmentNotice = aiChatAdjustmentNotice(language?.startsWith('ko') !== false);
     const queryClient = useQueryClient();
     const {
         state: {wardId},
@@ -1901,6 +1905,8 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         void disableMonthRequests([request], readyContext);
     };
     const interpretAdjustText = async (text: string) => {
+        if (!chatAdjustmentAllowed) throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+
         if (wardId == null || currentShiftTeamId == null) throw new Error(t('aiAdjust.failed'));
 
         const seq = ++interpretSeqRef.current;
@@ -2500,6 +2506,12 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     };
     const prepareAdjustment = (kind: 'generation' | 'adjustment' = 'adjustment') =>
         new Promise<void>((resolve, reject) => {
+            if (kind === 'adjustment' && !chatAdjustmentAllowed) {
+                reject(Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'}));
+
+                return;
+            }
+
             if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) {
                 reject(new Error(t('aiAdjust.allFixed')));
 
@@ -3195,6 +3207,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     month={month}
                     shift={orderedShift}
                     adjustEnabled={isAdjustEnabled}
+                    chatAdjustmentAllowed={chatAdjustmentAllowed}
                     generationRequest={conversationGenerationRequest}
                     rebuildRequest={0}
                     generationFillPolicy="REBUILD_UNLOCKED"
@@ -3303,7 +3316,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     onDismissFailure={() => setGenerationFailure(null)}
                     disabled={isAiGenerating || isCarryingOver || disablingRequestId !== null || isAutofillBlocked}
                     conditionsDisabled={isAiGenerating || isCarryingOver || disablingRequestId !== null}
-                    modifyDisabled={!isAdjustEnabled}
+                    modifyDisabled={!isAdjustEnabled || !chatAdjustmentAllowed}
                     textInputRef={adjustTextInputRef}
                     onPickExample={(sentence) => adjustTextInputRef.current?.fill(sentence)}
                     onRequestBusyChange={setIsRequestBusy}

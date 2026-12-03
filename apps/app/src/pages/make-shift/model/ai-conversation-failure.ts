@@ -1,4 +1,5 @@
 import type {TAutofillResponse, TScheduleConflict, TScheduleObservation} from '@dutying/api/ward';
+import {aiChatAdjustmentNotice} from '@/features/commercial/ai-chat-adjustment';
 import i18n from '@/i18n';
 
 export type TPersonalRestConflict = {
@@ -147,6 +148,13 @@ function conversationFailureMessage(error: unknown, fallback: string): TAiConver
 
         return {message: wait ?? i18n.t('aiAdjust.failure.rateLimit'), blocked: true};
     }
+
+    if (code === 'AI_CHAT_ADJUST_NOT_ALLOWED')
+        return {
+            message: aiChatAdjustmentNotice((i18n.resolvedLanguage ?? i18n.language).startsWith('ko')),
+            blocked: true,
+            checkOutcome: false,
+        };
 
     if (source?.code === 403 || ['ACCESS_DENIED', 'SCOPE_ACCESS_DENIED', 'WARD_ADMIN_MEMBERSHIP_REQUIRED'].includes(code ?? ''))
         return {message: i18n.t('aiAdjust.failure.access'), blocked: true};

@@ -4,6 +4,8 @@ import {type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo,
 import {createPortal} from 'react-dom';
 import type {TShift} from '@/entities/shift';
 import useAuthStore from '@/features/auth/model/store';
+import {aiChatAdjustmentNotice} from '@/features/commercial/ai-chat-adjustment';
+import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {snapshotDetailToDoc, useShiftEditorCommands, useShiftEditorStore} from '@/features/shift-editor';
 import {mergePreviousShiftContext} from '@/features/shift-editor/model/previous-shift-context';
 import {buildAutofillDTO} from '@/features/shift-editor/model/schedule-authoring';
@@ -127,6 +129,7 @@ type TProps = {
     month: number;
     shift: TShift;
     adjustEnabled: boolean;
+    chatAdjustmentAllowed?: boolean;
     generationRequest: number;
     rebuildRequest: number;
     onApplied: () => void;
@@ -253,6 +256,7 @@ export default function AiConversationSidebar({
     month,
     shift,
     adjustEnabled,
+    chatAdjustmentAllowed = true,
     generationRequest,
     rebuildRequest,
     onApplied,
@@ -266,6 +270,7 @@ export default function AiConversationSidebar({
     const requestCurrentCancellation = useCallback(() => cancelCurrentOperationRef.current(), []);
     const conditionsEditor = useRef<TActiveConditionsHandle>(null);
     const {t} = useTypedTranslation();
+    const chatAdjustmentNotice = aiChatAdjustmentNotice((i18n.resolvedLanguage ?? i18n.language).startsWith('ko'));
     const preparing = Boolean(preparation);
     const [awaitingAdjustment, setAwaitingAdjustment] = useState(false);
     const awaitingAdjustmentRef = useRef(false);
@@ -761,6 +766,9 @@ export default function AiConversationSidebar({
         }
     };
     const sendExecution = async (id: number, request: TConversationExecute) => {
+        if (request.operationType === 'ADJUST' && !chatAdjustmentAllowed)
+            throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+
         const beforeRequest = detailRef.current;
         const savedBeforeRequest = readPendingExecution(sessionStorage, pendingKey);
         const knownOperationIds =
@@ -838,6 +846,9 @@ export default function AiConversationSidebar({
     ) => {
         let retryReviewError: unknown;
         await run(async () => {
+            if (operationType === 'ADJUST' && !chatAdjustmentAllowed)
+                throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+
             if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) throw new Error(t('aiAdjust.allFixed'));
 
             if (selection || conflict?.result?.candidate || refreshBeforeExecution || retryAdjustment) await refresh();
@@ -1379,6 +1390,15 @@ export default function AiConversationSidebar({
         rememberDeclinedSettingCandidate(chatKey, operation);
         setNotice(t('aiConversationSidebar.authoring.keep'));
     };
+    const canContinueGeneration = (current: TConversationDetail | null | undefined) => {
+        const turn = current?.turns.find((entry) => entry.interpretationId === current.conversation.latestInterpretationId);
+
+        return Boolean(
+            turn &&
+                (turn.semanticPlan?.generationIntent ?? turn.interpretation?.generationIntent) &&
+                !current?.operations.some((operation) => operation.interpretationId === turn.interpretationId),
+        );
+    };
     const interpret = async (
         request = text,
         reference = previousId,
@@ -1395,6 +1415,8 @@ export default function AiConversationSidebar({
         const message = request.trim();
 
         if (!message) return;
+
+        if (!chatAdjustmentAllowed && !canContinueGeneration(detailRef.current)) return;
 
         const currentDetail = detailRef.current;
         const followup = !retry && !editingRequest && !removeConditionId ? executionQuestion(currentDetail) : null;
@@ -2117,6 +2139,7 @@ export default function AiConversationSidebar({
             !open ||
             preparing ||
             !adjustEnabled ||
+            !chatAdjustmentAllowed ||
             isAutofillBlocked ||
             localDirty ||
             editingRequest
@@ -2143,7 +2166,19 @@ export default function AiConversationSidebar({
 
         automaticAttempts.current.add(key);
         void execute('ADJUST', undefined, turn.interpretationId);
-    }, [intentFirstEnabled, detail, busy, running, open, preparing, adjustEnabled, isAutofillBlocked, localDirty, editingRequest]);
+    }, [
+        intentFirstEnabled,
+        detail,
+        busy,
+        running,
+        open,
+        preparing,
+        adjustEnabled,
+        chatAdjustmentAllowed,
+        isAutofillBlocked,
+        localDirty,
+        editingRequest,
+    ]);
 
     useEffect(() => {
         if (!detail || busy || !open || preparing || generationRequest <= lastGeneration.current) return;
@@ -2285,6 +2320,7 @@ export default function AiConversationSidebar({
           )
         : undefined;
     const answeringClarification = !editingRequest && (Boolean(pendingQuestion) || Boolean(clarificationTurn));
+    const chatInputAllowed = chatAdjustmentAllowed || canContinueGeneration(detail);
     const question = clarificationQuestion(pendingQuestion, clarificationTurn?.semanticPlan?.summary);
     const composerPlaceholder = answeringClarification
         ? question
@@ -2337,6 +2373,7 @@ export default function AiConversationSidebar({
         awaitingAdjustment ||
         preparing ||
         !detail ||
+        !chatInputAllowed ||
         showScheduleChoice ||
         entryChoice === 'regenerate' ||
         (reviewingPlan &&
@@ -2483,7 +2520,7 @@ export default function AiConversationSidebar({
 
         if (isAutofillBlocked) return;
 
-        if (choice === 'modify' && !adjustEnabled) return;
+        if (choice === 'modify' && (!adjustEnabled || !chatAdjustmentAllowed)) return;
 
         const regenerateWithCurrentConditions = choice === 'regenerate' && showScheduleChoice;
 
@@ -2645,6 +2682,9 @@ export default function AiConversationSidebar({
         else reviewRequest(turn);
     };
     const renderTurn = (turn: TConversationTurn) => {
+        const chatTurnAllowed =
+            chatAdjustmentAllowed || Boolean(turn.semanticPlan?.generationIntent ?? turn.interpretation?.generationIntent);
+
         if (turn.type === 'SEGMENT_START')
             return (
                 <div role="separator" className="my-5 flex items-center gap-3 text-xs text-[#667085]">
@@ -2739,7 +2779,13 @@ export default function AiConversationSidebar({
                             }
                             current={currentRequest}
                             disabled={
-                                busy || running || awaitingAdjustment || Boolean(editingRequest) || !adjustEnabled || isAutofillBlocked
+                                busy ||
+                                running ||
+                                awaitingAdjustment ||
+                                Boolean(editingRequest) ||
+                                !adjustEnabled ||
+                                !chatTurnAllowed ||
+                                isAutofillBlocked
                             }
                             applied={Boolean(applied)}
                             stale={!detail || !isConversationConfirmationCurrent(detail, turn, localDirty)}
@@ -2811,6 +2857,7 @@ export default function AiConversationSidebar({
                                         awaitingAdjustment ||
                                         localDirty ||
                                         !adjustEnabled ||
+                                        !chatTurnAllowed ||
                                         Boolean(turn.interpretation.unmapped?.length)
                                     }
                                     copy={copy}
@@ -2844,7 +2891,7 @@ export default function AiConversationSidebar({
                     <div className="mt-3">
                         <AiAdjustApplyChoices
                             disabled={busy || running || awaitingAdjustment || preparing}
-                            applyDisabled={!canConfirm || !adjustEnabled || isAutofillBlocked}
+                            applyDisabled={!canConfirm || !adjustEnabled || !chatTurnAllowed || isAutofillBlocked}
                             onApply={() => void prepareAndAdjust(turn)}
                             onRevise={() => {
                                 setEntryChoice('modify');
@@ -3103,7 +3150,9 @@ export default function AiConversationSidebar({
                                                                         attached
                                                                         generationCompleted={isResultApplied(event.operation)}
                                                                         disabled={busy || running}
-                                                                        modifyDisabled={!adjustEnabled || isAutofillBlocked}
+                                                                        modifyDisabled={
+                                                                            !adjustEnabled || !chatAdjustmentAllowed || isAutofillBlocked
+                                                                        }
                                                                         onChoose={chooseNextAction}
                                                                     />
                                                                 ) : undefined
@@ -3288,7 +3337,8 @@ export default function AiConversationSidebar({
                                                                     : undefined
                                                             }
                                                             onRevise={
-                                                                adjustEnabled
+                                                                adjustEnabled &&
+                                                                (chatAdjustmentAllowed || event.operation.operationType === 'GENERATE')
                                                                     ? () => {
                                                                           setDismissedFailureId(event.operation.operationId);
                                                                           setEntryChoice('modify');
@@ -3717,6 +3767,7 @@ export default function AiConversationSidebar({
                                 hideIntro
                                 inComposer
                                 offerScheduleChoices={showScheduleChoice}
+                                modifyDisabled={!adjustEnabled || !chatAdjustmentAllowed}
                                 disabled={isAutofillBlocked || Boolean(text.trim())}
                                 onChoose={chooseNextAction}
                             />
@@ -3746,6 +3797,14 @@ export default function AiConversationSidebar({
                             >
                                 {t('aiConversationSidebar.openSavedBranch')}
                             </button>
+                        )}
+                        {!chatAdjustmentAllowed && !preparing && !chatInputAllowed && (
+                            <div role="note" className="space-y-2 px-1 text-sm leading-6 text-[#596579]">
+                                <p>{chatAdjustmentNotice}</p>
+                                <a className="font-medium text-main-1 underline" href={wardBillingPath(wardId)}>
+                                    {(i18n.resolvedLanguage ?? i18n.language).startsWith('ko') ? '요금제 보기' : 'View plans'}
+                                </a>
+                            </div>
                         )}
                         <div
                             className={composerHidden ? 'hidden' : requestExamples.length > 0 ? 'space-y-[16px]' : 'space-y-[8px]'}
