@@ -1,14 +1,10 @@
 import {useQueryClient} from '@tanstack/react-query';
 import {cloneElement, isValidElement, useId, useRef, useState, type ReactElement, type ReactNode} from 'react';
-import {useTranslation} from 'react-i18next';
 import {commercialError} from '@/features/commercial/api';
+import {useCommercialCopy} from '@/features/commercial/copy';
 import {InfoTip} from './info-tip';
 
-export const useCopy = () => {
-    const {i18n} = useTranslation();
-
-    return (ko: string, en: string) => (i18n.language.startsWith('ko') ? ko : en);
-};
+export const useCopy = useCommercialCopy;
 
 export function Section({
     title,

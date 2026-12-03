@@ -33,6 +33,7 @@ import type {CommercialBatchResult} from '@/features/commercial/batch-result';
 import {clearBillingReturnPayload, readBillingReturnPayload} from '@/features/commercial/billing-return-payload';
 import {HospitalChooser, useWorkspaceNavigation, workspaceRoleLabel} from '@/features/commercial/hospital-entry';
 import {parseQuoteTerms, parseSubscriptionSummary, quoteTimestamp} from '@/features/commercial/quote-terms';
+import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {loadToss, openTossBilling} from '@/features/commercial/toss-sdk';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {getWardClosurePath, WARD_CLOSURE_HASH} from '@/features/commercial/ward-closure-path';
@@ -1752,6 +1753,7 @@ function HospitalContractPanel({scope}: {scope: Scope}) {
 
 export function PaymentReturn({backPath = '/workspace'}: {backPath?: string} = {}) {
     const t = useCopy();
+    const {money} = usePaymentFormat();
     const action = useAction();
     const location = useLocation();
     const accountId = useAuthStore((s) => s.accountId);
@@ -2176,6 +2178,7 @@ export function BillingReturn({
     paymentReturnPath = '/workspace/payment-return',
 }: {backPath?: string; paymentReturnPath?: string} = {}) {
     const t = useCopy();
+    const {date: billingDay, money} = usePaymentFormat();
     const action = useAction();
     const client = useQueryClient();
     const location = useLocation();
@@ -2212,13 +2215,6 @@ export function BillingReturn({
         !order.isError &&
         !invalidSummary &&
         (checkingPayment || !awaitingPayment || authorizationMissing || !!callbackError);
-    const billingDay = (value: string) =>
-        new Intl.DateTimeFormat(t('ko-KR', 'en-GB'), {
-            timeZone: 'Asia/Seoul',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }).format(quoteTimestamp(value));
 
     useEffect(() => {
         // Keep only the nonsensitive order identifier so a refresh can recover payment status.

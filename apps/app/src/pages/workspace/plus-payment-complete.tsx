@@ -1,24 +1,47 @@
+import {useQuery} from '@tanstack/react-query';
 import {useEffect, useId, useRef} from 'react';
 import {Link} from 'react-router';
-import type {Order} from '@/features/commercial/api';
+import useAuthStore from '@/features/auth/model/store';
+import {commercialGet, commercialQueryKey, type Billing, type Order} from '@/features/commercial/api';
+import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {parseSubscriptionSummary, quoteTimestamp} from '@/features/commercial/quote-terms';
 import {useCopy} from './workspace-ui';
 import './plus-payment-complete.css';
 
 export function PlusPaymentComplete({order, backPath}: {order: Order; backPath: string}) {
     const t = useCopy();
+    const {money: formatMoney, date: day} = usePaymentFormat();
     const headingId = useId();
     const heading = useRef<HTMLHeadingElement>(null);
     const summary = parseSubscriptionSummary(order.subscriptionSummary);
+    const accountId = useAuthStore((state) => state.accountId);
+    const billing = useQuery({
+        queryKey: commercialQueryKey(accountId, 'payment-completion', order.id, order.scopeId),
+        queryFn: () => commercialGet<Billing>(`/billing-scopes/${order.scopeId}`),
+        enabled: !!order.scopeId,
+        retry: false,
+        staleTime: 0,
+        refetchOnMount: 'always',
+        refetchOnWindowFocus: 'always',
+    });
+    // An applied order is a receipt, not proof that the subscription still renews.
+    // Wait for a fresh read of the paid ward, including when cached data is available.
+    const currentScope =
+        billing.isSuccess &&
+        !billing.isFetching &&
+        billing.data.scope?.id === order.scopeId &&
+        billing.data.customer?.plan === 'PLUS' &&
+        !billing.data.scope.archived
+            ? billing.data.scope
+            : undefined;
+    const renewalEnd = currentScope?.periodEnd;
+    const renewalKnown =
+        typeof currentScope?.cancelAtPeriodEnd === 'boolean' &&
+        typeof renewalEnd === 'string' &&
+        Number.isFinite(quoteTimestamp(renewalEnd));
+    const canceling = currentScope?.cancelAtPeriodEnd === true;
     const validAmount = Number.isSafeInteger(order.gross) && order.gross > 0 && order.currency === 'KRW';
-    const money = (amount: number) => `${new Intl.NumberFormat(t('ko-KR', 'en-GB')).format(amount)}${t('원', ' KRW')}`;
-    const day = (value: string) =>
-        new Intl.DateTimeFormat(t('ko-KR', 'en-GB'), {
-            timeZone: 'Asia/Seoul',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }).format(quoteTimestamp(value));
+    const money = (amount: number) => formatMoney(amount, true);
 
     useEffect(() => {
         // Checkout controls disappear on success; move focus to the confirmed result.
@@ -63,18 +86,16 @@ export function PlusPaymentComplete({order, backPath}: {order: Order; backPath: 
                                     <time dateTime={summary.periodEnd}>{day(summary.periodEnd)}</time>
                                 </dd>
                             </div>
-                            <div className="plus-payment-complete__detail">
-                                <dt>{t('다음 결제일', 'Next payment')}</dt>
-                                <dd>
-                                    <time dateTime={summary.periodEnd}>{day(summary.periodEnd)}</time>
-                                    <small>
-                                        {t('월 ', 'Monthly · ')}
-                                        {money(summary.monthlyGross)}
-                                        {t(' · 부가세 포함', ' · VAT included')}
-                                    </small>
-                                </dd>
-                            </div>
                         </>
+                    ) : null}
+                    {renewalKnown && renewalEnd ? (
+                        <div className="plus-payment-complete__detail">
+                            <dt>{canceling ? t('이용 종료일', 'Access ends') : t('다음 결제일', 'Next payment')}</dt>
+                            <dd>
+                                <time dateTime={renewalEnd}>{day(renewalEnd)}</time>
+                                {canceling ? <small>{t('다음 자동결제 없음', 'No further automatic payment')}</small> : null}
+                            </dd>
+                        </div>
                     ) : null}
                 </dl>
                 {!summary || !validAmount ? (
@@ -84,8 +105,17 @@ export function PlusPaymentComplete({order, backPath}: {order: Order; backPath: 
                 ) : null}
             </div>
 
-            <p className="plus-payment-complete__renewal">
-                {t('해지 전까지 매월 자동결제돼요.', 'Your subscription renews monthly until canceled.')}
+            <p className="plus-payment-complete__renewal" role="status">
+                {billing.isFetching
+                    ? t('자동결제 상태를 확인하고 있어요.', 'Checking your renewal status.')
+                    : !renewalKnown
+                      ? t('자동결제 상태는 구독 관리에서 확인해 주세요.', 'Check your renewal status in subscription management.')
+                      : canceling
+                        ? t(
+                              '해지가 예약됐어요. 이용 종료일까지 Plus를 이용할 수 있어요.',
+                              'Cancellation is scheduled. You can use Plus until your access ends.',
+                          )
+                        : t('해지 전까지 매월 자동결제돼요.', 'Your subscription renews monthly until canceled.')}
             </p>
             <Link className="workspace-button plus-payment-complete__action" to={backPath}>
                 {t('구독 관리하기', 'Manage subscription')}

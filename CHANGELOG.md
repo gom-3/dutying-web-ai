@@ -6,6 +6,12 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.66 - 2026-12-03
+
+- `@dutying/app` (patch): 근무표 만들기와 설정의 제약조건 목록에 카테고리별 필터와 개수, 그룹 접기를 추가했습니다. 새로 추가하거나 중복 확인 중인 조건은 해당 위치를 바로 보여줍니다.
+- `@dutying/app` (patch): Plus 결제 완료 화면에서 현재 구독 상태를 확인해 해지 예정이면 이용 종료일과 다음 자동결제 없음을 표시합니다. 결제 당시 내역은 유지하고, 현재 상태를 조회 중이거나 확인할 수 없을 때는 다음 결제일을 추정해 표시하지 않습니다.
+- `@dutying/app` (patch): Plus 결제 완료·해지·결제 확인·동의 팝업과 약관·환불정책 본문을 웹의 7개 언어로 제공합니다. 결제금액은 원화로 유지하고 날짜·숫자는 선택한 언어에 맞춰 표시하며 한국시간 기준 이용기간과 기존 결제·동의 동작을 유지합니다.
+
 ## 1.3.65 - 2026-12-03
 
 - `@dutying/app` (patch): 좁은 화면에서 근무유형 저장 버튼이 병동 채팅과 겹치지 않도록 배치합니다. 필수 인원 조건이나 동의·검토가 남은 AI 결과는 완료 대신 확인이 필요한 상태로 안내합니다.
