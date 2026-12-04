@@ -15,7 +15,7 @@ import {getOwnedWardLinkScope} from './ward-links';
 export function CommercialEntry({compact = false}: {compact?: boolean}) {
     const billingLanguage = useKoreanBillingLanguage();
     const context = useCommercialContext();
-    const {i18n} = useTranslation();
+    const {t, i18n} = useTranslation();
     const {
         state: {accountMe},
     } = useAuth();
@@ -24,7 +24,24 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
 
     if (!context.data?.enabled) return null;
 
-    if (!billingLanguage || context.data.billingLanguageEnabled === false) return <HospitalEntry compact={compact} footer />;
+    if (!billingLanguage || context.data.billingLanguageEnabled === false) {
+        const ownedWards = context.isError ? [] : context.data.scopes.filter((scope) => scope.type === 'WARD' && scope.role === 'OWNER');
+        const managedWard = ownedWards.find((scope) => String(scope.ref) === String(wardId)) ?? getOnlyWardScope(ownedWards);
+
+        return (
+            <div className="flex flex-wrap items-center justify-center gap-x-1">
+                <HospitalEntry compact={compact} footer />
+                {ownedWards.length > 0 ? (
+                    <Link
+                        to={managedWard ? wardBillingPath(managedWard.ref) : ROUTE.BILLING}
+                        className="flex min-h-8 items-center rounded px-1 text-center text-xs font-medium text-gray-3 transition-colors hover:bg-gray-7 hover:text-sub-1 focus-visible:bg-main-light focus-visible:text-main-1 focus-visible:outline-none"
+                    >
+                        {t('page.plusBilling.copy.manageSubscription')}
+                    </Link>
+                ) : null}
+            </div>
+        );
+    }
 
     const ko = i18n.language.startsWith('ko');
     const billingWard = context.isError
