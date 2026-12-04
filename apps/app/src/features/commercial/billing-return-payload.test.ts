@@ -56,6 +56,20 @@ describe.each(['/workspace/billing-return', '/billing/billing-return'])('billing
         captureBillingReturnPayload();
         expect(window.location.pathname + window.location.search).toBe('/profile?code=normal-query');
     });
+
+    it('keeps only the trial identifier and never shares authorization with another trial or paid order', () => {
+        window.history.replaceState(
+            null,
+            '',
+            `${callbackPath}?trialId=trial-1&registration=mandate-1&authKey=trial-auth&customerKey=trial-customer`,
+        );
+        captureBillingReturnPayload();
+        expect(window.location.search).toBe('?trialId=trial-1');
+        expect(readBillingReturnPayload('?trialId=trial-1').get('authKey')).toBe('trial-auth');
+        expect(readBillingReturnPayload('?trialId=trial-2').get('authKey')).toBeNull();
+        expect(readBillingReturnPayload('?orderId=order-1').get('authKey')).toBeNull();
+        expect(readBillingReturnPayload('').get('authKey')).toBeNull();
+    });
 });
 
 it('preserves a captured legacy authorization after a same-document move to the canonical callback', () => {

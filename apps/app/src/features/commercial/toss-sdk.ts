@@ -1,3 +1,5 @@
+import i18n from '@/i18n';
+
 export type TTossSdk = {
     payment: (options: {customerKey: string}) => {
         requestBillingAuth: (options: {method: 'CARD'; successUrl: string; failUrl: string}) => Promise<void>;
@@ -28,7 +30,14 @@ export function loadToss(): Promise<TTossFactory> {
 
             if (error || !win.TossPayments) {
                 script.remove();
-                reject(error ?? new Error('결제창을 불러오지 못했습니다. 다시 시도해 주세요.'));
+                reject(
+                    error ??
+                        new Error(
+                            i18n.t('page.plusBilling.sdk.loadFailed', {
+                                defaultValue: '결제창을 불러오지 못했습니다. 다시 시도해 주세요.',
+                            }),
+                        ),
+                );
             } else resolve(win.TossPayments);
         };
 
@@ -36,9 +45,26 @@ export function loadToss(): Promise<TTossFactory> {
         script.src = 'https://js.tosspayments.com/v2/standard';
         script.async = true;
         script.onload = () => finish();
-        script.onerror = () => finish(new Error('결제창을 불러오지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.'));
+        script.onerror = () =>
+            finish(
+                new Error(
+                    i18n.t('page.plusBilling.sdk.networkFailed', {
+                        defaultValue: '결제창을 불러오지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.',
+                    }),
+                ),
+            );
 
-        const timer = setTimeout(() => finish(new Error('결제창 연결이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.')), 15000);
+        const timer = setTimeout(
+            () =>
+                finish(
+                    new Error(
+                        i18n.t('page.plusBilling.sdk.timeout', {
+                            defaultValue: '결제창 연결이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.',
+                        }),
+                    ),
+                ),
+            15000,
+        );
 
         document.head.append(script);
     }).finally(() => {
@@ -57,7 +83,11 @@ export async function openTossBilling(registration: {clientKey: string; customer
             .requestBillingAuth({method: 'CARD', successUrl: registration.returnUrl, failUrl: registration.returnUrl});
     } catch (error) {
         if (error && typeof error === 'object' && 'code' in error && error.code === 'PAY_PROCESS_CANCELED') {
-            throw new Error('카드 등록을 취소했습니다. 결제는 진행되지 않았습니다.');
+            throw new Error(
+                i18n.t('page.plusBilling.sdk.canceled', {
+                    defaultValue: '카드 등록을 취소했습니다. 결제는 진행되지 않았습니다.',
+                }),
+            );
         }
 
         throw error;

@@ -1,4 +1,5 @@
 import type {TAutofillResponse, TScheduleConflict, TScheduleObservation} from '@dutying/api/ward';
+import {aiChatAdjustmentNotice} from '@/features/commercial/ai-chat-adjustment';
 import i18n from '@/i18n';
 
 export type TPersonalRestConflict = {
@@ -26,6 +27,8 @@ export type TAiConversationFailure = {
     /** A generic infeasible generation can return to explicit fixed-shift review. */
     reviewFixed?: boolean;
     blocked: boolean;
+    /** Only commercial denials can offer an upgrade; traffic and access errors cannot. */
+    commercialReason?: 'quota' | 'chat-adjust';
     /** A local input issue does not need an execution-history lookup. */
     checkOutcome?: boolean;
     /** Only a local guard before execute POST may offer a new action instead of receipt lookup. */
@@ -128,7 +131,8 @@ function conversationFailureMessage(error: unknown, fallback: string): TAiConver
 
     if (code === 'SCHEDULE_AUTOFILL_ADJUST_NOT_ALLOWED') return {message: i18n.t('aiAdjust.failure.adjustAccess'), blocked: true};
 
-    if (['AI_QUOTA_EXCEEDED', 'AI_QUOTA_EXHAUSTED'].includes(code ?? '')) return {message: i18n.t('aiAdjust.failure.quota'), blocked: true};
+    if (['AI_QUOTA_EXCEEDED', 'AI_QUOTA_EXHAUSTED'].includes(code ?? ''))
+        return {message: i18n.t('aiAdjust.failure.quota'), blocked: true, commercialReason: 'quota', checkOutcome: false};
 
     if (code === 'SCHEDULE_AUTOFILL_RATE_LIMIT_EXCEEDED' || source?.code === 429) {
         if (message?.includes('병동 사용량을 확인할 수 없습니다.'))
@@ -147,6 +151,14 @@ function conversationFailureMessage(error: unknown, fallback: string): TAiConver
 
         return {message: wait ?? i18n.t('aiAdjust.failure.rateLimit'), blocked: true};
     }
+
+    if (code === 'AI_CHAT_ADJUST_NOT_ALLOWED')
+        return {
+            message: aiChatAdjustmentNotice((i18n.resolvedLanguage ?? i18n.language).startsWith('ko')),
+            blocked: true,
+            checkOutcome: false,
+            commercialReason: 'chat-adjust',
+        };
 
     if (source?.code === 403 || ['ACCESS_DENIED', 'SCOPE_ACCESS_DENIED', 'WARD_ADMIN_MEMBERSHIP_REQUIRED'].includes(code ?? ''))
         return {message: i18n.t('aiAdjust.failure.access'), blocked: true};

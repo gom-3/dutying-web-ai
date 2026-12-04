@@ -7,6 +7,7 @@ import {commercialQueryKey} from '@/features/commercial/api';
 import type * as CommercialApi from '@/features/commercial/api';
 import type {Billing, Entitlement, Invoice, Order, Policy, Quote, Scope} from '@/features/commercial/api';
 import {clearBillingReturnPayload} from '@/features/commercial/billing-return-payload';
+import i18n from '@/i18n';
 import type * as SubscriptionInfo from '@/pages/subscription-info';
 import WorkspacePage, {BillingPanel, PaymentReturn} from './index';
 
@@ -148,6 +149,19 @@ const registration = {
 };
 const callback =
     '/workspace/billing-return?orderId=order-fixture&registration=mandate-fixture&authKey=authorization-fixture&customerKey=customer-fixture';
+
+it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(
+    'keeps existing free access without creating a quote or card signup in %s',
+    async (language) => {
+        await i18n.changeLanguage(language);
+        mount();
+        expect(await screen.findByText(i18n.t('page.plusBilling.market.freeAccess'))).toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: i18n.t('page.plusBilling.aiUpgrade.registerStart')})).not.toBeInTheDocument();
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(mocks.load).not.toHaveBeenCalled();
+        expect(mocks.open).not.toHaveBeenCalled();
+    },
+);
 
 function mount(path = '/workspace/WARD/11/billing', client = new QueryClient({defaultOptions: {queries: {retry: false}}})) {
     return render(

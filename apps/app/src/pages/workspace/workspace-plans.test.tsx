@@ -6,6 +6,7 @@ import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type * as CommercialApi from '@/features/commercial/api';
 import type {Policy} from '@/features/commercial/api';
+import i18n from '@/i18n';
 import {Plans} from './workspace-plans';
 
 const mocks = vi.hoisted(() => ({get: vi.fn(), accountId: 7 as number | null, hospitalAccess: false}));
@@ -38,7 +39,12 @@ const policy = (plan: string, overrides: Partial<Policy> = {}): Policy => ({
     validityDays: 365,
     setupBase: 250000,
     setupExtra: 2000,
-    features: {REQUEST_CREATE: plan !== 'FREE', BOARD_CREATE: false, HOSPITAL_OVERVIEW: plan === 'HOSPITAL'},
+    features: {
+        AI_CHAT_ADJUST: plan !== 'FREE',
+        REQUEST_CREATE: plan !== 'FREE',
+        BOARD_CREATE: false,
+        HOSPITAL_OVERVIEW: plan === 'HOSPITAL',
+    },
     ...overrides,
 });
 const catalog = ['HOSPITAL', 'FREE', 'PLUS'].map((plan) => ({id: plan, config: policy(plan)}));
@@ -68,6 +74,14 @@ beforeEach(() => {
 });
 
 describe('workspace plans', () => {
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('keeps %s free without fetching or advertising paid plans', async (language) => {
+        await i18n.changeLanguage(language);
+        mount();
+        expect(screen.getByRole('heading', {name: 'Free'})).toBeInTheDocument();
+        expect(screen.getByText(i18n.t('page.plusBilling.market.freeAccess'))).toBeInTheDocument();
+        expect(screen.queryByRole('article')).not.toBeInTheDocument();
+        expect(mocks.get).not.toHaveBeenCalled();
+    });
     it('uses real server amounts and allowances in a consistent Free, Plus, Hospital order', async () => {
         const {client} = mount();
 
@@ -78,10 +92,14 @@ describe('workspace plans', () => {
 
         expect(articles.map((article) => article.querySelector('h3')?.textContent)).toEqual(['무료', 'Plus', '병원']);
         expect(within(articles[0]).getByText('27명')).toBeInTheDocument();
-        expect(within(articles[0]).getByText('처음 한 번 제공')).toBeInTheDocument();
+        expect(within(articles[0]).getByText('매월 제공')).toBeInTheDocument();
         expect(within(articles[1]).getByText('37회')).toBeInTheDocument();
         expect(within(articles[1]).queryByText('12회')).not.toBeInTheDocument();
         expect(within(articles[1]).getByText('AI 채우기')).toBeInTheDocument();
+        expect(screen.getAllByText('채팅 AI 조절')).toHaveLength(3);
+        expect(within(screen.getByRole('region', {name: '무료 세부 기능'})).getByText('채팅 AI 조절').nextElementSibling).toHaveTextContent(
+            '미포함',
+        );
         expect(mocks.get).toHaveBeenCalledExactlyOnceWith('/plans');
         expect(client.getQueryData(['commercial', 7, 'plans'])).toEqual(catalog);
         expect(screen.getByRole('link', {name: 'Plus 사용할 병동 선택'})).toHaveAttribute('href', '/workspace');

@@ -1,16 +1,19 @@
-import {useState} from 'react';
+import type {ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Link} from 'react-router';
 import useAuth from '@/features/auth';
 import useAuthStore from '@/features/auth/model/store';
 import ROUTE from '@/shared/constant/path';
+import {isAiChatAdjustmentAllowed} from './ai-chat-adjustment';
 import {aiFillRemainingLabel, aiFillUsage} from './ai-fill-usage';
 import {getOnlyWardScope, scopePath, useCommercialContext, useWardEntitlement} from './api';
 import {HospitalEntry} from './hospital-entry';
+import {useKoreanBillingLanguage} from './locale-policy';
 import {wardBillingPath} from './ward-billing-path';
 import {getOwnedWardLinkScope} from './ward-links';
 
 export function CommercialEntry({compact = false}: {compact?: boolean}) {
+    const billingLanguage = useKoreanBillingLanguage();
     const context = useCommercialContext();
     const {i18n} = useTranslation();
     const {
@@ -20,6 +23,8 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
     const ownerScope = getOwnedWardLinkScope(context.data, accountMe, wardId);
 
     if (!context.data?.enabled) return null;
+
+    if (!billingLanguage || context.data.billingLanguageEnabled === false) return <HospitalEntry compact={compact} footer />;
 
     const ko = i18n.language.startsWith('ko');
     const billingWard = context.isError
@@ -56,11 +61,12 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
     );
 }
 export function WardUsageSummary() {
+    const billingLanguage = useKoreanBillingLanguage();
     const wardId = useAuthStore((s) => s.wardId);
     const query = useWardEntitlement();
     const {i18n} = useTranslation();
 
-    if (!query.data || !wardId) return null;
+    if (!billingLanguage || !query.data || !wardId) return null;
 
     const e = query.data;
     const ko = i18n.language.startsWith('ko');
@@ -76,51 +82,69 @@ export function WardUsageSummary() {
     );
 }
 
-export function AiPlanNotice({hasResult = false}: {hasResult?: boolean}) {
+export function AiPlanNotice({
+    hasResult = false,
+    showUpgrade = true,
+    renderUpgrade,
+}: {
+    hasResult?: boolean;
+    showUpgrade?: boolean;
+    renderUpgrade?: (reason: 'quota' | 'chat-adjust') => ReactNode;
+}) {
+    const billingLanguage = useKoreanBillingLanguage();
     const q = useWardEntitlement();
     const ward = useAuthStore((s) => s.wardId);
     const {i18n} = useTranslation();
     const ko = i18n.language.startsWith('ko');
-    const [dismissed, setDismissed] = useState(false);
 
-    if (!q.data || !ward) return null;
+    if (!billingLanguage || !q.data || !ward) return null;
 
     const e = q.data;
     const usage = aiFillUsage(e);
+    const exhausted = usage?.enforced !== false && usage?.remaining === 0;
+    const chatRestricted = !isAiChatAdjustmentAllowed(e);
 
     return (
-        <aside
-            className="flex flex-wrap items-center gap-3 rounded-xl bg-main-light px-4 py-3 text-sm"
-            aria-label={ko ? 'AI 사용량' : 'AI allowance'}
-        >
-            <span>
-                {e.plan} · {ko ? 'AI 채우기' : 'AI fill'} {aiFillRemainingLabel(usage, ko)}
-            </span>
-            {e.capacity.overLimit ? (
+        <>
+            <aside
+                className="flex flex-wrap items-center gap-3 rounded-xl bg-gray-7 px-4 py-3 text-sm"
+                aria-label={ko ? 'AI 사용량' : 'AI allowance'}
+            >
                 <span>
-                    {ko ? '편성 인원을 조정하면 새 월과 AI를 이용할 수 있습니다.' : 'Review staff capacity to start a new month or use AI.'}
+                    {e.plan} · {ko ? 'AI 채우기' : 'AI fill'} {aiFillRemainingLabel(usage, ko)}
                 </span>
-            ) : null}
-            <Link to={wardBillingPath(ward)}>
-                {e.canManageBilling ? (ko ? '요금제·추가 횟수' : 'Plan & additional uses') : ko ? 'OWNER에게 요청' : 'Request from owner'}
-            </Link>
-            {hasResult && e.plan === 'FREE' && usage?.enforced !== false && !dismissed ? (
-                <span>
-                    {ko ? '다음 달 편성도 Plus로 이어가세요.' : 'Continue next month’s scheduling with Plus.'}{' '}
-                    <button onClick={() => setDismissed(true)}>{ko ? '나중에' : 'Later'}</button>
-                </span>
-            ) : null}
-        </aside>
+                {e.capacity.overLimit ? (
+                    <span>
+                        {ko
+                            ? '편성 인원을 조정하면 새 월과 AI를 이용할 수 있습니다.'
+                            : 'Review staff capacity to start a new month or use AI.'}
+                    </span>
+                ) : null}
+                <Link to={wardBillingPath(ward)}>
+                    {e.canManageBilling
+                        ? ko
+                            ? '요금제·추가 횟수'
+                            : 'Plan & additional uses'
+                        : ko
+                          ? 'OWNER에게 요청'
+                          : 'Request from owner'}
+                </Link>
+            </aside>
+            {showUpgrade &&
+                (exhausted || (e.plan === 'FREE' && hasResult && chatRestricted)) &&
+                renderUpgrade?.(exhausted ? 'quota' : 'chat-adjust')}
+        </>
     );
 }
 
 export function PlanFeatureNotice({action}: {action: 'BOARD_CREATE' | 'REQUEST_SUBMIT'}) {
+    const billingLanguage = useKoreanBillingLanguage();
     const query = useWardEntitlement();
     const ward = useAuthStore((s) => s.wardId);
     const {i18n} = useTranslation();
     const ko = i18n.language.startsWith('ko');
 
-    if (!query.data || !ward || query.data.allowedActions.includes(action)) return null;
+    if (!billingLanguage || !query.data || !ward || query.data.allowedActions.includes(action)) return null;
 
     return (
         <aside className="mb-3 rounded-xl bg-main-light p-4 text-sm leading-6">

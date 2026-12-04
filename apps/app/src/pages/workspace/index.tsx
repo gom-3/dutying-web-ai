@@ -1,4 +1,5 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
+import i18n from 'i18next';
 import {useEffect, useId, useRef, useState, type ReactNode} from 'react';
 import {Link, Navigate, useLocation, useNavigate} from 'react-router';
 import useAuth from '@/features/auth';
@@ -31,9 +32,11 @@ import {
 import './workspace.css';
 import type {CommercialBatchResult} from '@/features/commercial/batch-result';
 import {clearBillingReturnPayload, readBillingReturnPayload} from '@/features/commercial/billing-return-payload';
+import {FreeAccessNotice} from '@/features/commercial/free-access-notice';
 import {HospitalChooser, useWorkspaceNavigation, workspaceRoleLabel} from '@/features/commercial/hospital-entry';
+import {isCurrentBillingLanguageEnabled, useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
+import {formatPaymentDate, formatPaymentMoney, usePaymentFormat} from '@/features/commercial/payment-format';
 import {parseQuoteTerms, parseSubscriptionSummary, quoteTimestamp} from '@/features/commercial/quote-terms';
-import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {loadToss, openTossBilling} from '@/features/commercial/toss-sdk';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {getWardClosurePath, WARD_CLOSURE_HASH} from '@/features/commercial/ward-closure-path';
@@ -51,6 +54,7 @@ import {PlusAddons} from './plus-addons';
 import {PlusCheckoutConsent, PlusCheckoutPlan, PlusCheckoutProgress, PlusCheckoutReviewSummary} from './plus-checkout';
 import {PlusPaymentComplete} from './plus-payment-complete';
 import {PlusSubscriptionCancellation, PlusSubscriptionOverview} from './plus-subscription';
+import {PlusTrialPanel, PlusTrialReturn} from './plus-trial';
 import {Reauthenticate} from './reauthentication';
 import {UsageOverview} from './usage-overview';
 import {WardLinksPanel} from './ward-links-panel';
@@ -66,19 +70,10 @@ import './workspace-management.css';
 import './hospital-secondary.css';
 import './ward-workspace.css';
 
-const money = (n: number) => new Intl.NumberFormat('ko-KR', {style: 'currency', currency: 'KRW', maximumFractionDigits: 0}).format(n);
-const date = (s?: string | null) =>
-    s ? new Date(/[Z+-]\d*:?.*$/.test(s.slice(10)) ? s : `${s}Z`).toLocaleString(undefined, {timeZone: 'Asia/Seoul', hour12: false}) : '—';
+const money = (n: number) => formatPaymentMoney(n, i18n.resolvedLanguage ?? i18n.language);
+const date = (s?: string | null) => formatPaymentDate(s ?? undefined, i18n.resolvedLanguage ?? i18n.language, true);
 const hospitalDate = (s?: string | null, withTime = false) =>
-    s
-        ? new Intl.DateTimeFormat('ko-KR', {
-              timeZone: 'Asia/Seoul',
-              year: 'numeric',
-              month: '2-digit',
-              day: '2-digit',
-              ...(withTime ? {hour: '2-digit', minute: '2-digit', hourCycle: 'h23' as const} : {}),
-          }).format(new Date(/[Z+-]\d*:?.*$/.test(s.slice(10)) ? s : `${s}Z`))
-        : '—';
+    formatPaymentDate(s ?? undefined, i18n.resolvedLanguage ?? i18n.language, withTime);
 const memberId = (m: Members['members'][number]) => m.id ?? m.membershipId ?? m.wardAdminMembershipId;
 const accountIdOf = (m: Members['members'][number]) => m.accountId ?? m.adminAccountId ?? m.wardAdminAccountId;
 const paymentStatusLabel = (status: string, t: ReturnType<typeof useCopy>) =>
@@ -352,7 +347,23 @@ function HospitalCalculator({e}: {scope: Scope; e: Entitlement}) {
     );
 }
 
-export function BillingPanel({
+export function BillingPanel(props: Parameters<typeof LegacyBillingPanel>[0]) {
+    const billingLanguage = useKoreanBillingLanguage();
+    const offer = useQuery({queryKey: ['public-plus-offer'], queryFn: fetchPublicOffer, retry: false, enabled: billingLanguage});
+    const p = offer.data && 'plan' in offer.data ? offer.data : undefined;
+    const fallback = <LegacyBillingPanel {...props} />;
+
+    if (
+        props.scope.type === 'WARD' &&
+        props.e.canManageBilling &&
+        (props.e.entitlementSource === 'TRIAL' || (billingLanguage && props.e.entitlementSource === 'FREE' && p?.trial?.enabled))
+    )
+        return <PlusTrialPanel scope={props.scope} offer={p} fallback={fallback} />;
+
+    return fallback;
+}
+
+function LegacyBillingPanel({
     scope,
     e,
     cardRegistrationVersion = 1,
@@ -366,6 +377,7 @@ export function BillingPanel({
     embedded?: boolean;
 }) {
     const t = useCopy();
+    const billingLanguage = useKoreanBillingLanguage();
     const action = useAction();
     const accountId = useAuthStore((s) => s.accountId);
     const data = useQuery({
@@ -380,10 +392,11 @@ export function BillingPanel({
     const plans = useQuery({
         queryKey: commercialQueryKey(accountId, 'plans'),
         queryFn: () => commercialGet<{id: string; config: Policy | null; configured?: boolean}[]>('/plans'),
+        enabled: billingLanguage,
         staleTime: 0,
         refetchOnWindowFocus: 'always',
     });
-    const publicOffer = useQuery({queryKey: ['public-plus-offer'], queryFn: fetchPublicOffer, retry: false});
+    const publicOffer = useQuery({queryKey: ['public-plus-offer'], queryFn: fetchPublicOffer, retry: false, enabled: billingLanguage});
     const activeSubscription = scope.type === 'WARD' && e.plan === 'PLUS' && e.entitlementSource === 'SUBSCRIPTION';
     const targetPlan = scope.type === 'HOSPITAL' ? 'HOSPITAL' : 'PLUS';
     const planPolicy =
@@ -433,6 +446,12 @@ export function BillingPanel({
     const [consentQuote, setConsentQuote] = useState<string>();
     const [trialLoss, setTrialLoss] = useState(false);
     const [trialQuote, setTrialQuote] = useState<string>();
+
+    useEffect(() => {
+        setConsent(false);
+        setTrialLoss(false);
+    }, [billingLanguage]);
+
     const [billingProof, setBillingProof] = useState('');
     const emailVerificationRequired = !(cardRegistrationVersion >= 2);
     const [debouncedCapacityText, setDebouncedCapacityText] = useState(subscriptionCapacityText);
@@ -484,6 +503,7 @@ export function BillingPanel({
             return q;
         },
         enabled:
+            billingLanguage &&
             cardSubscription &&
             !activeSubscription &&
             e.canManageBilling &&
@@ -520,6 +540,7 @@ export function BillingPanel({
     const terms: QuoteTerms | undefined = quote ? parseQuoteTerms(quote.snapshot) : undefined;
     const quoteExpired = !!quote && !(quoteTimestamp(quote.expiresAt) > now);
     const cardReady =
+        billingLanguage &&
         cardSubscription &&
         publicOffer.data?.ready &&
         sellerReady &&
@@ -620,6 +641,8 @@ export function BillingPanel({
         }
     };
 
+    if (!e.canManageBilling && !billingLanguage) return <FreeAccessNotice />;
+
     if (!e.canManageBilling)
         return (
             <Section title={t('최고 관리자에게 요청하기', 'Request from your owner')}>
@@ -658,6 +681,7 @@ export function BillingPanel({
 
     return (
         <>
+            {!billingLanguage && !activeSubscription && scope.type === 'WARD' ? <FreeAccessNotice /> : null}
             {scope.type === 'HOSPITAL' ? (
                 <>
                     <HospitalContractPanel scope={scope} />
@@ -758,7 +782,7 @@ export function BillingPanel({
                     ) : null}
                 </PlusSubscriptionOverview>
             ) : null}
-            {activeSubscription ? (
+            {!billingLanguage ? null : activeSubscription ? (
                 <PlusAddons scope={scope} entitlement={e} billing={data.data} />
             ) : (
                 <HospitalDisclosure
@@ -1157,6 +1181,8 @@ export function BillingPanel({
                                                         }
 
                                                         await loadToss();
+
+                                                        if (!isCurrentBillingLanguageEnabled()) return;
 
                                                         if (!(quoteTimestamp(quote.expiresAt) > Date.now())) {
                                                             if (cardSubscription) void automaticQuote.refetch();
@@ -2173,7 +2199,18 @@ function PaymentMethodPanel({
     );
 }
 
-export function BillingReturn({
+export function BillingReturn(props: {backPath?: string; paymentReturnPath?: string} = {}) {
+    const location = useLocation();
+    const params = useRef(readBillingReturnPayload(location.search));
+
+    return params.current.has('trialId') ? (
+        <PlusTrialReturn params={params.current} backPath={props.backPath ?? '/workspace'} />
+    ) : (
+        <PaidBillingReturn {...props} />
+    );
+}
+
+function PaidBillingReturn({
     backPath = '/workspace',
     paymentReturnPath = '/workspace/payment-return',
 }: {backPath?: string; paymentReturnPath?: string} = {}) {

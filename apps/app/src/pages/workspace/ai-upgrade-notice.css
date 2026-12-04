@@ -1,0 +1,203 @@
+/* Match a plain assistant reply rather than an embedded pricing card. */
+.ai-upgrade-notice {
+    --upgrade-ink: #252a34;
+    --upgrade-muted: #687181;
+    display: grid;
+    gap: 14px;
+    max-width: 32rem;
+    padding: 4px 0 0;
+    color: var(--upgrade-ink);
+    word-break: keep-all;
+}
+.ai-upgrade-notice__title {
+    max-inline-size: 28ch;
+    margin: 0;
+    font-size: 19px;
+    font-weight: 650;
+    line-height: 1.5;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+.ai-upgrade-notice p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--upgrade-muted);
+}
+.ai-upgrade-notice__description {
+    display: grid;
+    gap: 8px;
+}
+.ai-upgrade-notice__description strong {
+    color: #5732b5;
+    font-size: 14px;
+    font-weight: 650;
+}
+.ai-upgrade-notice__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 2px;
+}
+.ai-upgrade-notice__primary {
+    display: inline-flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 11px 16px;
+    border-radius: 8px;
+    background: #272c37;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-decoration: none;
+}
+.ai-upgrade-notice__primary > span {
+    font-size: 18px;
+    line-height: 1;
+}
+.ai-upgrade-notice__primary:hover {
+    background: #414754;
+}
+.ai-upgrade-notice__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    margin-top: -8px;
+}
+.ai-upgrade-notice__secondary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--upgrade-muted);
+    font-size: 12px;
+    font-weight: 450;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.ai-upgrade-notice__secondary:hover {
+    color: #45209b;
+}
+.ai-upgrade-notice p.ai-upgrade-notice__hint {
+    font-size: 12px;
+    color: var(--upgrade-muted);
+}
+.ai-upgrade-dialog__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1900;
+    background: rgb(24 19 36 / 55%);
+}
+.ai-upgrade-dialog {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 1901;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    width: min(30rem, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
+    border-radius: 16px;
+    background: #fff;
+    color: #292532;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.ai-upgrade-dialog__header {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 28px 24px 0 28px;
+}
+.ai-upgrade-dialog__header h2 {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.ai-upgrade-dialog__header p {
+    margin: 8px 0 0;
+    color: #626f86;
+    font-size: 14px;
+    line-height: 1.5;
+}
+.ai-upgrade-dialog__header button {
+    flex: 0 0 44px;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    background: transparent;
+    border-radius: 8px;
+    color: #596579;
+    margin: -8px -8px 0 0;
+}
+.ai-upgrade-dialog__header svg {
+    width: 22px;
+    height: 22px;
+}
+.ai-upgrade-dialog__body {
+    padding: 24px 28px 28px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.ai-upgrade-dialog .workspace-section {
+    padding: 0;
+    background: transparent;
+}
+.ai-upgrade-dialog .workspace-section-heading {
+    display: none;
+}
+.ai-upgrade-dialog .workspace-notice,
+.ai-upgrade-dialog .workspace-error {
+    margin: 0;
+    padding: 12px;
+    border-radius: 8px;
+    background: #f3f4f7;
+    line-height: 1.65;
+    font-size: 13px;
+}
+.ai-upgrade-dialog .workspace-error {
+    background: #fff0ee;
+    color: #a42a2a;
+}
+.ai-upgrade-notice :is(button, a):focus-visible,
+.ai-upgrade-dialog :is(button, a, input):focus-visible {
+    outline: none;
+    background: #e9e2ff;
+    color: #3d2193;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+}
+.ai-upgrade-notice__primary:focus-visible,
+.ai-upgrade-dialog .primary:focus-visible {
+    background: #4620a8;
+    color: #fff;
+    text-decoration: underline;
+}
+@media (max-width: 480px) {
+    .ai-upgrade-dialog__header {
+        padding: 24px 20px 0;
+    }
+    .ai-upgrade-dialog__body {
+        padding: 20px;
+    }
+}
+@media (forced-colors: active) {
+    .ai-upgrade-notice :is(button, a):focus-visible,
+    .ai-upgrade-dialog :is(button, a, input):focus-visible {
+        outline: 2px solid Highlight;
+    }
+}
