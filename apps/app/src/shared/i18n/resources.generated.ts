@@ -3513,7 +3513,24 @@ export const ko = {
                 "editManually": "직접 수정하기",
                 "viewUsage": "AI 사용량 확인",
                 "quotaUsed": "이번 이용기간의 AI 사용량을 모두 사용했어요.",
-                "signupTerms": "신청 조건과 카드 등록 안내"
+                "signupTerms": "신청 조건과 카드 등록 안내",
+                "chatAdjustmentUnavailable": "현재 요금제에서는 채팅으로 AI 조절을 사용할 수 없어요. 자동 채우기와 직접 수정은 계속 이용할 수 있어요."
+            },
+            "sdk": {
+                "loadFailed": "결제창을 불러오지 못했습니다. 다시 시도해 주세요.",
+                "networkFailed": "결제창을 불러오지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.",
+                "timeout": "결제창 연결이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.",
+                "canceled": "카드 등록을 취소했습니다. 결제는 진행되지 않았습니다."
+            },
+            "usage": {
+                "freeMonthlyAllowance": "자동 채우기는 매월 제공돼요. 채팅 AI 조절은 현재 요금제에 포함되지 않아요. 결과가 없거나 실패가 확정되면 차감하지 않아요."
+            },
+            "plans": {
+                "chatAiAdjustment": "채팅 AI 조절"
+            },
+            "market": {
+                "freeAccess": "이 언어에서는 무료로 이용할 수 있어요.",
+                "legacyFree": "기존처럼 근무표를 만들고 AI로 조절할 수 있어요."
             }
         }
     },
@@ -3638,6 +3655,9 @@ export const ko = {
     },
     "error": {
         "invalidPhoneNumber": "전화번호를 확인해 주세요."
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "결제는 한국어 서비스에서 이용할 수 있습니다."
     }
 };
 
@@ -7155,7 +7175,24 @@ export const en: TLocale = {
                 "editManually": "Edit manually",
                 "viewUsage": "View AI usage",
                 "quotaUsed": "You have used all AI fills for this period.",
-                "signupTerms": "Trial terms and card registration"
+                "signupTerms": "Trial terms and card registration",
+                "chatAdjustmentUnavailable": "Chat AI adjustments are unavailable on this plan. You can still use automatic fill and edit the schedule directly."
+            },
+            "sdk": {
+                "loadFailed": "Unable to load the payment window. Please try again.",
+                "networkFailed": "Unable to load the payment window. Check your network connection and try again.",
+                "timeout": "The payment window is taking longer to connect. Please try again shortly.",
+                "canceled": "Card registration was canceled. No payment was made."
+            },
+            "usage": {
+                "freeMonthlyAllowance": "Automatic fill is included each month. Chat AI adjustments are not included in this plan. No applicable result or a confirmed failure does not consume a use."
+            },
+            "plans": {
+                "chatAiAdjustment": "Chat AI adjustments"
+            },
+            "market": {
+                "freeAccess": "Dutying is available for free in this language.",
+                "legacyFree": "Create schedules and adjust them with AI as before."
             }
         }
     },
@@ -7280,6 +7317,9 @@ export const en: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "Please check your phone number."
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "Billing is available in Korean only."
     }
 };
 
@@ -10795,7 +10835,24 @@ export const ja: TLocale = {
                 "editManually": "手動で編集する",
                 "viewUsage": "AI使用量を確認",
                 "quotaUsed": "今回の利用期間のAI配置回数をすべて使い切りました。",
-                "signupTerms": "申し込み条件とカード登録のご案内"
+                "signupTerms": "申し込み条件とカード登録のご案内",
+                "chatAdjustmentUnavailable": "現在のプランではチャットでのAI調整を利用できません。自動配置と手動編集は引き続き利用できます。"
+            },
+            "sdk": {
+                "loadFailed": "決済画面を読み込めませんでした。もう一度お試しください。",
+                "networkFailed": "決済画面を読み込めませんでした。ネットワーク接続を確認して、もう一度お試しください。",
+                "timeout": "決済画面への接続に時間がかかっています。しばらくしてから、もう一度お試しください。",
+                "canceled": "カード登録をキャンセルしました。決済は行われていません。"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "自動配置は毎月利用できます。このプランにチャットでのAI調整は含まれません。適用できる結果が得られなかった場合や、失敗が確定した場合は回数を消費しません。"
+            },
+            "plans": {
+                "chatAiAdjustment": "チャットでのAI調整"
+            },
+            "market": {
+                "freeAccess": "この言語では無料でご利用いただけます。",
+                "legacyFree": "これまでどおり勤務表の作成とAIでの調整を利用できます。"
             }
         }
     },
@@ -10920,6 +10977,9 @@ export const ja: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "電話番号を確認してください。"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "お支払いは韓国語サービスでのみご利用いただけます。"
     }
 };
 
@@ -14435,7 +14495,24 @@ export const zh: TLocale = {
                 "editManually": "手动修改",
                 "viewUsage": "查看AI用量",
                 "quotaUsed": "本使用周期的AI填充次数已用完。",
-                "signupTerms": "申请条件与银行卡登记说明"
+                "signupTerms": "申请条件与银行卡登记说明",
+                "chatAdjustmentUnavailable": "当前套餐不支持通过聊天进行AI调整。您仍可使用自动填充和手动修改排班表。"
+            },
+            "sdk": {
+                "loadFailed": "无法加载付款窗口，请重试。",
+                "networkFailed": "无法加载付款窗口。请检查网络连接后重试。",
+                "timeout": "连接付款窗口耗时较长，请稍后重试。",
+                "canceled": "已取消银行卡登记，没有扣款。"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "每月提供自动填充次数。当前套餐不包含聊天AI调整。未产生可用结果或已确认失败时，不扣减次数。"
+            },
+            "plans": {
+                "chatAiAdjustment": "聊天AI调整"
+            },
+            "market": {
+                "freeAccess": "您可以免费使用此语言版本。",
+                "legacyFree": "您可以像以前一样创建排班表，并通过AI进行调整。"
             }
         }
     },
@@ -14560,6 +14637,9 @@ export const zh: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "请检查您的电话号码。"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "付款功能仅在韩语服务中提供。"
     }
 };
 
@@ -18075,7 +18155,24 @@ export const zhTW: TLocale = {
                 "editManually": "手動修改",
                 "viewUsage": "查看AI用量",
                 "quotaUsed": "本使用週期的AI填入次數已用完。",
-                "signupTerms": "申請條件與卡片登錄說明"
+                "signupTerms": "申請條件與卡片登錄說明",
+                "chatAdjustmentUnavailable": "目前方案不支援透過聊天進行AI調整。您仍可使用自動填入及手動修改班表。"
+            },
+            "sdk": {
+                "loadFailed": "無法載入付款視窗，請重試。",
+                "networkFailed": "無法載入付款視窗。請檢查網路連線後重試。",
+                "timeout": "連線至付款視窗耗時較長，請稍後重試。",
+                "canceled": "已取消卡片登錄，沒有扣款。"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "每月提供自動填入次數。目前方案不包含聊天AI調整。未產生可用結果或已確認失敗時，不扣減次數。"
+            },
+            "plans": {
+                "chatAiAdjustment": "聊天AI調整"
+            },
+            "market": {
+                "freeAccess": "您可以免費使用此語言版本。",
+                "legacyFree": "您可以像以前一樣建立班表，並透過AI進行調整。"
             }
         }
     },
@@ -18200,6 +18297,9 @@ export const zhTW: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "請確認電話號碼。"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "付款功能僅在韓語服務中提供。"
     }
 };
 
@@ -21715,7 +21815,24 @@ export const th: TLocale = {
                 "editManually": "แก้ไขด้วยตนเอง",
                 "viewUsage": "ดูการใช้งาน AI",
                 "quotaUsed": "คุณใช้ AI ครบจำนวนครั้งของรอบนี้แล้ว",
-                "signupTerms": "เงื่อนไขการทดลองใช้และการลงทะเบียนบัตร"
+                "signupTerms": "เงื่อนไขการทดลองใช้และการลงทะเบียนบัตร",
+                "chatAdjustmentUnavailable": "แพ็กเกจปัจจุบันไม่รองรับการปรับตารางด้วย AI ผ่านแชต คุณยังใช้การเติมตารางอัตโนมัติและแก้ไขตารางด้วยตนเองได้"
+            },
+            "sdk": {
+                "loadFailed": "ไม่สามารถโหลดหน้าต่างชำระเงินได้ โปรดลองอีกครั้ง",
+                "networkFailed": "ไม่สามารถโหลดหน้าต่างชำระเงินได้ โปรดตรวจสอบการเชื่อมต่อเครือข่ายแล้วลองอีกครั้ง",
+                "timeout": "การเชื่อมต่อหน้าต่างชำระเงินใช้เวลานานกว่าปกติ โปรดลองอีกครั้งในอีกสักครู่",
+                "canceled": "ยกเลิกการลงทะเบียนบัตรแล้ว ไม่มีการชำระเงินเกิดขึ้น"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "มีโควตาเติมตารางอัตโนมัติให้ทุกเดือน แพ็กเกจปัจจุบันไม่รวมการปรับตารางด้วย AI ผ่านแชต หากไม่มีผลลัพธ์ที่นำไปใช้ได้หรือยืนยันแล้วว่าล้มเหลว จะไม่หักจำนวนครั้ง"
+            },
+            "plans": {
+                "chatAiAdjustment": "ปรับตารางด้วย AI ผ่านแชต"
+            },
+            "market": {
+                "freeAccess": "คุณสามารถใช้ Dutying ในภาษานี้ได้ฟรี",
+                "legacyFree": "คุณยังสร้างตารางเวรและปรับตารางด้วย AI ได้เหมือนเดิม"
             }
         }
     },
@@ -21840,6 +21957,9 @@ export const th: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "โปรดตรวจสอบหมายเลขโทรศัพท์ของคุณ"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "การชำระเงินใช้ได้เฉพาะบริการภาษาเกาหลีเท่านั้น"
     }
 };
 
@@ -25355,7 +25475,24 @@ export const vi: TLocale = {
                 "editManually": "Chỉnh sửa thủ công",
                 "viewUsage": "Xem mức sử dụng AI",
                 "quotaUsed": "Bạn đã dùng hết lượt AI trong kỳ này.",
-                "signupTerms": "Điều kiện dùng thử và hướng dẫn đăng ký thẻ"
+                "signupTerms": "Điều kiện dùng thử và hướng dẫn đăng ký thẻ",
+                "chatAdjustmentUnavailable": "Gói này không hỗ trợ điều chỉnh bằng AI qua trò chuyện. Bạn vẫn có thể dùng tính năng điền tự động và chỉnh sửa lịch trực tiếp."
+            },
+            "sdk": {
+                "loadFailed": "Không thể tải cửa sổ thanh toán. Vui lòng thử lại.",
+                "networkFailed": "Không thể tải cửa sổ thanh toán. Hãy kiểm tra kết nối mạng rồi thử lại.",
+                "timeout": "Việc kết nối cửa sổ thanh toán đang mất nhiều thời gian hơn. Vui lòng thử lại sau ít phút.",
+                "canceled": "Đã hủy đăng ký thẻ. Không có khoản thanh toán nào được thực hiện."
+            },
+            "usage": {
+                "freeMonthlyAllowance": "Lượt điền tự động được cấp mỗi tháng. Gói hiện tại không bao gồm điều chỉnh bằng AI qua trò chuyện. Không trừ lượt khi không có kết quả có thể áp dụng hoặc đã xác nhận thất bại."
+            },
+            "plans": {
+                "chatAiAdjustment": "Điều chỉnh bằng AI qua trò chuyện"
+            },
+            "market": {
+                "freeAccess": "Bạn có thể sử dụng Dutying miễn phí bằng ngôn ngữ này.",
+                "legacyFree": "Bạn vẫn có thể tạo lịch và điều chỉnh bằng AI như trước."
             }
         }
     },
@@ -25480,6 +25617,9 @@ export const vi: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "Vui lòng kiểm tra số điện thoại của bạn."
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "Chỉ dịch vụ tiếng Hàn hỗ trợ thanh toán."
     }
 };
 

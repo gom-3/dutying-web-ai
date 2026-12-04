@@ -5,6 +5,8 @@ import {Link, useLocation} from 'react-router';
 import useAuthStore from '@/features/auth/model/store';
 import {commercialGet, commercialPost, commercialQueryKey, type Scope} from '@/features/commercial/api';
 import {clearBillingReturnPayload} from '@/features/commercial/billing-return-payload';
+import {FreeAccessNotice} from '@/features/commercial/free-access-notice';
+import {isCurrentBillingLanguageEnabled, useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
 import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {quoteTimestamp} from '@/features/commercial/quote-terms';
 import {loadToss, openTossBilling} from '@/features/commercial/toss-sdk';
@@ -108,6 +110,7 @@ export function PlusTrialPanel({
     const t = useCopy();
     const {t: translate} = useTranslation();
     const capacityHintId = useId();
+    const billingLanguage = useKoreanBillingLanguage();
     const {money, date: formatDate} = usePaymentFormat();
     const date = (value: string | null) => formatDate(value ?? undefined);
     const accountId = useAuthStore((s) => s.accountId);
@@ -148,10 +151,10 @@ export function PlusTrialPanel({
 
     useEffect(() => {
         setConsent(false);
-    }, [p?.priceVersion, p?.termsVersion, scope.scopeId, accountId]);
+    }, [p?.priceVersion, p?.termsVersion, scope.scopeId, accountId, billingLanguage]);
     useEffect(() => {
         setConversionConsent(false);
-    }, [trial?.consentHash, scope.scopeId, accountId]);
+    }, [trial?.consentHash, scope.scopeId, accountId, billingLanguage]);
 
     const capacityText = staff ?? String((trial?.status === 'REGISTERING' ? trial.capacity : undefined) ?? p?.minimumCapacity ?? '');
     const capacity = Number(capacityText);
@@ -165,6 +168,7 @@ export function PlusTrialPanel({
         capacity <= 10000;
     const monthly = valid && p ? p.baseGross + Math.max(0, capacity - p.includedStaff) * p.extraStaffGross : NaN;
     const ready =
+        billingLanguage &&
         valid &&
         Number.isSafeInteger(monthly) &&
         scope.role === 'OWNER' &&
@@ -199,6 +203,8 @@ export function PlusTrialPanel({
                 </Notice>
             </Section>
         );
+
+    if (!current && !billingLanguage) return <FreeAccessNotice />;
 
     if (!current && !p.available)
         return (
@@ -349,7 +355,8 @@ export function PlusTrialPanel({
 
                                     await loadToss();
 
-                                    if (!mounted.current || requestingAccount !== actor.current) return;
+                                    if (!mounted.current || requestingAccount !== actor.current || !isCurrentBillingLanguageEnabled())
+                                        return;
 
                                     const restore = await beforeRegister?.();
 
@@ -366,7 +373,8 @@ export function PlusTrialPanel({
                                             returnUrl: string;
                                         }>(`/v2/billing-scopes/${scope.scopeId}/trial`, body, action.keyFor(`plus-trial:${attempt}`, body));
 
-                                        if (!mounted.current || requestingAccount !== actor.current) return;
+                                        if (!mounted.current || requestingAccount !== actor.current || !isCurrentBillingLanguageEnabled())
+                                            return;
 
                                         if (returnTo && requestingAccount !== null)
                                             saveTrialEditorReturn({
@@ -411,7 +419,7 @@ export function PlusTrialPanel({
                             {t('유료 전환에 동의했어요. 첫 결제 예정일:', 'Paid conversion is approved. First scheduled charge:')}{' '}
                             {date(current.endsAt)}
                         </p>
-                    ) : current.consentAvailable ? (
+                    ) : current.consentAvailable && billingLanguage ? (
                         <>
                             <label className="plus-trial__consent">
                                 <input

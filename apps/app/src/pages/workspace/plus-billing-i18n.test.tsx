@@ -199,7 +199,7 @@ it('updates payment copy when the language changes on the open page', async () =
     await screen.findByText(messages('ko').copy.noFurtherAutomaticPayment);
     await act(async () => void (await i18n.changeLanguage('ja')));
     expect(screen.getByRole('heading', {name: messages('ja').copy.yourPlusSubscriptionIsActive})).toBeInTheDocument();
-    expect(screen.getByText(messages('ja').copy.noFurtherAutomaticPayment)).toBeInTheDocument();
+    expect(await screen.findByText(messages('ja').copy.noFurtherAutomaticPayment)).toBeInTheDocument();
     expect(screen.queryByText(messages('ko').copy.noFurtherAutomaticPayment)).not.toBeInTheDocument();
 });
 

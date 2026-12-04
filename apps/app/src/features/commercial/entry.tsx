@@ -8,10 +8,12 @@ import {isAiChatAdjustmentAllowed} from './ai-chat-adjustment';
 import {aiFillRemainingLabel, aiFillUsage} from './ai-fill-usage';
 import {getOnlyWardScope, scopePath, useCommercialContext, useWardEntitlement} from './api';
 import {HospitalEntry} from './hospital-entry';
+import {useKoreanBillingLanguage} from './locale-policy';
 import {wardBillingPath} from './ward-billing-path';
 import {getOwnedWardLinkScope} from './ward-links';
 
 export function CommercialEntry({compact = false}: {compact?: boolean}) {
+    const billingLanguage = useKoreanBillingLanguage();
     const context = useCommercialContext();
     const {i18n} = useTranslation();
     const {
@@ -21,6 +23,8 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
     const ownerScope = getOwnedWardLinkScope(context.data, accountMe, wardId);
 
     if (!context.data?.enabled) return null;
+
+    if (!billingLanguage || context.data.billingLanguageEnabled === false) return <HospitalEntry compact={compact} footer />;
 
     const ko = i18n.language.startsWith('ko');
     const billingWard = context.isError
@@ -57,11 +61,12 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
     );
 }
 export function WardUsageSummary() {
+    const billingLanguage = useKoreanBillingLanguage();
     const wardId = useAuthStore((s) => s.wardId);
     const query = useWardEntitlement();
     const {i18n} = useTranslation();
 
-    if (!query.data || !wardId) return null;
+    if (!billingLanguage || !query.data || !wardId) return null;
 
     const e = query.data;
     const ko = i18n.language.startsWith('ko');
@@ -86,12 +91,13 @@ export function AiPlanNotice({
     showUpgrade?: boolean;
     renderUpgrade?: (reason: 'quota' | 'chat-adjust') => ReactNode;
 }) {
+    const billingLanguage = useKoreanBillingLanguage();
     const q = useWardEntitlement();
     const ward = useAuthStore((s) => s.wardId);
     const {i18n} = useTranslation();
     const ko = i18n.language.startsWith('ko');
 
-    if (!q.data || !ward) return null;
+    if (!billingLanguage || !q.data || !ward) return null;
 
     const e = q.data;
     const usage = aiFillUsage(e);
@@ -132,12 +138,13 @@ export function AiPlanNotice({
 }
 
 export function PlanFeatureNotice({action}: {action: 'BOARD_CREATE' | 'REQUEST_SUBMIT'}) {
+    const billingLanguage = useKoreanBillingLanguage();
     const query = useWardEntitlement();
     const ward = useAuthStore((s) => s.wardId);
     const {i18n} = useTranslation();
     const ko = i18n.language.startsWith('ko');
 
-    if (!query.data || !ward || query.data.allowedActions.includes(action)) return null;
+    if (!billingLanguage || !query.data || !ward || query.data.allowedActions.includes(action)) return null;
 
     return (
         <aside className="mb-3 rounded-xl bg-main-light p-4 text-sm leading-6">

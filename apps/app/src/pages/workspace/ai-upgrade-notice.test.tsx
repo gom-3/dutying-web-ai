@@ -222,19 +222,25 @@ describe('AI trial upgrade notice', () => {
         expect(mocks.post).toHaveBeenCalledTimes(1);
     });
 
-    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('translates signup content in %s with KRW and Gregorian dates', async (language) => {
-        await i18n.changeLanguage(language);
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(
+        'keeps the legacy free chat flow in %s without an upsell or owner-only requests',
+        async (language) => {
+            await i18n.changeLanguage(language);
+            page();
+            expect(screen.queryByRole('note')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button')).not.toBeInTheDocument();
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(mocks.get).not.toHaveBeenCalled();
+            expect(mocks.offer).not.toHaveBeenCalled();
+            expect(mocks.post).not.toHaveBeenCalled();
+        },
+    );
+
+    it('withdraws a cached Korean upsell immediately when the page language changes', async () => {
         page();
-
-        const button = await screen.findByRole('button', {name: i18n.t('page.plusBilling.aiUpgrade.continueFree')});
-
-        await userEvent.click(button);
-
-        const dialog = await screen.findByRole('dialog');
-
-        expect(dialog.textContent).not.toMatch(/[가-힣]/);
-        expect(dialog.textContent).toContain('2027');
-        expect(dialog.textContent).toContain('KRW');
-        expect(within(dialog).getByRole('checkbox')).not.toBeChecked();
+        expect(await screen.findByRole('button', {name: '3개월 무료로 계속하기'})).toBeInTheDocument();
+        await act(async () => void (await i18n.changeLanguage('en')));
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        expect(mocks.post).not.toHaveBeenCalled();
     });
 });

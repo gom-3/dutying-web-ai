@@ -6,6 +6,7 @@ import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type * as CommercialApi from '@/features/commercial/api';
 import type {Policy} from '@/features/commercial/api';
+import i18n from '@/i18n';
 import {Plans} from './workspace-plans';
 
 const mocks = vi.hoisted(() => ({get: vi.fn(), accountId: 7 as number | null, hospitalAccess: false}));
@@ -73,6 +74,14 @@ beforeEach(() => {
 });
 
 describe('workspace plans', () => {
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('keeps %s free without fetching or advertising paid plans', async (language) => {
+        await i18n.changeLanguage(language);
+        mount();
+        expect(screen.getByRole('heading', {name: 'Free'})).toBeInTheDocument();
+        expect(screen.getByText(i18n.t('page.plusBilling.market.freeAccess'))).toBeInTheDocument();
+        expect(screen.queryByRole('article')).not.toBeInTheDocument();
+        expect(mocks.get).not.toHaveBeenCalled();
+    });
     it('uses real server amounts and allowances in a consistent Free, Plus, Hospital order', async () => {
         const {client} = mount();
 

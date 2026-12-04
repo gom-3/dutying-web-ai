@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type * as CommercialApi from '@/features/commercial/api';
 import type {Scope} from '@/features/commercial/api';
 import {saveTrialEditorReturn} from '@/features/commercial/trial-editor-return';
+import i18n from '@/i18n';
 import type {TPublicOffer} from '@/pages/subscription-info';
 import {PlusTrialPanel, PlusTrialReturn, type TPlusTrial, type TPlusTrialStatus} from './plus-trial';
 
@@ -110,6 +111,31 @@ afterEach(() => {
 });
 
 describe('card-backed free trial', () => {
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('shows free access without new card registration in %s', async (language) => {
+        await i18n.changeLanguage(language);
+        page();
+        expect(await screen.findByRole('heading', {name: 'Free'})).toBeInTheDocument();
+        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(mocks.load).not.toHaveBeenCalled();
+    });
+
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(
+        'preserves an existing trial and cancellation but hides new conversion consent in %s',
+        async (language) => {
+            status.available = false;
+            status.trial = {...trialFixture, consentAvailable: true};
+            await i18n.changeLanguage(language);
+            page();
+            expect(await screen.findByRole('heading', {name: i18n.t('page.plusBilling.trial.activeTitle')})).toBeInTheDocument();
+            expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+            await userEvent.click(screen.getByRole('button', {name: i18n.t('page.plusBilling.trial.cancelConversion')}));
+            await userEvent.click(screen.getByRole('button', {name: i18n.t('page.plusBilling.trial.confirmCancel')}));
+            await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/v2/trials/trial-1/cancel', {}));
+            expect(mocks.post.mock.calls.some(([path]) => String(path).endsWith('/conversion-consent'))).toBe(false);
+        },
+    );
+
     it('shows no payment today, 20-person base and exact future price without inheriting free capacity', async () => {
         page();
         expect(await screen.findByText('오늘 결제금액')).toBeInTheDocument();

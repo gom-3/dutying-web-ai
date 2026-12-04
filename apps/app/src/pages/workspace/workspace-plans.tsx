@@ -1,9 +1,14 @@
 import {cn} from '@dutying/utils/style';
 import {useQuery} from '@tanstack/react-query';
+import i18n from 'i18next';
 import {useId} from 'react';
 import {Link} from 'react-router';
 import useAuthStore from '@/features/auth/model/store';
 import {commercialError, commercialGet, commercialQueryKey, type Policy} from '@/features/commercial/api';
+import {FreeAccessNotice} from '@/features/commercial/free-access-notice';
+import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
+import {formatPaymentMoney} from '@/features/commercial/payment-format';
+import {getLocaleForLanguage} from '@/shared/i18n/locale';
 import {ChannelTalkLink} from '@/shared/ui/channel-talk-link';
 import {InfoTip} from './info-tip';
 import {useCopy} from './workspace-ui';
@@ -22,10 +27,12 @@ type TCopy = ReturnType<typeof useCopy>;
 
 const planOrder = ['FREE', 'PLUS', 'HOSPITAL'];
 const quantity = (value: number, t: TCopy) =>
-    Number.isFinite(value) && value >= 0 ? new Intl.NumberFormat('ko-KR').format(value) : t('확인 필요', 'Check details');
+    Number.isFinite(value) && value >= 0
+        ? new Intl.NumberFormat(getLocaleForLanguage(i18n.resolvedLanguage ?? i18n.language)).format(value)
+        : t('확인 필요', 'Check details');
 const price = (value: number, t: TCopy) =>
     Number.isFinite(value) && value >= 0
-        ? `${new Intl.NumberFormat('ko-KR').format(value)}${t('원', ' KRW')}`
+        ? formatPaymentMoney(value, i18n.resolvedLanguage ?? i18n.language, true)
         : t('요금 확인 필요', 'Price unavailable');
 const canonicalNames: Record<string, string[]> = {FREE: ['free', '무료'], PLUS: ['plus'], HOSPITAL: ['hospital', '병원']};
 const name = (plan: string, t: TCopy, displayName?: string) => {
@@ -186,12 +193,13 @@ function PlanComparison({plans}: {plans: TConfiguredPlan[]}) {
 /** Keep the existing account-scoped catalogue contract; checkout always happens in a selected ward. */
 export function Plans() {
     const t = useCopy();
+    const billingLanguage = useKoreanBillingLanguage();
     const heading = useId();
     const accountId = useAuthStore((state) => state.accountId);
     const q = useQuery({
         queryKey: commercialQueryKey(accountId, 'plans'),
         queryFn: () => commercialGet<TCatalogPlan[]>('/plans'),
-        enabled: accountId !== null,
+        enabled: billingLanguage && accountId !== null,
         staleTime: 0,
         refetchOnMount: 'always',
         refetchOnWindowFocus: 'always',
@@ -204,6 +212,8 @@ export function Plans() {
 
         return entry ? [entry] : [];
     });
+
+    if (!billingLanguage) return <FreeAccessNotice />;
 
     return (
         <section className="workspace-plans" aria-labelledby={heading}>

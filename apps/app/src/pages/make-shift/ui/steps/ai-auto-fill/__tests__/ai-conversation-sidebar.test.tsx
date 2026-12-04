@@ -407,6 +407,37 @@ afterEach(() => {
 });
 
 describe('persistent schedule sidebar', () => {
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(
+        'keeps normal chat entry in %s despite a cached Korean plan restriction',
+        async (language) => {
+            current.operations = [];
+            await i18n.changeLanguage(language);
+            renderSidebar({chatAdjustmentAllowed: false});
+
+            const modify = await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.modify')});
+
+            expect(modify).toBeEnabled();
+            await userEvent.click(modify);
+            expect(await screen.findByRole('textbox')).toBeEnabled();
+            expect(screen.queryByRole('note')).not.toBeInTheDocument();
+            expect(mocks.execute).not.toHaveBeenCalled();
+        },
+    );
+
+    it('restores the current chat draft when switching from Korean billing to a free language', async () => {
+        current.operations = [];
+        renderSidebar({chatAdjustmentAllowed: false});
+        expect(await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.modify')})).toBeDisabled();
+        await act(async () => void (await i18n.changeLanguage('en')));
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.entry.modify')}));
+
+        const input = await screen.findByRole('textbox');
+
+        await userEvent.type(input, 'Move the night shift');
+        expect(input).toHaveValue('Move the night shift');
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
     it('blocks chat adjustment entry while keeping automatic generation available', async () => {
         current.operations = [];
 

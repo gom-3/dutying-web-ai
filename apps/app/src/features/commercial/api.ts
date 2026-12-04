@@ -1,8 +1,11 @@
 /* eslint-disable @typescript-eslint/naming-convention -- Preserve the existing exported commercial API type names. */
 import {useQuery} from '@tanstack/react-query';
+import i18n from 'i18next';
 import {isWardAdminAccessToken} from '@/features/auth/model/admin-token';
 import useAuthStore from '@/features/auth/model/store';
 import {adminAxiosInstance} from '@/shared/api/client';
+import {normalizeWebLanguage} from '@/shared/i18n/locale';
+import {useKoreanBillingLanguage} from './locale-policy';
 
 export type ScopeType = 'WARD' | 'HOSPITAL';
 export type Scope = {
@@ -40,6 +43,8 @@ export type Transfer = {
 };
 export type AccessContext = {
     enabled: boolean;
+    /** Optional on older servers; false preserves the international free flow. */
+    billingLanguageEnabled?: boolean;
     /** Absent on older servers that require email verification before card registration. */
     cardRegistrationVersion?: number;
     enforcementEnabled?: boolean;
@@ -311,7 +316,11 @@ export const commercialDelete = async (path: string) => {
 export const legacyDelete = async (path: string) => {
     await adminAxiosInstance.delete(path);
 };
-export const commercialQueryKey = (accountId: number | null, ...parts: unknown[]) => ['commercial', accountId, ...parts];
+export const commercialQueryKey = (accountId: number | null, ...parts: unknown[]) => {
+    const language = normalizeWebLanguage(i18n.resolvedLanguage ?? i18n.language) ?? 'ko';
+
+    return ['commercial', accountId, ...(language === 'ko' ? [] : ['locale', language]), ...parts];
+};
 export async function getCommercialContext(): Promise<AccessContext> {
     try {
         return await commercialGet<AccessContext>('/access-context');
@@ -325,8 +334,8 @@ export async function getCommercialContext(): Promise<AccessContext> {
 export function useCommercialContext() {
     const accountId = useAuthStore((s) => s.accountId);
     const token = useAuthStore((s) => s.accessToken);
-
-    return useQuery({
+    const billingLanguage = useKoreanBillingLanguage();
+    const query = useQuery({
         queryKey: commercialQueryKey(accountId, 'context'),
         queryFn: getCommercialContext,
         enabled: !!token && isWardAdminAccessToken(token),
@@ -334,16 +343,35 @@ export function useCommercialContext() {
         staleTime: 10_000,
         refetchOnWindowFocus: 'always',
     });
+
+    if (!query.data || (billingLanguage && query.data.billingLanguageEnabled !== false)) return query;
+
+    // Access to wards and existing contracts is independent of the commercial rollout.
+    return {
+        ...query,
+        data: {
+            ...query.data,
+            billingLanguageEnabled: false,
+            enforcementEnabled: false,
+            freeMonthlyAiEnabled: false,
+            restrictionStates: Object.fromEntries(Object.keys(query.data.restrictionStates ?? {}).map((key) => [key, false])),
+        },
+    };
 }
 // Older servers omit this field and retain their existing plan enforcement.
 export function isPlanEnforcementEnabled(context?: AccessContext) {
-    return !!context?.enabled && context.enforcementEnabled !== false;
+    return !!context?.enabled && context.billingLanguageEnabled !== false && context.enforcementEnabled !== false;
 }
 export function useWardEntitlement() {
     const wardId = useAuthStore((s) => s.wardId);
     const accountId = useAuthStore((s) => s.accountId);
     const context = useCommercialContext();
-    const enforcementEnabled = !!wardId && (isPlanEnforcementEnabled(context.data) || context.data?.freeMonthlyAiEnabled === true);
+    const billingLanguage = useKoreanBillingLanguage();
+    const enforcementEnabled =
+        billingLanguage &&
+        !!wardId &&
+        context.data?.billingLanguageEnabled !== false &&
+        (isPlanEnforcementEnabled(context.data) || context.data?.freeMonthlyAiEnabled === true);
     const query = useQuery({
         queryKey: [
             ...commercialQueryKey(accountId, 'WARD', wardId, 'entitlements'),
@@ -380,6 +408,8 @@ export function applyRestrictionStates(entitlement: Entitlement, states: NonNull
     };
 }
 export function isAdminSeatLimitEnabled(context?: AccessContext) {
+    if (context?.billingLanguageEnabled === false) return false;
+
     if (!context?.enabled) return true;
 
     return context.restrictionStates?.ADMIN_SEATS ?? context.enforcementEnabled !== false;
@@ -397,7 +427,10 @@ export const scopePath = (scope: Pick<Scope, 'type' | 'ref'>, tab = 'usage') => 
 export const WORKSPACE_CHOOSER_PATH = '/workspace?choose=1';
 export const getOnlyWardScope = (scopes: Scope[] = []) => (scopes.length === 1 && scopes[0].type === 'WARD' ? scopes[0] : undefined);
 export function commercialError(error: unknown) {
-    return error instanceof Error ? error.message : '요청을 처리하지 못했습니다. 다시 확인해 주세요.';
+    if (error instanceof Error && 'messageKey' in error && typeof error.messageKey === 'string' && i18n.exists(error.messageKey))
+        return i18n.t(error.messageKey);
+
+    return error instanceof Error ? error.message : i18n.t('shared.api.requestFailed');
 }
 
 // The launch-hidden minimal plan page remains in the source tree for now. Keep

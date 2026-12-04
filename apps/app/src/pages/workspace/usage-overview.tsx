@@ -3,6 +3,9 @@ import {Link} from 'react-router';
 import {isAiChatAdjustmentAllowed} from '@/features/commercial/ai-chat-adjustment';
 import {aiFillUsage} from '@/features/commercial/ai-fill-usage';
 import {scopePath, type Entitlement, type Scope} from '@/features/commercial/api';
+import {FreeAccessNotice} from '@/features/commercial/free-access-notice';
+import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
+import {usePaymentFormat} from '@/features/commercial/payment-format';
 import {useCopy} from './workspace-ui';
 import './usage-overview.css';
 
@@ -21,6 +24,8 @@ function UsageMeter({value, limit, label, description}: {value: number; limit: n
 
 export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitlement; billingPath?: string}) {
     const t = useCopy();
+    const billingLanguage = useKoreanBillingLanguage();
+    const {date: formatDate} = usePaymentFormat();
     const titleId = useId();
     const aiTitleId = useId();
     const staffTitleId = useId();
@@ -36,11 +41,9 @@ export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitle
     const adminsUsed = e.adminSeats.active + e.adminSeats.reserved;
     const adminsRemaining = Math.max(0, e.adminSeats.limit - adminsUsed);
     const planName = {FREE: 'Free', PLUS: 'Plus', HOSPITAL: t('병원 계약', 'Hospital contract')}[e.plan] ?? e.plan;
-    const date = (value: string) =>
-        new Date(/[Z+-]\d*:?.*$/.test(value.slice(10)) ? value : `${value}Z`).toLocaleString(t('ko-KR', 'en-GB'), {
-            timeZone: 'Asia/Seoul',
-            hour12: false,
-        });
+    const date = (value: string) => formatDate(value, true);
+
+    if (!billingLanguage) return <FreeAccessNotice />;
 
     return (
         <section className="workspace-section usage-overview" aria-labelledby={titleId}>

@@ -6,6 +6,7 @@ import {Link, useInRouterContext, useLocation} from 'react-router';
 import useAuthStore from '@/features/auth/model/store';
 import {commercialGet, commercialQueryKey, useCommercialContext, useWardEntitlement} from '@/features/commercial/api';
 import {useCommercialCopy} from '@/features/commercial/copy';
+import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
 import type {TBeforeTrialRegistration} from '@/features/commercial/trial-editor-return';
 import {TrialRegistrationContext} from '@/features/commercial/trial-registration-context';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
@@ -25,7 +26,12 @@ type TUpgradeProps = {
 
 /** Standalone/legacy editor hosts retain their existing message without assuming a router or checkout host. */
 export function AiUpgradeNotice(props: TUpgradeProps) {
-    return useInRouterContext() ? <RoutedAiUpgradeNotice {...props} /> : (props.fallback ?? null);
+    const routed = useInRouterContext();
+    const billingLanguage = useKoreanBillingLanguage();
+
+    if (!billingLanguage) return null;
+
+    return routed ? <RoutedAiUpgradeNotice {...props} /> : (props.fallback ?? null);
 }
 
 /** An upgrade is offered only for a verified commercial denial, never for generic access or traffic failures. */
@@ -38,7 +44,13 @@ function RoutedAiUpgradeNotice({wardId, reason, beforeRegister, onEditManually, 
     const entitlement = useWardEntitlement();
     const e = entitlement.data;
     const scope = context.data?.scopes.find((entry) => entry.type === 'WARD' && String(entry.ref) === String(wardId));
-    const verified = !!scope && !!e && e.scope.id === scope.scopeId && !e.scope.archived && !e.billingHold;
+    const verified =
+        context.data?.billingLanguageEnabled !== false &&
+        !!scope &&
+        !!e &&
+        e.scope.id === scope.scopeId &&
+        !e.scope.archived &&
+        !e.billingHold;
     const owner = verified && scope.role === 'OWNER' && e.canManageBilling;
     const free = e?.plan === 'FREE';
     const offer = useQuery({

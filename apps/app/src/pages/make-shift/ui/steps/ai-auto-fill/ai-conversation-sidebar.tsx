@@ -5,6 +5,7 @@ import {createPortal} from 'react-dom';
 import type {TShift} from '@/entities/shift';
 import useAuthStore from '@/features/auth/model/store';
 import {aiChatAdjustmentNotice} from '@/features/commercial/ai-chat-adjustment';
+import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
 import type {TBeforeTrialRegistration} from '@/features/commercial/trial-editor-return';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {snapshotDetailToDoc, useShiftEditorCommands, useShiftEditorStore} from '@/features/shift-editor';
@@ -261,7 +262,7 @@ export default function AiConversationSidebar({
     month,
     shift,
     adjustEnabled,
-    chatAdjustmentAllowed = true,
+    chatAdjustmentAllowed: configuredChatAdjustmentAllowed = true,
     beforeTrialRegister,
     generationRequest,
     rebuildRequest,
@@ -276,6 +277,8 @@ export default function AiConversationSidebar({
     const requestCurrentCancellation = useCallback(() => cancelCurrentOperationRef.current(), []);
     const conditionsEditor = useRef<TActiveConditionsHandle>(null);
     const {t} = useTypedTranslation();
+    const billingLanguage = useKoreanBillingLanguage();
+    const chatAdjustmentAllowed = configuredChatAdjustmentAllowed || !billingLanguage;
     const chatAdjustmentNotice = aiChatAdjustmentNotice((i18n.resolvedLanguage ?? i18n.language).startsWith('ko'));
     const preparing = Boolean(preparation);
     const [awaitingAdjustment, setAwaitingAdjustment] = useState(false);
@@ -360,6 +363,11 @@ export default function AiConversationSidebar({
     const [cancellingOperationId, setCancellingOperationId] = useState<string | null>(null);
     const busyRef = useRef(false);
     const [error, setError] = useState<TAiConversationFailure | null>(null);
+
+    useEffect(() => {
+        if (!billingLanguage) setError((current) => (current?.commercialReason ? null : current));
+    }, [billingLanguage, error?.commercialReason]);
+
     const [notice, setNotice] = useState<string | null>(null);
     const recordedFeedback = useRef<{notice: string | null; error: string | null}>({notice: null, error: null});
     const [editingRequest, setEditingRequest] = useState<TConversationTurn | null>(null);
@@ -2271,9 +2279,11 @@ export default function AiConversationSidebar({
                         event.id.startsWith('preparation:') && event.sequence > Math.max(0, ...activeTurns.map((turn) => turn.sequence)),
                 )),
     );
+    const latestFailure = latestOperation ? operationFailure(latestOperation) : undefined;
     const failureNeedsAction = Boolean(
         latestOperation &&
-            operationFailure(latestOperation) &&
+            latestFailure &&
+            (billingLanguage || !latestFailure.commercialReason) &&
             dismissedFailureId !== latestOperation.operationId &&
             !editingRequest &&
             (entryChoice !== 'modify' || isRetryableAdjustmentOperation(latestOperation)) &&

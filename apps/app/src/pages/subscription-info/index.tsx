@@ -1,11 +1,15 @@
 import {useQuery} from '@tanstack/react-query';
+import i18n from 'i18next';
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Link, useLocation} from 'react-router';
+import {FreeAccessNotice} from '@/features/commercial/free-access-notice';
+import {isCurrentBillingLanguageEnabled, useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
 import logoWordmarkPurple from '@/shared/assets/images/logo-wordmark-purple.png';
 import {SELLER, SellerDetails, sellerReady, SUBSCRIPTION_TERMS_VERSION} from '@/shared/business/profile';
 import {RUNTIME_CONFIG} from '@/shared/config/runtime';
 import ROUTE from '@/shared/constant/path';
+import {buildApiLocaleHeaders, getStoredServiceRegion} from '@/shared/i18n/locale';
 import {CHANNEL_TALK_URL} from '@/shared/lib/channel-talk';
 import './subscription-info.css';
 
@@ -22,6 +26,7 @@ export type TPublicOffer = {
     termsVersion: string;
     priceVersion: string;
     ready: boolean;
+    billingLanguageEnabled?: boolean;
     trial?: {enabled: boolean; months: 3; termsVersion: string};
 };
 type TUnavailableOffer = {ready: false; code: 'COMMERCIAL_NOT_ENABLED' | 'POLICY_NOT_CONFIGURED'};
@@ -53,7 +58,12 @@ function isPublicOffer(value: Record<string, unknown>): value is TPublicOffer {
 }
 
 export const fetchPublicOffer = async (): Promise<TPublicOffer | TUnavailableOffer> => {
-    const response = await fetch(`${RUNTIME_CONFIG.serverUrl().replace(/\/$/, '')}/commercial/offer`, {credentials: 'omit'});
+    if (!isCurrentBillingLanguageEnabled()) return {ready: false, code: 'COMMERCIAL_NOT_ENABLED'};
+
+    const response = await fetch(`${RUNTIME_CONFIG.serverUrl().replace(/\/$/, '')}/commercial/offer`, {
+        credentials: 'omit',
+        headers: buildApiLocaleHeaders(i18n.resolvedLanguage ?? i18n.language, getStoredServiceRegion()),
+    });
 
     if (!response.ok) throw new Error(invalidOfferMessage);
 
@@ -62,6 +72,8 @@ export const fetchPublicOffer = async (): Promise<TPublicOffer | TUnavailableOff
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(invalidOfferMessage);
 
     const value = body as Record<string, unknown>;
+
+    if (value.billingLanguageEnabled === false) return {ready: false, code: 'COMMERCIAL_NOT_ENABLED'};
 
     if ((value.code === 'COMMERCIAL_NOT_ENABLED' || value.code === 'POLICY_NOT_CONFIGURED') && value.ready === false) {
         return {ready: false, code: value.code};
@@ -116,6 +128,7 @@ export function RefundConditions() {
 }
 export default function SubscriptionInfoPage() {
     const {t} = useTranslation();
+    const billingLanguage = useKoreanBillingLanguage();
     const {pathname} = useLocation();
     const refund = pathname === '/refund';
     const terms = pathname === '/subscription-terms';
@@ -123,7 +136,7 @@ export default function SubscriptionInfoPage() {
         queryKey: ['public-plus-offer'],
         queryFn: fetchPublicOffer,
         retry: false,
-        enabled: !refund && !terms,
+        enabled: billingLanguage && !refund && !terms,
         staleTime: 0,
         refetchOnWindowFocus: 'always',
     });
@@ -141,22 +154,41 @@ export default function SubscriptionInfoPage() {
         Number.isSafeInteger(total) &&
         total <= p.maxChargeGross;
 
+    if (!billingLanguage && !refund && !terms)
+        return (
+            <div className="subscription-info">
+                <main>
+                    <FreeAccessNotice />
+                </main>
+            </div>
+        );
+
     return (
         <div className="subscription-info">
             <header>
-                <Link to="/" aria-label="듀팅 홈">
+                <Link to="/" aria-label={billingLanguage ? '듀팅 홈' : 'Dutying'}>
                     <img className="subscription-logo" src={logoWordmarkPurple} alt="dutying" />
                 </Link>
-                <nav aria-label="상품 안내">
-                    <Link to="/pricing">요금제</Link>
-                    <Link to="/subscription-terms">정기결제 안내</Link>
-                    <Link to="/refund">환불정책</Link>
-                    <Link to={ROUTE.BILLING}>구독 관리</Link>
-                </nav>
+                {billingLanguage ? (
+                    <nav aria-label="상품 안내">
+                        <Link to="/pricing">요금제</Link>
+                        <Link to="/subscription-terms">정기결제 안내</Link>
+                        <Link to="/refund">환불정책</Link>
+                        <Link to={ROUTE.BILLING}>구독 관리</Link>
+                    </nav>
+                ) : null}
             </header>
             <main>
-                <p className="eyebrow">듀팅 · 국내 웹 서비스</p>
-                <h1>{refund ? '해지·환불정책' : terms ? 'Plus 정기결제 이용 안내' : '듀팅 Plus 월 구독'}</h1>
+                {billingLanguage ? <p className="eyebrow">듀팅 · 국내 웹 서비스</p> : null}
+                <h1>
+                    {billingLanguage
+                        ? refund
+                            ? '해지·환불정책'
+                            : terms
+                              ? 'Plus 정기결제 이용 안내'
+                              : '듀팅 Plus 월 구독'
+                        : t(refund ? 'page.plusBilling.policy.refundTitle' : 'page.plusBilling.copy.subscriptionTerms')}
+                </h1>
                 {!refund && !terms && (
                     <>
                         <div className="product-intro">
@@ -249,18 +281,35 @@ export default function SubscriptionInfoPage() {
                     <>
                         <SubscriptionConditions />
                         <p>
-                            <Link to="/refund">환불 기준과 신청 방법 확인 →</Link>
+                            <Link to="/refund">
+                                {billingLanguage ? '환불 기준과 신청 방법 확인 →' : t('page.landing.footer.refundPolicy')}
+                            </Link>
                         </p>
                     </>
                 )}
-                <p className="version">적용 버전: {SUBSCRIPTION_TERMS_VERSION} · 적용일: 이 버전으로 신규 구독에 동의한 날</p>
+                <p className="version">
+                    {billingLanguage
+                        ? `적용 버전: ${SUBSCRIPTION_TERMS_VERSION} · 적용일: 이 버전으로 신규 구독에 동의한 날`
+                        : SUBSCRIPTION_TERMS_VERSION}
+                </p>
             </main>
             <footer>
-                <SellerDetails />
+                <SellerDetails
+                    labels={{
+                        brand: t('page.landing.footer.seller.brand'),
+                        pending: t('page.landing.footer.seller.pending'),
+                        representative: t('page.landing.footer.seller.representative'),
+                        registrationNumber: t('page.landing.footer.seller.registrationNumber'),
+                        address: t('page.landing.footer.seller.address'),
+                        phone: t('page.landing.footer.seller.phone'),
+                        email: t('page.landing.footer.seller.email'),
+                        ecommerceNumber: t('page.landing.footer.seller.ecommerceNumber'),
+                    }}
+                />
                 <nav>
-                    <Link to="/terms">서비스 이용약관</Link>
-                    <Link to="/privacy">개인정보처리방침</Link>
-                    <Link to="/refund">환불정책</Link>
+                    <Link to="/terms">{t('page.login.termsOfService')}</Link>
+                    <Link to="/privacy">{t('page.login.privacyPolicy')}</Link>
+                    <Link to="/refund">{t('page.landing.footer.refundPolicy')}</Link>
                 </nav>
             </footer>
         </div>

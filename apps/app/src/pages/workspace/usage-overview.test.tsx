@@ -137,11 +137,13 @@ describe('UsageOverview', () => {
         expect(screen.getByText('편성 인원·AI 횟수는 연결된 병동이 함께 사용해요.')).toBeVisible();
     });
 
-    it('preserves English copy for non-Korean locales', async () => {
-        await i18n.changeLanguage('en');
-        mount();
-        expect(screen.getByText('No usage limit')).toBeInTheDocument();
-        expect(screen.getByText('Room for 19 more staff')).toBeInTheDocument();
-        expect(screen.getByRole('link', {name: 'Plans & additional uses'})).toBeInTheDocument();
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('shows free access instead of commercial allowances in %s', async (language) => {
+        await i18n.changeLanguage(language);
+        mount(entitlement({capacity: {used: 35, purchased: 30, overLimit: true}}));
+        expect(screen.getByRole('heading', {name: 'Free'})).toBeInTheDocument();
+        expect(screen.getByText(i18n.t('page.plusBilling.market.freeAccess'))).toBeInTheDocument();
+        expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+        expect(screen.getAllByRole('link')).toHaveLength(1);
+        expect(screen.getByRole('link')).toHaveAttribute('href', '/make');
     });
 });

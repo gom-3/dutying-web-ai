@@ -2,6 +2,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import i18n from '@/i18n';
 import SubscriptionInfoPage from './index';
 
 const offer = {
@@ -34,6 +35,27 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 describe('public Plus review pages', () => {
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('keeps public pricing free in %s without fetching a paid offer', async (language) => {
+        await i18n.changeLanguage(language);
+
+        const fetch = vi.fn();
+
+        vi.stubGlobal('fetch', fetch);
+        page();
+        expect(screen.getByRole('heading', {name: 'Free'})).toBeInTheDocument();
+        expect(screen.getByText(i18n.t('page.plusBilling.market.freeAccess'))).toBeInTheDocument();
+        expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+        expect(fetch).not.toHaveBeenCalled();
+    });
+    it('sends the selected Korean locale explicitly for public offer lookup', async () => {
+        const fetch = vi.fn().mockResolvedValue({ok: true, json: async () => offer});
+
+        vi.stubGlobal('fetch', fetch);
+        page();
+        await screen.findByText('월 19,900원');
+        expect(fetch.mock.calls[0][1].headers['Accept-Language']).toBe('ko-KR');
+        expect(fetch.mock.calls[0][1].credentials).toBe('omit');
+    });
     it('uses server prices and enforces the tax-inclusive card limit', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok: true, json: async () => offer}));
         page();

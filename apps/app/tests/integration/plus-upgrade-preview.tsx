@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router';
 import useAuthStore from '../../src/features/auth/model/store';
 import {AiUpgradeNotice} from '../../src/pages/workspace/ai-upgrade-notice';
+import SubscriptionInfoPage from '../../src/pages/subscription-info';
 import i18n from '../../src/i18n';
 import {adminAxiosInstance} from '../../src/shared/api/client';
 import '../../src/index.css';
@@ -10,6 +11,7 @@ import '../../src/index.css';
 // Local visual fixture only. Every API and provider operation below is intercepted in memory.
 const params = new URLSearchParams(location.search);
 const language = params.get('lang') ?? 'ko';
+const pricing = params.get('view') === 'pricing';
 const owner = params.get('role') !== 'editor';
 const eligible = params.get('eligible') !== 'false';
 void i18n.changeLanguage(language);
@@ -47,10 +49,11 @@ Object.assign(window, {TossPayments: () => ({payment: () => ({requestBillingAuth
 const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
 createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/make?year=2027&month=1&shiftTeamId=12&step=4']}>
+        <MemoryRouter initialEntries={[pricing ? '/pricing' : '/make?year=2027&month=1&shiftTeamId=12&step=4']}>
             <main style={{maxWidth: 407, margin: '40px auto', padding: '0 25px', fontFamily: 'inherit'}}>
                 <p style={{fontSize: 12, color: '#626f86', marginBottom: 24}}>로컬 UI 미리보기 · 실제 카드 등록과 결제는 진행되지 않습니다.</p>
-                <AiUpgradeNotice wardId={11} reason="chat-adjust" beforeRegister={() => () => {}} onEditManually={() => {}} />
+                <span data-testid="preview-language" hidden>{language}</span>
+                {pricing ? <SubscriptionInfoPage /> : <AiUpgradeNotice wardId={11} reason="chat-adjust" beforeRegister={() => () => {}} onEditManually={() => {}} />}
             </main>
         </MemoryRouter>
     </QueryClientProvider>,
