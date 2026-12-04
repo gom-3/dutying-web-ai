@@ -1,5 +1,21 @@
 # @dutying/app
 
+## 1.3.67
+
+### Patch Changes
+
+- Show Free AI fill as a monthly allowance and respect administrator-managed chat AI adjustment access. Preserve automatic generation, generation clarification and recovery while preventing new adjustment requests, stale request execution and automatic adjustment replay when chat access is disabled.
+- Add a card-backed three-month Plus trial with no initial charge, a separate paid-conversion consent in the final month, cancellation and safe card callback recovery. Existing paid subscriptions keep their checkout flow.
+- Connect Free AI limits to verified Plus trial signup, preserve the current schedule across card registration, and translate trial and conversion guidance in all supported web languages.
+
+    Limit new web billing and commercial AI restrictions to the Korean interface while preserving legacy free access in other languages and existing contract management.
+
+- Keep a translated subscription-management entry for ward owners using a non-Korean interface while preserving the free flow and hiding new paid signup.
+- 근무유형 설정에서 다른 근무유형이 보유한 약어를 검사하고, 중복이 발생하면 편집한 약어 칸으로 이동해 바로 수정할 수 있습니다.
+    - @dutying/api@1.3.67
+    - @dutying/domain@1.3.67
+    - @dutying/utils@1.3.67
+
 ## 1.3.63
 
 ### Patch Changes

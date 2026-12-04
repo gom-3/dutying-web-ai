@@ -847,3 +847,34 @@ it('shows the verified monthly rest limit with a revise action and no draft', ()
     response.authoringOutcome!.reasonCodes = ['CANDIDATE_INCOMPLETE'];
     expect(aiExecutionFailure(response)?.message).toBe(i18n.t('aiAdjust.executionFailure.incomplete'));
 });
+
+it.each([
+    {
+        issue: {
+            type: 'MONTHLY_NIGHT_SEQUENCE_CAPACITY_CONFLICT',
+            nurseName: 'A',
+            requiredAssignments: 22,
+            maximumAssignments: 21,
+            maxConsecutiveNights: 2,
+        },
+        message: () => i18n.t('aiAdjust.executionFailure.nightCapacity', {name: 'A', required: 22, maximum: 21, run: 2}),
+    },
+    {
+        issue: {
+            type: 'MONTHLY_STAFFING_SHORTAGE',
+            shiftCodes: ['N'],
+            requiredAssignments: 90,
+            maximumAssignments: 75,
+            shortageAssignments: 15,
+        },
+        message: () => i18n.t('aiAdjust.executionFailure.shiftCapacity', {shift: 'N', required: 90, maximum: 75, gap: 15}),
+    },
+])('shows the measured monthly limit for $issue.type', ({issue, message}) => {
+    const result = authoringResponse({
+        applicable: false,
+        changedCells: [],
+        authoringOutcome: authoringOutcome({solveState: 'INFEASIBLE_PROVEN', draftState: 'NONE', reasonCodes: ['SEARCH_MODEL_INFEASIBLE']}),
+        engineResult: {status: 'INFEASIBLE', conflictEvidence: [issue]},
+    });
+    expect(aiExecutionFailure(result)).toMatchObject({conditionConflict: true, message: message()});
+});

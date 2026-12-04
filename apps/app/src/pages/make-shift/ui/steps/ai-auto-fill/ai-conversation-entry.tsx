@@ -62,6 +62,7 @@ export function AiInfoTip({label, children}: {label: string; children: ReactNode
 export function AiConversationEntry({
     choice,
     disabled,
+    modifyDisabled = false,
     generationCompleted = false,
     hasSchedule = false,
     hideIntro = false,
@@ -123,7 +124,7 @@ export function AiConversationEntry({
                         <button
                             key={value}
                             type="button"
-                            disabled={disabled}
+                            disabled={disabled || (value === 'modify' && modifyDisabled)}
                             onClick={() => onChoose(value)}
                             className={
                                 inComposer

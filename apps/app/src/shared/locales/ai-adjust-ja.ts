@@ -82,6 +82,8 @@ export const aiAdjustJa = {
             '同じ月に最低{{minimum}}回と最大{{maximum}}回を同時に満たせません。月間勤務回数のどちらの条件を変更しますか？',
         scopedMonthlyRestTargetConflict:
             '{{name}}：指定範囲外の勤務を維持すると、休みは最大{{available}}日です。必要な休みは最低{{minimum}}日です。編集範囲を広げますか、それとも月の休み目標を見直しますか？',
+        shiftCapacity: '今月の{{shift}}勤務は{{required}}回必要です。現在の条件では最大{{maximum}}回で、{{gap}}回不足します。',
+        nightCapacity: '現在の条件で{{name}}さんには夜勤が{{required}}回必要です。連続夜勤を{{run}}日までにすると最大{{maximum}}回です。',
         monthlyRestTargetConflict:
             '{{name}}：固定の勤務を維持すると、今月の休日は最大{{available}}日となり、最低{{minimum}}日の条件を満たせません。月間休日の目標と固定の勤務を確認してください。',
         monthlyRestTargetStaffingShortfall:

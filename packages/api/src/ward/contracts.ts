@@ -876,6 +876,8 @@ export type TAuthoringOutcome = {
         classification?: string;
         settingsConsent?: string;
         settingsPersisted?: false;
+        nextAction?: string;
+        inputBlocker?: {type?: string; retainedRequest?: string; question?: string};
         userSummary?: string;
         userLanguage?: string;
         userQualityWarnings?: string[];

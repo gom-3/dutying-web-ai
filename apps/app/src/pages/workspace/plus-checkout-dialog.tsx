@@ -1,17 +1,22 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type {ReactNode} from 'react';
 import {useCopy} from './workspace-ui';
+import './plus-checkout.css';
 
 export function PlusCheckoutInfoDialog({
     label,
     description,
     children,
     consentItem = false,
+    className,
+    stacked = false,
 }: {
     label: string;
     description: string;
     children: ReactNode;
     consentItem?: boolean;
+    className?: string;
+    stacked?: boolean;
 }) {
     const t = useCopy();
     const portalContainer = typeof document === 'undefined' ? undefined : (document.getElementById('modal-root') ?? document.body);
@@ -21,7 +26,10 @@ export function PlusCheckoutInfoDialog({
             <Dialog.Trigger asChild>
                 <button
                     type="button"
-                    className={consentItem ? 'plus-checkout-policy-row plus-checkout-policy-row--consent' : 'plus-checkout-policy-row'}
+                    className={
+                        className ??
+                        (consentItem ? 'plus-checkout-policy-row plus-checkout-policy-row--consent' : 'plus-checkout-policy-row')
+                    }
                 >
                     {consentItem ? (
                         <svg className="plus-checkout-policy-check" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -37,8 +45,10 @@ export function PlusCheckoutInfoDialog({
                 </button>
             </Dialog.Trigger>
             <Dialog.Portal container={portalContainer}>
-                <Dialog.Overlay className="plus-checkout-modal-backdrop" />
-                <Dialog.Content className="plus-checkout-modal">
+                <Dialog.Overlay
+                    className={stacked ? 'plus-checkout-modal-backdrop plus-trial-policy-backdrop' : 'plus-checkout-modal-backdrop'}
+                />
+                <Dialog.Content className={stacked ? 'plus-checkout-modal plus-trial-policy-dialog' : 'plus-checkout-modal'}>
                     <header className="plus-checkout-modal__header">
                         <div>
                             <Dialog.Title className="plus-checkout-modal__title">{label}</Dialog.Title>

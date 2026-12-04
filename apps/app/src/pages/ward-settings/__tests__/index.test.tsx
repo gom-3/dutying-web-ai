@@ -711,6 +711,62 @@ describe('WardSettingsPage', () => {
         expect(screen.getAllByText('같은 약자가 이미 있어요.').length).toBeGreaterThan(0);
     });
 
+    it('flags a code reserved by an inactive shift before sending a rename', async () => {
+        const user = userEvent.setup();
+        const updateShiftType = vi.fn().mockResolvedValue(true);
+        const shiftTypes = requiredShiftTypes();
+        const inactive = {...shiftTypes[1], wardShiftTypeId: 99, shortName: '準2', isActive: false};
+
+        mockUseWardSettings.mockReturnValue(createValue({state: {shiftTypes: [...shiftTypes, inactive]}, actions: {updateShiftType}}));
+        render(<WardSettingsPage />);
+
+        const shortName = document.querySelector<HTMLInputElement>('[data-shift-shortname-input="2"]')!;
+
+        shortName.scrollIntoView = vi.fn();
+        fireEvent.change(shortName, {target: {value: '準２'}});
+        await user.click(screen.getByRole('button', {name: '저장하기'}));
+
+        expect(updateShiftType).not.toHaveBeenCalled();
+        expect(shortName).toHaveFocus();
+        expect(shortName).toHaveAccessibleDescription('같은 약자가 이미 있어요.');
+    });
+
+    it('allows retrying a mixed-rotation rename after rejecting a code used by another rotation', async () => {
+        const user = userEvent.setup();
+        const updateShiftType = vi.fn().mockResolvedValue(true);
+        const shiftTypes = mixedShiftTypes().map((shiftType, index) => {
+            const ordered = {...shiftType, displayOrder: index + 1};
+
+            if (shiftType.wardShiftTypeId === 2) return {...ordered, shortName: '準2', isUsed: true};
+
+            if (shiftType.wardShiftTypeId === 6) return {...ordered, shortName: '準', isUsed: true};
+
+            return ordered;
+        });
+
+        mockUseWardSettings.mockReturnValue(createValue({state: {shiftTypes}, actions: {updateShiftType}}));
+        render(<WardSettingsPage />);
+
+        const shortName = document.querySelector<HTMLInputElement>('[data-shift-shortname-input="6"]')!;
+        const save = screen.getByRole('button', {name: '저장하기'});
+
+        document.querySelectorAll<HTMLInputElement>('[data-shift-shortname-input]').forEach((input) => {
+            input.scrollIntoView = vi.fn();
+        });
+        fireEvent.change(shortName, {target: {value: '準2'}});
+        await user.click(save);
+
+        expect(updateShiftType).not.toHaveBeenCalled();
+        expect(shortName).toHaveFocus();
+        expect(shortName).toHaveAccessibleDescription('같은 약자가 이미 있어요.');
+
+        fireEvent.change(shortName, {target: {value: '準3'}});
+        await user.click(save);
+
+        await waitFor(() => expect(updateShiftType).toHaveBeenCalledTimes(1));
+        expect(updateShiftType).toHaveBeenCalledWith(6, expect.objectContaining({shortName: '準3', rotationSystem: 'TWO'}));
+    });
+
     it('blocks saving a four-character abbreviation even when the input displays the first three characters', async () => {
         const user = userEvent.setup();
         const updateShiftType = vi.fn().mockResolvedValue(true);

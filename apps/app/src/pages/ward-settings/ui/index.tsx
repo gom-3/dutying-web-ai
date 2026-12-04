@@ -468,6 +468,10 @@ function ShiftTypeTable({
     const patchDraft = (shiftTypeId: number, updater: Partial<TWardSettingsShiftType>) => {
         setDraftShiftTypes((prev) => prev.map((item) => (item.wardShiftTypeId === shiftTypeId ? {...item, ...updater} : item)));
     };
+    const hasChangedShortName = (shiftTypeId: number, shortNameKey: string) =>
+        !shiftTypes.some(
+            (shiftType) => shiftType.wardShiftTypeId === shiftTypeId && getShiftShortNameValueKey(shiftType.shortName) === shortNameKey,
+        );
     const getShiftShortNameError = (shiftTypeId: number, shortName: string) => {
         if (shortNameErrorById[shiftTypeId]) return shortNameErrorById[shiftTypeId];
 
@@ -483,7 +487,22 @@ function ShiftTypeTable({
             return t('page.wardSettings.shiftTypes.validation.shortNameFirstKey');
         }
 
-        if (duplicatedShiftShortNameKeys.has(getShiftShortNameValueKey(normalizedShortName))) {
+        const shortNameKey = getShiftShortNameValueKey(shortName);
+
+        if (duplicatedShiftShortNameKeys.has(shortNameKey)) {
+            return t('page.wardSettings.shiftTypes.validation.shortNameDuplicate');
+        }
+
+        if (
+            hasChangedShortName(shiftTypeId, shortNameKey) &&
+            shiftTypes.some(
+                (shiftType) =>
+                    shiftType.wardShiftTypeId !== shiftTypeId &&
+                    getShiftShortNameValueKey(shiftType.shortName) === shortNameKey &&
+                    (shiftType.isUsed === true ||
+                        (shiftTypeId > 0 && (shiftType.isActive === false || deletedShiftTypeIds.includes(shiftType.wardShiftTypeId)))),
+            )
+        ) {
             return t('page.wardSettings.shiftTypes.validation.shortNameDuplicate');
         }
 
@@ -659,7 +678,13 @@ function ShiftTypeTable({
                 return;
             }
 
-            const firstInvalid = draftShiftTypes.find(hasRowValidationError);
+            const invalidRows = draftShiftTypes.filter(hasRowValidationError);
+            const changedDuplicate = invalidRows.find(({wardShiftTypeId, shortName}) => {
+                const key = getShiftShortNameValueKey(shortName);
+
+                return duplicatedShiftShortNameKeys.has(key) && hasChangedShortName(wardShiftTypeId, key);
+            });
+            const firstInvalid = changedDuplicate ?? invalidRows[0];
 
             if (!firstInvalid) {
                 if (hasMissingRequiredShiftTypes) {

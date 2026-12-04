@@ -1,5 +1,7 @@
 import {Children, type ReactNode} from 'react';
+import useAuthStore from '@/features/auth/model/store';
 import i18n from '@/i18n';
+import {AiUpgradeNotice} from '@/pages/workspace/ai-upgrade-notice';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import type {TAiConversationFailure} from '../../../model/ai-conversation-failure';
@@ -45,6 +47,7 @@ export function AiExecutionFailure({
     confirmationAvailable?: boolean;
 }) {
     const {t} = useTypedTranslation();
+    const wardId = useAuthStore((state) => state.wardId);
     const displayRef = useScheduleJourneyDisplay(failure.observation);
     const teamId = useMakeShiftStore((state) => state.currentShiftTeamId);
     const settingsUrl = settingsHref ?? (teamId != null ? `${ROUTE.MEMBER}?shiftTeamId=${teamId}` : ROUTE.MEMBER);
@@ -77,8 +80,7 @@ export function AiExecutionFailure({
               : operationType
                 ? t(operationType === 'GENERATE' ? 'aiAdjust.executionFailure.autofillTitle' : 'aiAdjust.executionFailure.adjustTitle')
                 : t('aiAdjust.failure.title'));
-
-    return (
+    const fallback = (
         <div ref={displayRef} className="flex min-w-0 flex-col gap-4">
             <AiFailureMessage
                 message={
@@ -145,5 +147,16 @@ export function AiExecutionFailure({
                 )}
             </AiFailureMessage>
         </div>
+    );
+
+    return active && failure.commercialReason && wardId ? (
+        <AiUpgradeNotice
+            wardId={wardId}
+            reason={failure.commercialReason}
+            onEditManually={onInspectSchedule ?? onReview}
+            fallback={fallback}
+        />
+    ) : (
+        fallback
     );
 }

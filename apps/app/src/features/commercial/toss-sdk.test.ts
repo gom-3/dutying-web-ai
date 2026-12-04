@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {WEB_LANGUAGES} from '@/shared/i18n/locale';
 import type {TTossSdk} from './toss-sdk';
 
 const setSdk = (sdk?: (key: string) => TTossSdk) => {
@@ -9,10 +10,14 @@ const setSdk = (sdk?: (key: string) => TTossSdk) => {
 };
 const script = () => document.querySelector<HTMLScriptElement>('#dutying-toss-billing-sdk')!;
 
-beforeEach(() => {
+beforeEach(async () => {
     vi.resetModules();
     setSdk();
     document.querySelectorAll('#dutying-toss-billing-sdk').forEach((node) => node.remove());
+
+    const {default: i18n} = await import('@/i18n');
+
+    await i18n.changeLanguage('ko');
 });
 afterEach(() => {
     vi.useRealTimers();
@@ -106,5 +111,55 @@ describe('Toss billing SDK loading', () => {
         await expect(openTossBilling({clientKey: 'fixture', customerKey: 'fixture', returnUrl: 'https://example.test'})).rejects.toThrow(
             '카드 등록을 취소했습니다',
         );
+    });
+
+    it.each(WEB_LANGUAGES)('localizes every known SDK failure in %s without changing registration', async (language) => {
+        const {default: i18n} = await import('@/i18n');
+        const {loadToss, openTossBilling} = await import('./toss-sdk');
+
+        await i18n.changeLanguage(language);
+
+        const message = (reason: 'loadFailed' | 'networkFailed' | 'timeout' | 'canceled') => {
+            const key = `page.plusBilling.sdk.${reason}`;
+            const value = i18n.getFixedT(language)(key);
+
+            expect(value).not.toBe(key);
+
+            if (language !== 'ko') expect(value).not.toMatch(/[가-힣]/);
+
+            return value;
+        };
+        const missingSdk = loadToss();
+        const missingSdkFailure = expect(missingSdk).rejects.toThrow(message('loadFailed'));
+
+        script().dispatchEvent(new Event('load'));
+        await missingSdkFailure;
+
+        const network = loadToss();
+        const networkFailure = expect(network).rejects.toThrow(message('networkFailed'));
+
+        script().dispatchEvent(new Event('error'));
+        await networkFailure;
+
+        vi.useFakeTimers();
+
+        const timeout = loadToss();
+        const timeoutFailure = expect(timeout).rejects.toThrow(message('timeout'));
+
+        await vi.advanceTimersByTimeAsync(15000);
+        await timeoutFailure;
+        vi.useRealTimers();
+
+        const requestBillingAuth = vi.fn().mockRejectedValue({code: 'PAY_PROCESS_CANCELED'});
+
+        setSdk(() => ({payment: () => ({requestBillingAuth})}));
+        await expect(openTossBilling({clientKey: 'fixture', customerKey: 'fixture', returnUrl: 'https://example.test'})).rejects.toThrow(
+            message('canceled'),
+        );
+        expect(requestBillingAuth).toHaveBeenCalledExactlyOnceWith({
+            method: 'CARD',
+            successUrl: 'https://example.test',
+            failUrl: 'https://example.test',
+        });
     });
 });

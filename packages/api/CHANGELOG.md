@@ -1,5 +1,11 @@
 # @dutying/api
 
+## 1.3.67
+
+### Patch Changes
+
+- @dutying/domain@1.3.67
+
 ## 1.3.63
 
 ### Patch Changes

@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from 
 import {Trans, useTranslation} from 'react-i18next';
 import {SELLER} from '@/shared/business/profile';
 import ROUTE from '@/shared/constant/path';
+import {RUNTIME_CONFIG} from '@/shared/config/runtime';
 import {normalizeWebLanguage} from '@/shared/i18n/locale';
 import {getPublishedLegalDocumentUrl} from '@/shared/legal/documents';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
@@ -45,6 +46,9 @@ export function LandingAdoption() {
     const privacyHref = language === 'ko' ? ROUTE.PRIVACY : getPublishedLegalDocumentUrl('privacyPolicy', language);
     // Render the form only once its submit handler can prevent a native POST to the landing page.
     const isHydrated = useSyncExternalStore(subscribeToHydration, getClientHydration, getServerHydration);
+    const intakeUrl = RUNTIME_CONFIG.serverUrl() === 'https://dev.api.dutying.ai'
+        ? new URL('/ward-intake', RUNTIME_CONFIG.serverUrl()).href
+        : null;
     const formStarted = useRef(false);
     const pending = useRef(false);
     const confirmation = useRef<HTMLDivElement>(null);
@@ -113,6 +117,11 @@ export function LandingAdoption() {
                 </header>
 
                 <div className="landing-adoption__panel">
+                    {intakeUrl && (
+                        <p className="landing-adoption__hint">
+                            <a href={intakeUrl} lang="ko">합성 근무표로 병동 체험하기</a>
+                        </p>
+                    )}
                     {isHydrated && result !== 'accepted' && (
                         <form method="post" onSubmit={(event) => void handleSubmit(event)} aria-busy={result === 'sending'}>
                             <fieldset disabled={result === 'sending'} className="landing-adoption__fields">

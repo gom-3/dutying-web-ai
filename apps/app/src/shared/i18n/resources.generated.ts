@@ -3436,6 +3436,101 @@ export const ko = {
                 "statutoryTitle": "별도 상품과 법정 권리",
                 "separateProducts": "Hospital은 개별 계약·계좌이체로 제공하며 계약서에 환불·서비스 조건을 명시합니다. 별도 횟수 팩·현장 세팅 등 일회성 상품은 현재 이 카드 정기결제 경로에서 판매하지 않습니다. 별도 판매 시 구매 전에 해당 상품의 환불정책을 안내합니다.",
                 "statutoryRights": "이 안내는 관계 법령에 따른 청약철회, 계약 내용과 다른 서비스 제공, 하자·미제공 등에 대한 소비자의 권리를 제한하지 않습니다. 법령에 따른 권리가 더 유리한 경우 그 기준을 우선 적용합니다."
+            },
+            "trial": {
+                "title": "Plus 무료 체험",
+                "checkingAvailability": "체험 조건을 확인하고 있어요.",
+                "detailsUnavailable": "체험 정보를 확인하지 못했어요.",
+                "retry": "다시 확인",
+                "expiredNoCharge": "무료 체험이 종료됐어요. 새 구독 조건을 확인해 주세요. 동의 없이 결제하지 않았습니다.",
+                "activeTitle": "Plus 무료 체험 이용 중",
+                "threeMonthsTitle": "Plus 3개월 무료 체험",
+                "active": "무료 이용 중",
+                "dueToday": "오늘 결제금액 0원",
+                "ends": "무료 이용 종료일",
+                "estimated": " · 예상",
+                "priceAfterTrial": "무료 종료 후 월 요금 · VAT 포함",
+                "monthlyFills": "매월 AI 채우기",
+                "registeredCard": "등록 카드",
+                "durationAndConversion": "카드 등록 완료일부터 달력 기준 3개월 무료예요. 종료 전 30일 이내에 유료 전환에 별도로 동의해야 결제가 시작돼요.",
+                "totalStaff": "편성할 총 인원",
+                "includes": "기본",
+                "extraStaffMonthly": "명 · 초과 1명당 월",
+                "registrationConsent": "무료 기간, 종료 후 월 요금과 해지 조건을 확인했으며, 카드 등록 및 무료 체험 시작에 동의합니다.",
+                "termsCancellation": "이용 조건·해지 안내",
+                "registerThreeMonths": "카드 등록하고 3개월 무료 시작",
+                "conversionCanceled": "유료 전환을 취소했어요. 무료 종료일까지 이용할 수 있으며 이후 청구하지 않습니다.",
+                "firstChargeScheduled": "유료 전환에 동의했어요. 첫 결제 예정일:",
+                "conversionDatePrefix": "부터 등록 카드로 월",
+                "conversionAmountSuffix": " 자동결제에 동의합니다. 그 전에는 청구하지 않습니다.",
+                "approveConversion": "이 요금으로 유료 전환 동의",
+                "conversionLater": "무료 종료 전 유료 전환 동의를 안내해 드려요. 지금은 결제되지 않습니다.",
+                "cancelConversion": "유료 전환 취소",
+                "cancelConversionTitle": "유료 전환 취소 확인",
+                "cancelKeepsTrial": "무료 종료일 이후 청구하지 않습니다. 종료일까지는 계속 이용할 수 있어요.",
+                "confirmCancel": "취소 확정",
+                "expiredTitle": "무료 체험이 종료됐어요",
+                "startedTitle": "Plus 무료 체험을 시작했어요",
+                "registrationConfirmTitle": "Plus 무료 체험 카드 등록 확인",
+                "checkingRegistration": "카드 등록 정보를 확인하고 있어요.",
+                "noChargeToday": "오늘 결제금액은 0원입니다.",
+                "endsLabel": "무료 이용 종료일:",
+                "futurePricePrefix": "유료 전환에 별도 동의하면 종료일부터 월",
+                "checkBilling": "현재 구독 상태와 결제내역은 요금제·결제 화면에서 확인해 주세요.",
+                "cardOnlyStart": "카드만 등록하고 무료 체험을 시작합니다. 지금 결제하지 않습니다.",
+                "activationUnavailable": "체험 시작 결과를 확인하지 못했어요. 다시 확인해 주세요.",
+                "confirmStart": "결제 없이 무료 체험 시작",
+                "registrationIncomplete": "카드 등록을 완료하지 못했어요. 요금제 화면에서 다시 등록해 주세요. 청구하지 않았습니다.",
+                "backToBilling": "요금제·결제로 돌아가기",
+                "policyTerms": "3개월 무료 체험은 카드 등록 완료일부터 달력 기준 3개월 동안 제공되며 등록 시 이용료를 청구하지 않습니다. 종료 전 30일 이내에 첫 결제일·월 요금·결제수단을 확인하고 별도로 유료 전환에 동의한 경우에만 종료일부터 매월 결제합니다. 동의하지 않거나 체험 중 해지하면 청구하지 않습니다. 무료 체험은 계정과 병동당 최초 한 번 제공됩니다.",
+                "payerChanged": "무료 체험의 결제 담당자가 변경됐어요. 등록 정보를 확인한 뒤 다시 진행해 주세요. 지금은 추가로 청구하지 않습니다.",
+                "publicOfferLine": "신규 병동 최초 1회 · 카드 등록 후 3개월 무료 · 종료 전 별도 유료 전환 동의 필요",
+                "dueTodayLabel": "오늘 결제금액",
+                "registrationConsentShort": "[필수] 무료 체험 및 카드 등록에 동의해요",
+                "conversionSummary": "유료 전환은 무료 종료 전 별도 동의 후 진행돼요.",
+                "registerHint": "카드를 등록하면 무료 이용이 시작돼요.",
+                "termsDetails": "이용 조건 보기",
+                "summaryAfterTrial": "유료 전환 시 월 요금",
+                "capacityValidation": "{{minimum}}~10,000명 사이의 정수로 입력해 주세요."
+            },
+            "aiUpgrade": {
+                "headline": "이어서 근무표를 AI로 원하는 대로 조절해 보세요.",
+                "event": "지금 Plus 3개월 무료 이벤트를 진행하고 있어요.",
+                "description": "근무표 추가 생성부터 채팅 조절까지, Plus의 모든 기능을 무료로 이용해 보세요.",
+                "continueFree": "3개월 무료로 계속하기",
+                "cardRequired": "카드 등록 필요 · 오늘 청구 0원",
+                "cardFirst": "지금은 카드만 등록해요. 등록이 완료되면 3개월 무료 이용이 시작돼요.",
+                "registerStart": "카드 등록하고 무료 시작",
+                "backToSchedule": "근무표로 돌아가기",
+                "preserveFailed": "작성 중인 근무표를 보관하지 못했어요. 저장한 뒤 다시 시도해 주세요.",
+                "closeSignup": "체험 신청 팝업 닫기",
+                "checkingBenefits": "이용 가능한 Plus 혜택을 확인하고 있어요.",
+                "eligibilityUnavailable": "체험 가능 여부를 확인하지 못했어요.",
+                "checkAgain": "다시 확인하기",
+                "askOwner": "최고 관리자에게 요청해 주세요.",
+                "paidHeadline": "Plus에서 AI 조절을 이어서 이용해 보세요.",
+                "viewBilling": "요금제·결제 보기",
+                "editManually": "직접 수정하기",
+                "viewUsage": "AI 사용량 확인",
+                "quotaUsed": "이번 이용기간의 AI 사용량을 모두 사용했어요.",
+                "signupTerms": "신청 조건과 카드 등록 안내",
+                "chatAdjustmentUnavailable": "현재 요금제에서는 채팅으로 AI 조절을 사용할 수 없어요. 자동 채우기와 직접 수정은 계속 이용할 수 있어요."
+            },
+            "sdk": {
+                "loadFailed": "결제창을 불러오지 못했습니다. 다시 시도해 주세요.",
+                "networkFailed": "결제창을 불러오지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.",
+                "timeout": "결제창 연결이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.",
+                "canceled": "카드 등록을 취소했습니다. 결제는 진행되지 않았습니다."
+            },
+            "usage": {
+                "freeMonthlyAllowance": "자동 채우기는 매월 제공돼요. 채팅 AI 조절은 현재 요금제에 포함되지 않아요. 결과가 없거나 실패가 확정되면 차감하지 않아요."
+            },
+            "plans": {
+                "chatAiAdjustment": "채팅 AI 조절"
+            },
+            "market": {
+                "freeAccess": "이 언어에서는 무료로 이용할 수 있어요.",
+                "legacyFree": "기존처럼 근무표를 만들고 AI로 조절할 수 있어요."
             }
         }
     },
@@ -3560,6 +3655,9 @@ export const ko = {
     },
     "error": {
         "invalidPhoneNumber": "전화번호를 확인해 주세요."
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "결제는 한국어 서비스에서 이용할 수 있습니다."
     }
 };
 
@@ -7000,6 +7098,101 @@ export const en: TLocale = {
                 "statutoryTitle": "Separate products and statutory rights",
                 "separateProducts": "Hospital is provided under individual contracts and paid by bank transfer, with refund and service terms specified in the contract. Separate usage packs, on-site setup and other one-time products are not currently sold through this card recurring-payment flow. If sold separately, the applicable refund policy is provided before purchase.",
                 "statutoryRights": "This notice does not restrict consumer rights under applicable law, including withdrawal rights, services that differ from the contract, defects or non-provision. If statutory rights provide more favorable terms, those terms take priority."
+            },
+            "trial": {
+                "title": "Plus free trial",
+                "checkingAvailability": "Checking trial availability.",
+                "detailsUnavailable": "Unable to verify trial details.",
+                "retry": "Retry",
+                "expiredNoCharge": "Your free trial has ended. Review a new subscription. No payment was made without consent.",
+                "activeTitle": "Your Plus free trial",
+                "threeMonthsTitle": "Try Plus free for 3 months",
+                "active": "Free trial active",
+                "dueToday": "Due today: ₩0",
+                "ends": "Free trial ends",
+                "estimated": " · estimated",
+                "priceAfterTrial": "Monthly price after trial · VAT included",
+                "monthlyFills": "AI fills per month",
+                "registeredCard": "Registered card",
+                "durationAndConversion": "Your trial lasts 3 calendar months from card registration. A separate paid-conversion consent is required within the final 30 days.",
+                "totalStaff": "Total staff capacity",
+                "includes": "Includes",
+                "extraStaffMonthly": " staff · each extra staff per month",
+                "registrationConsent": "I have reviewed the trial, future monthly price and cancellation conditions, and agree to register my card and start the trial.",
+                "termsCancellation": "Terms and cancellation",
+                "registerThreeMonths": "Register card & start 3 free months",
+                "conversionCanceled": "Paid conversion is canceled. Access continues until your trial ends, with no charge afterward.",
+                "firstChargeScheduled": "Paid conversion is approved. First scheduled charge:",
+                "conversionDatePrefix": " onward, I agree to a monthly charge of",
+                "conversionAmountSuffix": " to my registered card. There is no charge before that date.",
+                "approveConversion": "Approve paid conversion at this price",
+                "conversionLater": "We will request conversion consent before your trial ends. You are not being charged now.",
+                "cancelConversion": "Cancel paid conversion",
+                "cancelConversionTitle": "Confirm cancellation",
+                "cancelKeepsTrial": "There will be no charge after the trial. You retain access until it ends.",
+                "confirmCancel": "Confirm cancellation",
+                "expiredTitle": "Your free trial has ended",
+                "startedTitle": "Your Plus free trial has started",
+                "registrationConfirmTitle": "Confirm your free-trial card registration",
+                "checkingRegistration": "Checking card registration.",
+                "noChargeToday": "There is no charge today.",
+                "endsLabel": "Free trial ends:",
+                "futurePricePrefix": "With separate conversion consent, your monthly price after the trial is",
+                "checkBilling": "Check plans and billing for your current subscription and payment history.",
+                "cardOnlyStart": "Register your card and start your free trial. No payment is made now.",
+                "activationUnavailable": "Unable to verify trial activation. Please check again.",
+                "confirmStart": "Start free trial without payment",
+                "registrationIncomplete": "Card registration was not completed. Return to plans to register again. No charge was made.",
+                "backToBilling": "Back to plans & billing",
+                "policyTerms": "The 3-month free trial starts when card registration is complete and lasts 3 calendar months, with no charge at registration. Monthly billing begins at the end only after separate consent to the first charge date, monthly price and payment method within the final 30 days. No charge is made if you do not consent or cancel during the trial. Each account and ward can receive the trial only once.",
+                "payerChanged": "The trial billing owner has changed. Review the registration details before continuing. No additional charge is made now.",
+                "publicOfferLine": "Once per eligible new ward · 3 months free after card registration · Separate consent required before paid conversion",
+                "dueTodayLabel": "Due today",
+                "registrationConsentShort": "[Required] I agree to the free trial and card registration.",
+                "conversionSummary": "Paid conversion requires separate consent before your trial ends.",
+                "registerHint": "Your free trial starts when you register your card.",
+                "termsDetails": "View terms",
+                "summaryAfterTrial": "Monthly price if you switch to paid",
+                "capacityValidation": "Enter a whole number between {{minimum}} and 10,000."
+            },
+            "aiUpgrade": {
+                "headline": "Keep adjusting your schedule with AI.",
+                "event": "Try Plus free for 3 months.",
+                "description": "Use all Plus features for free, from creating more schedules to adjusting them in chat.",
+                "continueFree": "Continue free for 3 months",
+                "cardRequired": "Card required · No charge today",
+                "cardFirst": "Register your card now. Your 3 free months start when registration is complete.",
+                "registerStart": "Register card & start free",
+                "backToSchedule": "Return to schedule",
+                "preserveFailed": "Unable to preserve your schedule. Save it and try again.",
+                "closeSignup": "Close trial signup",
+                "checkingBenefits": "Checking available Plus benefits.",
+                "eligibilityUnavailable": "Unable to check trial availability.",
+                "checkAgain": "Check again",
+                "askOwner": "Ask the ward owner to upgrade.",
+                "paidHeadline": "Keep adjusting your schedule with Plus.",
+                "viewBilling": "View plans and billing",
+                "editManually": "Edit manually",
+                "viewUsage": "View AI usage",
+                "quotaUsed": "You have used all AI fills for this period.",
+                "signupTerms": "Trial terms and card registration",
+                "chatAdjustmentUnavailable": "Chat AI adjustments are unavailable on this plan. You can still use automatic fill and edit the schedule directly."
+            },
+            "sdk": {
+                "loadFailed": "Unable to load the payment window. Please try again.",
+                "networkFailed": "Unable to load the payment window. Check your network connection and try again.",
+                "timeout": "The payment window is taking longer to connect. Please try again shortly.",
+                "canceled": "Card registration was canceled. No payment was made."
+            },
+            "usage": {
+                "freeMonthlyAllowance": "Automatic fill is included each month. Chat AI adjustments are not included in this plan. No applicable result or a confirmed failure does not consume a use."
+            },
+            "plans": {
+                "chatAiAdjustment": "Chat AI adjustments"
+            },
+            "market": {
+                "freeAccess": "Dutying is available for free in this language.",
+                "legacyFree": "Create schedules and adjust them with AI as before."
             }
         }
     },
@@ -7124,6 +7317,9 @@ export const en: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "Please check your phone number."
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "Billing is available in Korean only."
     }
 };
 
@@ -10562,6 +10758,101 @@ export const ja: TLocale = {
                 "statutoryTitle": "別商品と法定の権利",
                 "separateProducts": "Hospitalは個別契約・銀行振込で提供し、返金とサービスの条件を契約書に明記します。別途の利用回数パックや現地セットアップなどの単発商品は、現在このカード定期決済の経路では販売していません。別途販売する場合は、購入前に該当商品の返金ポリシーをご案内します。",
                 "statutoryRights": "この案内は、適用法令に基づく申込みの撤回、契約と異なるサービスの提供、不具合・未提供などに関する消費者の権利を制限するものではありません。法令に基づく権利のほうが有利な場合は、その基準を優先して適用します。"
+            },
+            "trial": {
+                "title": "Plus無料トライアル",
+                "checkingAvailability": "トライアルの利用条件を確認しています。",
+                "detailsUnavailable": "トライアル情報を確認できませんでした。",
+                "retry": "再確認",
+                "expiredNoCharge": "無料トライアルが終了しました。新しい契約条件をご確認ください。同意のない請求は行っていません。",
+                "activeTitle": "Plus無料トライアルを利用中",
+                "threeMonthsTitle": "Plusを3か月間無料で試す",
+                "active": "無料トライアル中",
+                "dueToday": "本日の請求額：₩0",
+                "ends": "無料トライアル終了日",
+                "estimated": " · 予定",
+                "priceAfterTrial": "無料期間終了後の月額料金・VAT込み",
+                "monthlyFills": "毎月のAI配置回数",
+                "registeredCard": "登録済みカード",
+                "durationAndConversion": "カード登録完了日から暦で3か月間無料です。有料請求を開始するには、終了前の30日以内に別途同意が必要です。",
+                "totalStaff": "勤務表の総人数",
+                "includes": "基本人数",
+                "extraStaffMonthly": "名・追加1名あたり月額",
+                "registrationConsent": "無料期間、終了後の月額料金、解約条件を確認し、カード登録と無料トライアルの開始に同意します。",
+                "termsCancellation": "利用条件・解約のご案内",
+                "registerThreeMonths": "カードを登録して3か月無料で始める",
+                "conversionCanceled": "有料への切り替えを取り消しました。無料期間の終了まで利用でき、その後の請求はありません。",
+                "firstChargeScheduled": "有料への切り替えに同意済みです。初回請求予定日：",
+                "conversionDatePrefix": "以降、登録済みカードで毎月",
+                "conversionAmountSuffix": "の自動決済に同意します。それまでは請求されません。",
+                "approveConversion": "この料金で有料への切り替えに同意する",
+                "conversionLater": "無料期間の終了前に有料切り替えの同意をご案内します。現在は請求されません。",
+                "cancelConversion": "有料への切り替えを取り消す",
+                "cancelConversionTitle": "有料切り替えの取り消し確認",
+                "cancelKeepsTrial": "無料期間終了後の請求はありません。終了日までは引き続き利用できます。",
+                "confirmCancel": "取り消しを確定",
+                "expiredTitle": "無料トライアルが終了しました",
+                "startedTitle": "Plus無料トライアルが始まりました",
+                "registrationConfirmTitle": "無料トライアルのカード登録確認",
+                "checkingRegistration": "カード登録情報を確認しています。",
+                "noChargeToday": "本日の請求額は₩0です。",
+                "endsLabel": "無料トライアル終了日：",
+                "futurePricePrefix": "有料切り替えに別途同意した場合、終了日からの月額料金は",
+                "checkBilling": "現在の契約状況と決済履歴は「プラン・お支払い」でご確認ください。",
+                "cardOnlyStart": "カードの登録のみを行い、無料トライアルを開始します。現在は決済しません。",
+                "activationUnavailable": "トライアルの開始結果を確認できませんでした。もう一度ご確認ください。",
+                "confirmStart": "支払いなしで無料トライアルを始める",
+                "registrationIncomplete": "カード登録が完了しませんでした。プラン画面から再度登録してください。請求は行っていません。",
+                "backToBilling": "プラン・お支払いに戻る",
+                "policyTerms": "3か月無料トライアルはカード登録の完了日から暦で3か月間提供され、登録時の料金はかかりません。終了前の30日以内に初回請求日・月額料金・支払い方法を確認し、有料への切り替えに別途同意した場合に限り、終了日から毎月決済されます。同意しない場合やトライアル中に解約した場合、請求はありません。無料トライアルは、アカウントと病棟ごとに初回の1回のみ利用できます。",
+                "payerChanged": "無料トライアルの決済担当者が変更されました。登録情報を確認してから、もう一度お進みください。現在、追加の請求はありません。",
+                "publicOfferLine": "対象の新規病棟につき初回1回 · カード登録後3か月無料 · 有料への切り替え前に別途同意が必要",
+                "dueTodayLabel": "本日の請求額",
+                "registrationConsentShort": "[必須] 無料トライアルとカード登録に同意します。",
+                "conversionSummary": "無料期間の終了前に別途同意いただいた場合のみ、有料へ切り替わります。",
+                "registerHint": "カードを登録すると無料トライアルが始まります。",
+                "termsDetails": "利用条件を見る",
+                "summaryAfterTrial": "有料に切り替えた場合の月額料金",
+                "capacityValidation": "{{minimum}}〜10,000人の範囲で整数を入力してください。"
+            },
+            "aiUpgrade": {
+                "headline": "引き続きAIで勤務表をご希望の形に調整しましょう。",
+                "event": "Plusを3か月間無料で試せるキャンペーンを実施中です。",
+                "description": "勤務表の追加作成からチャットでの調整まで、Plusの全機能を無料でお試しください。",
+                "continueFree": "3か月無料で続ける",
+                "cardRequired": "カード登録が必要・本日の請求額は₩0",
+                "cardFirst": "今はカードの登録のみです。登録が完了すると、3か月間の無料利用が始まります。",
+                "registerStart": "カードを登録して無料で始める",
+                "backToSchedule": "勤務表に戻る",
+                "preserveFailed": "編集中の勤務表を保存できませんでした。保存してから、もう一度お試しください。",
+                "closeSignup": "トライアル申し込みを閉じる",
+                "checkingBenefits": "利用できるPlus特典を確認しています。",
+                "eligibilityUnavailable": "トライアルの利用可否を確認できませんでした。",
+                "checkAgain": "もう一度確認",
+                "askOwner": "病棟の最高管理者にアップグレードを依頼してください。",
+                "paidHeadline": "PlusでAIによる勤務表の調整を続けましょう。",
+                "viewBilling": "プラン・お支払いを見る",
+                "editManually": "手動で編集する",
+                "viewUsage": "AI使用量を確認",
+                "quotaUsed": "今回の利用期間のAI配置回数をすべて使い切りました。",
+                "signupTerms": "申し込み条件とカード登録のご案内",
+                "chatAdjustmentUnavailable": "現在のプランではチャットでのAI調整を利用できません。自動配置と手動編集は引き続き利用できます。"
+            },
+            "sdk": {
+                "loadFailed": "決済画面を読み込めませんでした。もう一度お試しください。",
+                "networkFailed": "決済画面を読み込めませんでした。ネットワーク接続を確認して、もう一度お試しください。",
+                "timeout": "決済画面への接続に時間がかかっています。しばらくしてから、もう一度お試しください。",
+                "canceled": "カード登録をキャンセルしました。決済は行われていません。"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "自動配置は毎月利用できます。このプランにチャットでのAI調整は含まれません。適用できる結果が得られなかった場合や、失敗が確定した場合は回数を消費しません。"
+            },
+            "plans": {
+                "chatAiAdjustment": "チャットでのAI調整"
+            },
+            "market": {
+                "freeAccess": "この言語では無料でご利用いただけます。",
+                "legacyFree": "これまでどおり勤務表の作成とAIでの調整を利用できます。"
             }
         }
     },
@@ -10686,6 +10977,9 @@ export const ja: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "電話番号を確認してください。"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "お支払いは韓国語サービスでのみご利用いただけます。"
     }
 };
 
@@ -14124,6 +14418,101 @@ export const zh: TLocale = {
                 "statutoryTitle": "独立产品及法定权利",
                 "separateProducts": "Hospital 通过单独签约及银行转账提供，退款和服务条件在合同中明确。独立次数包、现场设置等一次性产品目前不通过此银行卡定期付款流程销售。若另行销售，将在购买前告知相应退款政策。",
                 "statutoryRights": "本说明不限制消费者依照适用法律享有的撤回交易、服务与合同内容不符、瑕疵或未提供服务等相关权利。法定权利提供更有利标准时，优先适用该标准。"
+            },
+            "trial": {
+                "title": "Plus免费试用",
+                "checkingAvailability": "正在确认试用条件。",
+                "detailsUnavailable": "无法确认试用信息。",
+                "retry": "重试",
+                "expiredNoCharge": "免费试用已结束。请确认新的订阅条件。未经您同意，我们没有扣款。",
+                "activeTitle": "正在试用Plus",
+                "threeMonthsTitle": "免费试用Plus 3个月",
+                "active": "免费试用中",
+                "dueToday": "今日应付：₩0",
+                "ends": "免费试用结束日",
+                "estimated": " · 预计",
+                "priceAfterTrial": "试用结束后的月费 · 含增值税",
+                "monthlyFills": "每月AI填充次数",
+                "registeredCard": "已登记的银行卡",
+                "durationAndConversion": "从完成银行卡登记之日起，按日历计算免费试用3个月。只有在结束前30天内另行同意转为付费后，才会开始扣款。",
+                "totalStaff": "排班总人数",
+                "includes": "包含",
+                "extraStaffMonthly": "人 · 每增加1人每月",
+                "registrationConsent": "我已确认免费期限、结束后的月费及取消条件，并同意登记银行卡并开始免费试用。",
+                "termsCancellation": "使用条款与取消说明",
+                "registerThreeMonths": "登记银行卡并开始3个月免费试用",
+                "conversionCanceled": "已取消转为付费。您仍可使用至免费期限结束，之后不会扣款。",
+                "firstChargeScheduled": "您已同意转为付费。首次扣款预计日期：",
+                "conversionDatePrefix": "起，我同意每月使用已登记的银行卡自动支付",
+                "conversionAmountSuffix": "。在此之前不会扣款。",
+                "approveConversion": "同意按此价格转为付费",
+                "conversionLater": "免费试用结束前，我们会请您确认是否同意转为付费。现在不会扣款。",
+                "cancelConversion": "取消转为付费",
+                "cancelConversionTitle": "确认取消转为付费",
+                "cancelKeepsTrial": "免费试用结束后不会扣款。您仍可使用至结束日。",
+                "confirmCancel": "确认取消",
+                "expiredTitle": "免费试用已结束",
+                "startedTitle": "Plus免费试用已开始",
+                "registrationConfirmTitle": "确认免费试用的银行卡登记",
+                "checkingRegistration": "正在确认银行卡登记信息。",
+                "noChargeToday": "今日扣款金额为₩0。",
+                "endsLabel": "免费试用结束日：",
+                "futurePricePrefix": "若另行同意转为付费，试用结束后的月费为",
+                "checkBilling": "请在“套餐与付款”中查看当前订阅状态和付款记录。",
+                "cardOnlyStart": "仅登记银行卡并开始免费试用，现在不会扣款。",
+                "activationUnavailable": "无法确认试用是否已开始，请重试确认。",
+                "confirmStart": "无需付款，开始免费试用",
+                "registrationIncomplete": "银行卡登记未完成。请返回套餐页面重新登记，没有扣款。",
+                "backToBilling": "返回套餐与付款",
+                "policyTerms": "3个月免费试用自完成银行卡登记之日起开始，按日历计算为期3个月，登记时不收取费用。只有在结束前30天内确认首次扣款日期、月费和付款方式，并另行同意转为付费后，才会从试用结束日起按月扣款。如未同意或在试用期间取消，不会扣款。每个账号及病区均仅可享受一次免费试用。",
+                "payerChanged": "免费试用的付款负责人已变更。请确认登记信息后再继续。现在不会额外扣款。",
+                "publicOfferLine": "符合条件的新病区仅限首次 · 登记银行卡后免费3个月 · 转为付费前需另行同意",
+                "dueTodayLabel": "今日应付",
+                "registrationConsentShort": "[必选] 我同意免费试用并登记银行卡。",
+                "conversionSummary": "转为付费需在免费试用结束前另行同意。",
+                "registerHint": "登记银行卡后即可开始免费试用。",
+                "termsDetails": "查看使用条款",
+                "summaryAfterTrial": "转为付费后的月费",
+                "capacityValidation": "请输入{{minimum}}至10,000之间的整数。"
+            },
+            "aiUpgrade": {
+                "headline": "继续使用AI，按您的需求调整排班表。",
+                "event": "Plus 3个月免费试用活动正在进行中。",
+                "description": "从生成更多排班表到通过聊天调整，免费体验Plus的全部功能。",
+                "continueFree": "免费继续使用3个月",
+                "cardRequired": "需登记银行卡 · 今日扣款₩0",
+                "cardFirst": "现在只需登记银行卡。登记完成后，3个月免费试用即开始。",
+                "registerStart": "登记银行卡并开始免费试用",
+                "backToSchedule": "返回排班表",
+                "preserveFailed": "无法保留正在编辑的排班表。请先保存，再重试。",
+                "closeSignup": "关闭试用申请弹窗",
+                "checkingBenefits": "正在确认可用的Plus优惠。",
+                "eligibilityUnavailable": "无法确认是否符合试用条件。",
+                "checkAgain": "重新确认",
+                "askOwner": "请联系病区最高管理员升级。",
+                "paidHeadline": "使用Plus，继续通过AI调整排班表。",
+                "viewBilling": "查看套餐与付款",
+                "editManually": "手动修改",
+                "viewUsage": "查看AI用量",
+                "quotaUsed": "本使用周期的AI填充次数已用完。",
+                "signupTerms": "申请条件与银行卡登记说明",
+                "chatAdjustmentUnavailable": "当前套餐不支持通过聊天进行AI调整。您仍可使用自动填充和手动修改排班表。"
+            },
+            "sdk": {
+                "loadFailed": "无法加载付款窗口，请重试。",
+                "networkFailed": "无法加载付款窗口。请检查网络连接后重试。",
+                "timeout": "连接付款窗口耗时较长，请稍后重试。",
+                "canceled": "已取消银行卡登记，没有扣款。"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "每月提供自动填充次数。当前套餐不包含聊天AI调整。未产生可用结果或已确认失败时，不扣减次数。"
+            },
+            "plans": {
+                "chatAiAdjustment": "聊天AI调整"
+            },
+            "market": {
+                "freeAccess": "您可以免费使用此语言版本。",
+                "legacyFree": "您可以像以前一样创建排班表，并通过AI进行调整。"
             }
         }
     },
@@ -14248,6 +14637,9 @@ export const zh: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "请检查您的电话号码。"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "付款功能仅在韩语服务中提供。"
     }
 };
 
@@ -17686,6 +18078,101 @@ export const zhTW: TLocale = {
                 "statutoryTitle": "獨立產品及法定權利",
                 "separateProducts": "Hospital 透過個別簽約及銀行轉帳提供，退款和服務條件在合約中明確載明。獨立次數包、現場設定等一次性產品目前不透過此信用卡定期付款流程銷售。若另行銷售，將在購買前告知相應退款政策。",
                 "statutoryRights": "本說明不限制消費者依照適用法規享有的撤回交易、服務與合約內容不符、瑕疵或未提供服務等相關權利。法定權利提供更有利標準時，優先適用該標準。"
+            },
+            "trial": {
+                "title": "Plus免費試用",
+                "checkingAvailability": "正在確認試用條件。",
+                "detailsUnavailable": "無法確認試用資訊。",
+                "retry": "重試",
+                "expiredNoCharge": "免費試用已結束。請確認新的訂閱條件。未經您同意，我們沒有扣款。",
+                "activeTitle": "正在試用Plus",
+                "threeMonthsTitle": "免費試用Plus 3個月",
+                "active": "免費試用中",
+                "dueToday": "今日應付：₩0",
+                "ends": "免費試用結束日",
+                "estimated": " · 預計",
+                "priceAfterTrial": "試用結束後的月費 · 含增值稅",
+                "monthlyFills": "每月AI填入次數",
+                "registeredCard": "已登錄的卡片",
+                "durationAndConversion": "自完成卡片登錄之日起，按日曆計算免費試用3個月。只有在結束前30天內另行同意轉為付費後，才會開始扣款。",
+                "totalStaff": "排班總人數",
+                "includes": "包含",
+                "extraStaffMonthly": "人 · 每增加1人每月",
+                "registrationConsent": "我已確認免費期限、結束後的月費及取消條件，並同意登錄卡片及開始免費試用。",
+                "termsCancellation": "使用條款與取消說明",
+                "registerThreeMonths": "登錄卡片並開始3個月免費試用",
+                "conversionCanceled": "已取消轉為付費。您仍可使用至免費期限結束，之後不會扣款。",
+                "firstChargeScheduled": "您已同意轉為付費。首次扣款預計日期：",
+                "conversionDatePrefix": "起，我同意每月使用已登錄的卡片自動支付",
+                "conversionAmountSuffix": "。在此之前不會扣款。",
+                "approveConversion": "同意按此價格轉為付費",
+                "conversionLater": "免費試用結束前，我們會請您確認是否同意轉為付費。現在不會扣款。",
+                "cancelConversion": "取消轉為付費",
+                "cancelConversionTitle": "確認取消轉為付費",
+                "cancelKeepsTrial": "免費試用結束後不會扣款。您仍可使用至結束日。",
+                "confirmCancel": "確認取消",
+                "expiredTitle": "免費試用已結束",
+                "startedTitle": "Plus免費試用已開始",
+                "registrationConfirmTitle": "確認免費試用的卡片登錄",
+                "checkingRegistration": "正在確認卡片登錄資訊。",
+                "noChargeToday": "今日扣款金額為₩0。",
+                "endsLabel": "免費試用結束日：",
+                "futurePricePrefix": "若另行同意轉為付費，試用結束後的月費為",
+                "checkBilling": "請在「方案與付款」中查看目前訂閱狀態及付款紀錄。",
+                "cardOnlyStart": "僅登錄卡片並開始免費試用，現在不會扣款。",
+                "activationUnavailable": "無法確認試用是否已開始，請重新確認。",
+                "confirmStart": "無需付款，開始免費試用",
+                "registrationIncomplete": "卡片登錄未完成。請返回方案頁面重新登錄，沒有扣款。",
+                "backToBilling": "返回方案與付款",
+                "policyTerms": "3個月免費試用自完成卡片登錄之日起開始，按日曆計算為期3個月，登錄時不收取費用。只有在結束前30天內確認首次扣款日期、月費及付款方式，並另行同意轉為付費後，才會從試用結束日起按月扣款。如未同意或在試用期間取消，不會扣款。每個帳號及病房均僅可享有一次免費試用。",
+                "payerChanged": "免費試用的付款負責人已變更。請確認登錄資訊後再繼續。現在不會額外扣款。",
+                "publicOfferLine": "符合條件的新病房僅限首次 · 登錄卡片後免費3個月 · 轉為付費前須另行同意",
+                "dueTodayLabel": "今日應付",
+                "registrationConsentShort": "[必要] 我同意免費試用並登錄卡片。",
+                "conversionSummary": "轉為付費須在免費試用結束前另行同意。",
+                "registerHint": "登錄卡片後即可開始免費試用。",
+                "termsDetails": "查看使用條款",
+                "summaryAfterTrial": "轉為付費後的月費",
+                "capacityValidation": "請輸入{{minimum}}至10,000之間的整數。"
+            },
+            "aiUpgrade": {
+                "headline": "繼續使用AI，依您的需求調整班表。",
+                "event": "Plus 3個月免費試用活動正在進行中。",
+                "description": "從建立更多班表到透過聊天調整，免費體驗Plus的所有功能。",
+                "continueFree": "免費繼續使用3個月",
+                "cardRequired": "需登錄卡片 · 今日扣款₩0",
+                "cardFirst": "現在只需登錄卡片。登錄完成後，3個月免費試用即開始。",
+                "registerStart": "登錄卡片並開始免費試用",
+                "backToSchedule": "返回班表",
+                "preserveFailed": "無法保留正在編輯的班表。請先儲存，再重試。",
+                "closeSignup": "關閉試用申請視窗",
+                "checkingBenefits": "正在確認可用的Plus優惠。",
+                "eligibilityUnavailable": "無法確認是否符合試用條件。",
+                "checkAgain": "重新確認",
+                "askOwner": "請聯絡病房最高管理員升級。",
+                "paidHeadline": "使用Plus，繼續透過AI調整班表。",
+                "viewBilling": "查看方案與付款",
+                "editManually": "手動修改",
+                "viewUsage": "查看AI用量",
+                "quotaUsed": "本使用週期的AI填入次數已用完。",
+                "signupTerms": "申請條件與卡片登錄說明",
+                "chatAdjustmentUnavailable": "目前方案不支援透過聊天進行AI調整。您仍可使用自動填入及手動修改班表。"
+            },
+            "sdk": {
+                "loadFailed": "無法載入付款視窗，請重試。",
+                "networkFailed": "無法載入付款視窗。請檢查網路連線後重試。",
+                "timeout": "連線至付款視窗耗時較長，請稍後重試。",
+                "canceled": "已取消卡片登錄，沒有扣款。"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "每月提供自動填入次數。目前方案不包含聊天AI調整。未產生可用結果或已確認失敗時，不扣減次數。"
+            },
+            "plans": {
+                "chatAiAdjustment": "聊天AI調整"
+            },
+            "market": {
+                "freeAccess": "您可以免費使用此語言版本。",
+                "legacyFree": "您可以像以前一樣建立班表，並透過AI進行調整。"
             }
         }
     },
@@ -17810,6 +18297,9 @@ export const zhTW: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "請確認電話號碼。"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "付款功能僅在韓語服務中提供。"
     }
 };
 
@@ -21248,6 +21738,101 @@ export const th: TLocale = {
                 "statutoryTitle": "ผลิตภัณฑ์แยกต่างหากและสิทธิตามกฎหมาย",
                 "separateProducts": "Hospital ให้บริการผ่านสัญญารายบุคคลและการโอนเงินธนาคาร โดยระบุเงื่อนไขบริการและการคืนเงินไว้ในสัญญา แพ็กจำนวนครั้งแยก การตั้งค่าหน้างานและผลิตภัณฑ์แบบครั้งเดียวยังไม่จำหน่ายผ่านขั้นตอนชำระเงินประจำด้วยบัตรนี้ หากจำหน่ายแยกจะแจ้งนโยบายคืนเงินที่เกี่ยวข้องก่อนซื้อ",
                 "statutoryRights": "ประกาศนี้ไม่จำกัดสิทธิผู้บริโภคตามกฎหมายที่ใช้บังคับ รวมถึงสิทธิถอนการทำรายการ บริการที่ต่างจากสัญญา ข้อบกพร่องหรือการไม่ได้รับบริการ หากสิทธิตามกฎหมายให้เงื่อนไขที่เป็นประโยชน์กว่า ให้ใช้เงื่อนไขนั้นเป็นหลัก"
+            },
+            "trial": {
+                "title": "ทดลองใช้ Plus ฟรี",
+                "checkingAvailability": "กำลังตรวจสอบสิทธิ์ทดลองใช้",
+                "detailsUnavailable": "ไม่สามารถตรวจสอบข้อมูลการทดลองใช้ได้",
+                "retry": "ลองอีกครั้ง",
+                "expiredNoCharge": "การทดลองใช้ฟรีสิ้นสุดแล้ว โปรดตรวจสอบเงื่อนไขการสมัครใหม่ ไม่มีการเรียกเก็บเงินโดยไม่ได้รับความยินยอม",
+                "activeTitle": "กำลังทดลองใช้ Plus ฟรี",
+                "threeMonthsTitle": "ทดลองใช้ Plus ฟรี 3 เดือน",
+                "active": "อยู่ระหว่างทดลองใช้ฟรี",
+                "dueToday": "ยอดชำระวันนี้: 0 วอน",
+                "ends": "วันสิ้นสุดการทดลองใช้ฟรี",
+                "estimated": " · โดยประมาณ",
+                "priceAfterTrial": "ค่าบริการรายเดือนหลังทดลองใช้ · รวม VAT",
+                "monthlyFills": "จำนวนครั้งที่ใช้ AI ต่อเดือน",
+                "registeredCard": "บัตรที่ลงทะเบียน",
+                "durationAndConversion": "ทดลองใช้ฟรี 3 เดือนตามปฏิทินนับจากวันที่ลงทะเบียนบัตรสำเร็จ การชำระเงินจะเริ่มต่อเมื่อคุณยินยอมแยกต่างหากให้เปลี่ยนเป็นแบบชำระเงินภายใน 30 วันสุดท้าย",
+                "totalStaff": "จำนวนบุคลากรทั้งหมดที่จัดตาราง",
+                "includes": "รวม",
+                "extraStaffMonthly": " คน · บุคลากรเพิ่มเติมแต่ละคนต่อเดือน",
+                "registrationConsent": "ฉันได้ตรวจสอบระยะเวลาทดลองใช้ ค่าบริการรายเดือนหลังทดลองใช้ และเงื่อนไขการยกเลิกแล้ว และยินยอมลงทะเบียนบัตรเพื่อเริ่มทดลองใช้ฟรี",
+                "termsCancellation": "เงื่อนไขการใช้งานและการยกเลิก",
+                "registerThreeMonths": "ลงทะเบียนบัตรและเริ่มใช้ฟรี 3 เดือน",
+                "conversionCanceled": "ยกเลิกการเปลี่ยนเป็นแบบชำระเงินแล้ว คุณยังใช้ได้จนสิ้นสุดการทดลองใช้ และจะไม่มีการเรียกเก็บเงินหลังจากนั้น",
+                "firstChargeScheduled": "ยินยอมเปลี่ยนเป็นแบบชำระเงินแล้ว กำหนดเรียกเก็บเงินครั้งแรก:",
+                "conversionDatePrefix": " เป็นต้นไป ฉันยินยอมให้เรียกเก็บเงินรายเดือนจำนวน",
+                "conversionAmountSuffix": " จากบัตรที่ลงทะเบียน โดยจะไม่มีการเรียกเก็บเงินก่อนวันดังกล่าว",
+                "approveConversion": "ยินยอมเปลี่ยนเป็นแบบชำระเงินตามราคานี้",
+                "conversionLater": "เราจะแจ้งให้คุณยินยอมเปลี่ยนเป็นแบบชำระเงินก่อนสิ้นสุดการทดลองใช้ ขณะนี้ยังไม่มีการเรียกเก็บเงิน",
+                "cancelConversion": "ยกเลิกการเปลี่ยนเป็นแบบชำระเงิน",
+                "cancelConversionTitle": "ยืนยันการยกเลิกการเปลี่ยนเป็นแบบชำระเงิน",
+                "cancelKeepsTrial": "จะไม่มีการเรียกเก็บเงินหลังสิ้นสุดการทดลองใช้ คุณยังใช้ได้จนถึงวันสิ้นสุด",
+                "confirmCancel": "ยืนยันการยกเลิก",
+                "expiredTitle": "การทดลองใช้ฟรีสิ้นสุดแล้ว",
+                "startedTitle": "เริ่มทดลองใช้ Plus ฟรีแล้ว",
+                "registrationConfirmTitle": "ยืนยันการลงทะเบียนบัตรสำหรับทดลองใช้ Plus ฟรี",
+                "checkingRegistration": "กำลังตรวจสอบข้อมูลการลงทะเบียนบัตร",
+                "noChargeToday": "วันนี้ไม่มีการเรียกเก็บเงิน",
+                "endsLabel": "วันสิ้นสุดการทดลองใช้ฟรี:",
+                "futurePricePrefix": "หากยินยอมเปลี่ยนเป็นแบบชำระเงินแยกต่างหาก ค่าบริการรายเดือนหลังสิ้นสุดการทดลองใช้คือ",
+                "checkBilling": "ดูสถานะการสมัครและประวัติการชำระเงินได้ที่หน้าแพ็กเกจและการชำระเงิน",
+                "cardOnlyStart": "ลงทะเบียนบัตรเพื่อเริ่มทดลองใช้ฟรีเท่านั้น ขณะนี้ไม่มีการชำระเงิน",
+                "activationUnavailable": "ไม่สามารถยืนยันการเริ่มทดลองใช้ได้ โปรดตรวจสอบอีกครั้ง",
+                "confirmStart": "เริ่มทดลองใช้ฟรีโดยไม่มีการชำระเงิน",
+                "registrationIncomplete": "ลงทะเบียนบัตรไม่สำเร็จ โปรดกลับไปลงทะเบียนอีกครั้งที่หน้าแพ็กเกจ ยังไม่มีการเรียกเก็บเงิน",
+                "backToBilling": "กลับไปหน้าแพ็กเกจและการชำระเงิน",
+                "policyTerms": "การทดลองใช้ฟรีเริ่มเมื่อลงทะเบียนบัตรสำเร็จและมีระยะเวลา 3 เดือนตามปฏิทิน โดยไม่มีการเรียกเก็บค่าบริการขณะลงทะเบียน การเรียกเก็บเงินรายเดือนจะเริ่มในวันสิ้นสุดการทดลองใช้ก็ต่อเมื่อคุณตรวจสอบวันเรียกเก็บเงินครั้งแรก ค่าบริการรายเดือน และวิธีชำระเงิน แล้วให้ความยินยอมแยกต่างหากในการเปลี่ยนเป็นแบบชำระเงินภายใน 30 วันสุดท้าย หากคุณไม่ยินยอมหรือยกเลิกระหว่างการทดลองใช้ จะไม่มีการเรียกเก็บเงิน แต่ละบัญชีและแต่ละวอร์ดมีสิทธิ์ทดลองใช้ฟรีได้เพียงครั้งเดียว",
+                "payerChanged": "ผู้รับผิดชอบการชำระเงินของการทดลองใช้ฟรีเปลี่ยนไปแล้ว โปรดตรวจสอบข้อมูลที่ลงทะเบียนก่อนดำเนินการต่อ ตอนนี้จะไม่มีการเรียกเก็บเงินเพิ่มเติม",
+                "publicOfferLine": "ครั้งเดียวสำหรับหอผู้ป่วยใหม่ที่มีสิทธิ์ · ฟรี 3 เดือนหลังลงทะเบียนบัตร · ต้องยินยอมแยกต่างหากก่อนเปลี่ยนเป็นแบบชำระเงิน",
+                "dueTodayLabel": "ยอดชำระวันนี้",
+                "registrationConsentShort": "[จำเป็น] ฉันยินยอมทดลองใช้ฟรีและลงทะเบียนบัตร",
+                "conversionSummary": "การเปลี่ยนเป็นแบบชำระเงินต้องได้รับความยินยอมแยกต่างหากก่อนสิ้นสุดการทดลองใช้ฟรี",
+                "registerHint": "การทดลองใช้ฟรีจะเริ่มเมื่อคุณลงทะเบียนบัตร",
+                "termsDetails": "ดูเงื่อนไขการใช้งาน",
+                "summaryAfterTrial": "ค่าบริการรายเดือนหากเปลี่ยนเป็นแบบชำระเงิน",
+                "capacityValidation": "กรอกจำนวนเต็มระหว่าง {{minimum}} ถึง 10,000 คน"
+            },
+            "aiUpgrade": {
+                "headline": "ปรับตารางเวรต่อด้วย AI ให้ได้ตามที่ต้องการ",
+                "event": "ทดลองใช้ Plus ฟรี 3 เดือน",
+                "description": "ใช้ทุกฟีเจอร์ของ Plus ได้ฟรี ตั้งแต่สร้างตารางเวรเพิ่มเติมไปจนถึงปรับตารางผ่านแชต",
+                "continueFree": "ใช้งานต่อฟรี 3 เดือน",
+                "cardRequired": "ต้องลงทะเบียนบัตร · วันนี้ไม่มีการเรียกเก็บเงิน",
+                "cardFirst": "ตอนนี้เป็นเพียงการลงทะเบียนบัตร การใช้ฟรี 3 เดือนจะเริ่มเมื่อลงทะเบียนสำเร็จ",
+                "registerStart": "ลงทะเบียนบัตรและเริ่มใช้ฟรี",
+                "backToSchedule": "กลับไปที่ตารางเวร",
+                "preserveFailed": "ไม่สามารถเก็บตารางเวรที่กำลังแก้ไขได้ โปรดบันทึกแล้วลองอีกครั้ง",
+                "closeSignup": "ปิดหน้าสมัครทดลองใช้",
+                "checkingBenefits": "กำลังตรวจสอบสิทธิประโยชน์ Plus ที่ใช้ได้",
+                "eligibilityUnavailable": "ไม่สามารถตรวจสอบสิทธิ์ทดลองใช้ได้",
+                "checkAgain": "ตรวจสอบอีกครั้ง",
+                "askOwner": "โปรดขอให้ผู้ดูแลหลักของวอร์ดอัปเกรด",
+                "paidHeadline": "ปรับตารางเวรด้วย AI ต่อได้ใน Plus",
+                "viewBilling": "ดูแพ็กเกจและการชำระเงิน",
+                "editManually": "แก้ไขด้วยตนเอง",
+                "viewUsage": "ดูการใช้งาน AI",
+                "quotaUsed": "คุณใช้ AI ครบจำนวนครั้งของรอบนี้แล้ว",
+                "signupTerms": "เงื่อนไขการทดลองใช้และการลงทะเบียนบัตร",
+                "chatAdjustmentUnavailable": "แพ็กเกจปัจจุบันไม่รองรับการปรับตารางด้วย AI ผ่านแชต คุณยังใช้การเติมตารางอัตโนมัติและแก้ไขตารางด้วยตนเองได้"
+            },
+            "sdk": {
+                "loadFailed": "ไม่สามารถโหลดหน้าต่างชำระเงินได้ โปรดลองอีกครั้ง",
+                "networkFailed": "ไม่สามารถโหลดหน้าต่างชำระเงินได้ โปรดตรวจสอบการเชื่อมต่อเครือข่ายแล้วลองอีกครั้ง",
+                "timeout": "การเชื่อมต่อหน้าต่างชำระเงินใช้เวลานานกว่าปกติ โปรดลองอีกครั้งในอีกสักครู่",
+                "canceled": "ยกเลิกการลงทะเบียนบัตรแล้ว ไม่มีการชำระเงินเกิดขึ้น"
+            },
+            "usage": {
+                "freeMonthlyAllowance": "มีโควตาเติมตารางอัตโนมัติให้ทุกเดือน แพ็กเกจปัจจุบันไม่รวมการปรับตารางด้วย AI ผ่านแชต หากไม่มีผลลัพธ์ที่นำไปใช้ได้หรือยืนยันแล้วว่าล้มเหลว จะไม่หักจำนวนครั้ง"
+            },
+            "plans": {
+                "chatAiAdjustment": "ปรับตารางด้วย AI ผ่านแชต"
+            },
+            "market": {
+                "freeAccess": "คุณสามารถใช้ Dutying ในภาษานี้ได้ฟรี",
+                "legacyFree": "คุณยังสร้างตารางเวรและปรับตารางด้วย AI ได้เหมือนเดิม"
             }
         }
     },
@@ -21372,6 +21957,9 @@ export const th: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "โปรดตรวจสอบหมายเลขโทรศัพท์ของคุณ"
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "การชำระเงินใช้ได้เฉพาะบริการภาษาเกาหลีเท่านั้น"
     }
 };
 
@@ -24810,6 +25398,101 @@ export const vi: TLocale = {
                 "statutoryTitle": "Sản phẩm riêng và quyền theo luật định",
                 "separateProducts": "Hospital được cung cấp theo hợp đồng riêng và thanh toán bằng chuyển khoản ngân hàng, với điều kiện dịch vụ và hoàn tiền nêu trong hợp đồng. Các sản phẩm một lần như gói lượt sử dụng riêng hoặc thiết lập tại chỗ hiện không được bán qua luồng thanh toán định kỳ bằng thẻ này. Nếu bán riêng, chính sách hoàn tiền tương ứng sẽ được thông báo trước khi mua.",
                 "statutoryRights": "Thông báo này không hạn chế quyền của người tiêu dùng theo pháp luật áp dụng, bao gồm quyền rút khỏi giao dịch, dịch vụ khác nội dung hợp đồng, khiếm khuyết hoặc không được cung cấp dịch vụ. Nếu quyền theo luật định có điều kiện có lợi hơn thì ưu tiên áp dụng điều kiện đó."
+            },
+            "trial": {
+                "title": "Dùng thử Plus miễn phí",
+                "checkingAvailability": "Đang kiểm tra điều kiện dùng thử.",
+                "detailsUnavailable": "Không thể xác minh thông tin dùng thử.",
+                "retry": "Thử lại",
+                "expiredNoCharge": "Thời gian dùng thử miễn phí đã kết thúc. Vui lòng xem điều kiện đăng ký mới. Bạn không bị thu phí khi chưa đồng ý.",
+                "activeTitle": "Bạn đang dùng thử Plus miễn phí",
+                "threeMonthsTitle": "Dùng thử Plus miễn phí 3 tháng",
+                "active": "Đang dùng thử miễn phí",
+                "dueToday": "Thanh toán hôm nay: 0 KRW",
+                "ends": "Ngày kết thúc dùng thử",
+                "estimated": " · dự kiến",
+                "priceAfterTrial": "Phí hằng tháng sau dùng thử · đã gồm VAT",
+                "monthlyFills": "Số lượt dùng AI mỗi tháng",
+                "registeredCard": "Thẻ đã đăng ký",
+                "durationAndConversion": "Bạn được dùng thử miễn phí 3 tháng theo lịch kể từ khi đăng ký thẻ thành công. Việc thu phí chỉ bắt đầu khi bạn đồng ý riêng về việc chuyển sang trả phí trong 30 ngày cuối.",
+                "totalStaff": "Tổng số nhân sự cần xếp lịch",
+                "includes": "Bao gồm",
+                "extraStaffMonthly": " người · mỗi nhân sự bổ sung mỗi tháng",
+                "registrationConsent": "Tôi đã xem thời gian dùng thử, phí hằng tháng sau dùng thử và điều kiện hủy, đồng thời đồng ý đăng ký thẻ để bắt đầu dùng thử miễn phí.",
+                "termsCancellation": "Điều kiện sử dụng và hủy",
+                "registerThreeMonths": "Đăng ký thẻ và bắt đầu 3 tháng miễn phí",
+                "conversionCanceled": "Đã hủy chuyển sang trả phí. Bạn vẫn có thể sử dụng đến hết thời gian dùng thử và không bị thu phí sau đó.",
+                "firstChargeScheduled": "Bạn đã đồng ý chuyển sang trả phí. Ngày thu phí đầu tiên dự kiến:",
+                "conversionDatePrefix": " trở đi, tôi đồng ý thanh toán hằng tháng",
+                "conversionAmountSuffix": " bằng thẻ đã đăng ký của tôi. Không có khoản thu nào trước ngày đó.",
+                "approveConversion": "Đồng ý chuyển sang trả phí với mức giá này",
+                "conversionLater": "Chúng tôi sẽ đề nghị bạn xác nhận chuyển sang trả phí trước khi hết thời gian dùng thử. Hiện tại bạn chưa bị thu phí.",
+                "cancelConversion": "Hủy chuyển sang trả phí",
+                "cancelConversionTitle": "Xác nhận hủy chuyển sang trả phí",
+                "cancelKeepsTrial": "Bạn không bị thu phí sau khi hết dùng thử và vẫn có thể sử dụng đến ngày kết thúc.",
+                "confirmCancel": "Xác nhận hủy",
+                "expiredTitle": "Thời gian dùng thử miễn phí đã kết thúc",
+                "startedTitle": "Bạn đã bắt đầu dùng thử Plus miễn phí",
+                "registrationConfirmTitle": "Xác nhận đăng ký thẻ để dùng thử Plus miễn phí",
+                "checkingRegistration": "Đang kiểm tra thông tin đăng ký thẻ.",
+                "noChargeToday": "Hôm nay bạn không bị thu phí.",
+                "endsLabel": "Ngày kết thúc dùng thử:",
+                "futurePricePrefix": "Nếu bạn đồng ý riêng về việc chuyển sang trả phí, phí hằng tháng sau dùng thử là",
+                "checkBilling": "Xem trạng thái gói hiện tại và lịch sử thanh toán tại trang Gói dịch vụ và thanh toán.",
+                "cardOnlyStart": "Chỉ đăng ký thẻ để bắt đầu dùng thử miễn phí. Hiện tại bạn không phải thanh toán.",
+                "activationUnavailable": "Không thể xác minh việc bắt đầu dùng thử. Vui lòng kiểm tra lại.",
+                "confirmStart": "Bắt đầu dùng thử miễn phí, chưa thanh toán",
+                "registrationIncomplete": "Chưa hoàn tất đăng ký thẻ. Vui lòng quay lại trang gói dịch vụ để đăng ký lại. Bạn chưa bị thu phí.",
+                "backToBilling": "Quay lại gói dịch vụ và thanh toán",
+                "policyTerms": "Thời gian dùng thử miễn phí bắt đầu khi hoàn tất đăng ký thẻ và kéo dài 3 tháng theo lịch. Bạn không bị thu phí khi đăng ký. Việc thu phí hằng tháng chỉ bắt đầu vào ngày kết thúc dùng thử nếu trong 30 ngày cuối, bạn đã xác nhận ngày thu phí đầu tiên, mức phí hằng tháng và phương thức thanh toán, đồng thời đồng ý riêng về việc chuyển sang trả phí. Bạn không bị thu phí nếu không đồng ý hoặc hủy trong thời gian dùng thử. Mỗi tài khoản và mỗi khoa chỉ được dùng thử một lần.",
+                "payerChanged": "Người phụ trách thanh toán của gói dùng thử đã thay đổi. Hãy kiểm tra thông tin đăng ký trước khi tiếp tục. Hiện không thu thêm khoản phí nào.",
+                "publicOfferLine": "Một lần cho mỗi khoa mới đủ điều kiện · Miễn phí 3 tháng sau khi đăng ký thẻ · Cần đồng ý riêng trước khi chuyển sang trả phí",
+                "dueTodayLabel": "Số tiền thanh toán hôm nay",
+                "registrationConsentShort": "[Bắt buộc] Tôi đồng ý dùng thử miễn phí và đăng ký thẻ.",
+                "conversionSummary": "Việc chuyển sang trả phí cần có sự đồng ý riêng trước khi kết thúc dùng thử.",
+                "registerHint": "Thời gian dùng thử miễn phí bắt đầu khi bạn đăng ký thẻ.",
+                "termsDetails": "Xem điều khoản",
+                "summaryAfterTrial": "Phí hằng tháng nếu chuyển sang trả phí",
+                "capacityValidation": "Nhập số nguyên từ {{minimum}} đến 10.000 người."
+            },
+            "aiUpgrade": {
+                "headline": "Tiếp tục điều chỉnh lịch trực bằng AI theo ý bạn.",
+                "event": "Dùng thử Plus miễn phí 3 tháng.",
+                "description": "Dùng miễn phí mọi tính năng của Plus, từ tạo thêm lịch trực đến điều chỉnh qua trò chuyện.",
+                "continueFree": "Tiếp tục dùng miễn phí 3 tháng",
+                "cardRequired": "Cần đăng ký thẻ · Hôm nay chưa thu phí",
+                "cardFirst": "Bây giờ bạn chỉ cần đăng ký thẻ. Ba tháng miễn phí bắt đầu khi hoàn tất đăng ký.",
+                "registerStart": "Đăng ký thẻ và bắt đầu dùng miễn phí",
+                "backToSchedule": "Quay lại lịch trực",
+                "preserveFailed": "Không thể lưu lại lịch trực đang chỉnh sửa. Vui lòng lưu rồi thử lại.",
+                "closeSignup": "Đóng cửa sổ đăng ký dùng thử",
+                "checkingBenefits": "Đang kiểm tra các quyền lợi Plus có thể sử dụng.",
+                "eligibilityUnavailable": "Không thể kiểm tra điều kiện dùng thử.",
+                "checkAgain": "Kiểm tra lại",
+                "askOwner": "Vui lòng đề nghị quản trị viên chính của khoa nâng cấp.",
+                "paidHeadline": "Tiếp tục điều chỉnh lịch trực bằng AI với Plus.",
+                "viewBilling": "Xem gói dịch vụ và thanh toán",
+                "editManually": "Chỉnh sửa thủ công",
+                "viewUsage": "Xem mức sử dụng AI",
+                "quotaUsed": "Bạn đã dùng hết lượt AI trong kỳ này.",
+                "signupTerms": "Điều kiện dùng thử và hướng dẫn đăng ký thẻ",
+                "chatAdjustmentUnavailable": "Gói này không hỗ trợ điều chỉnh bằng AI qua trò chuyện. Bạn vẫn có thể dùng tính năng điền tự động và chỉnh sửa lịch trực tiếp."
+            },
+            "sdk": {
+                "loadFailed": "Không thể tải cửa sổ thanh toán. Vui lòng thử lại.",
+                "networkFailed": "Không thể tải cửa sổ thanh toán. Hãy kiểm tra kết nối mạng rồi thử lại.",
+                "timeout": "Việc kết nối cửa sổ thanh toán đang mất nhiều thời gian hơn. Vui lòng thử lại sau ít phút.",
+                "canceled": "Đã hủy đăng ký thẻ. Không có khoản thanh toán nào được thực hiện."
+            },
+            "usage": {
+                "freeMonthlyAllowance": "Lượt điền tự động được cấp mỗi tháng. Gói hiện tại không bao gồm điều chỉnh bằng AI qua trò chuyện. Không trừ lượt khi không có kết quả có thể áp dụng hoặc đã xác nhận thất bại."
+            },
+            "plans": {
+                "chatAiAdjustment": "Điều chỉnh bằng AI qua trò chuyện"
+            },
+            "market": {
+                "freeAccess": "Bạn có thể sử dụng Dutying miễn phí bằng ngôn ngữ này.",
+                "legacyFree": "Bạn vẫn có thể tạo lịch và điều chỉnh bằng AI như trước."
             }
         }
     },
@@ -24934,6 +25617,9 @@ export const vi: TLocale = {
     },
     "error": {
         "invalidPhoneNumber": "Vui lòng kiểm tra số điện thoại của bạn."
+    },
+    "commercial": {
+        "BILLING_LANGUAGE_NOT_SUPPORTED": "Chỉ dịch vụ tiếng Hàn hỗ trợ thanh toán."
     }
 };
 

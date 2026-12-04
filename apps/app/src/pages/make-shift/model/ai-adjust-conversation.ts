@@ -84,7 +84,25 @@ export function isEmptyOnlyFillCommand(text: string): boolean {
 
 /** Only standalone generation commands; extra conditions and negation require interpretation. */
 export function isPlainAutofillCommand(text: string): boolean {
+    if (/^(?:이번\s*달\s*)?근무표(?:를)?\s*(?:다시\s*)?짜\s*(?:줘요?|주세요)[.!。]?$/u.test(text.trim())) return true;
     return /^(?:다시\s*)?(?:AI\s*채우기|채우기|자동완성|자동채우기|자동\s*채우기)\s*(?:해\s*줘|해주세요|해\s*주세요|해줘요)?[.!。]?$/iu.test(
         text.trim(),
     );
+}
+
+/** Only commands addressed to the conversation itself, never a compound scheduling request. */
+export function rosterConversationInquiry(text: string): 'support' | 'explanation' | undefined {
+    const message = text
+        .trim()
+        .replace(/[.?!。？！]+$/u, '')
+        .replace(/\s+/gu, '');
+    if (/^(?:빈칸을채우지않아)?고객(?:센터|지원)(?:에|로|으로)?(?:연결|알려|문의)(?:해)?(?:줘|죠|주세요)$/u.test(message)) return 'support';
+    if (
+        /^왜(?:근무표(?:가|를)?)?(?:실패(?:했어|했나요)|(?:수정|완성|채우기)(?:이|가)?안(?:돼|됐어|되나요))$/u.test(message) ||
+        /^(?:어떤조건때문에채우기못하는지|어느부분에서근무표조건을어겼는지|왜근무표가수정이안되었는지)(?:알려줘|알려죠|알려주세요)$/u.test(
+            message,
+        ) ||
+        /^(?:어떤이유로|왜)(?:근무표를?)?(?:완성|수정)하지못한거(?:야|예요)$/u.test(message)
+    )
+        return 'explanation';
 }

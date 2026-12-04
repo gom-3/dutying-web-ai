@@ -41,6 +41,14 @@ function mount(e = entitlement(), selectedScope = scope, billingPath?: string) {
 }
 
 describe('UsageOverview', () => {
+    it('shows monthly automatic fill and the actual chat feature restriction', async () => {
+        mount(entitlement({policy: {features: {AI_CHAT_ADJUST: false}} as unknown as Entitlement['policy']}));
+        await userEvent.click(screen.getByText('상세 내역'));
+        expect(screen.getByText(/자동 채우기는 매월 제공돼요/)).toBeVisible();
+        expect(screen.getByText(/채팅 AI 조절은 현재 요금제에 포함되지 않아요/)).toBeVisible();
+        expect(screen.queryByText(/채우기·수정 요청은 같은 횟수를 사용해요/)).not.toBeInTheDocument();
+    });
+
     it('distinguishes disabled limits from the included balance and keeps allowance details expandable', async () => {
         mount(entitlement(), scope, '/billing/596/subscription');
         expect(screen.getByRole('heading', {name: 'Free'})).toBeInTheDocument();
@@ -59,7 +67,7 @@ describe('UsageOverview', () => {
         expect(screen.queryByText('초대 대기')).not.toBeInTheDocument();
         await userEvent.click(summary);
         expect(disclosure).toHaveAttribute('open');
-        expect(screen.getByText('최초 제공 · 만료 없음')).toBeVisible();
+        expect(screen.getByText('만료 없음')).toBeVisible();
         expect(screen.getByText('제한 해제 중에는 잔여 횟수와 관계없이 이용할 수 있어요.')).toBeVisible();
     });
 
@@ -129,11 +137,13 @@ describe('UsageOverview', () => {
         expect(screen.getByText('편성 인원·AI 횟수는 연결된 병동이 함께 사용해요.')).toBeVisible();
     });
 
-    it('preserves English copy for non-Korean locales', async () => {
-        await i18n.changeLanguage('en');
-        mount();
-        expect(screen.getByText('No usage limit')).toBeInTheDocument();
-        expect(screen.getByText('Room for 19 more staff')).toBeInTheDocument();
-        expect(screen.getByRole('link', {name: 'Plans & additional uses'})).toBeInTheDocument();
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('shows free access instead of commercial allowances in %s', async (language) => {
+        await i18n.changeLanguage(language);
+        mount(entitlement({capacity: {used: 35, purchased: 30, overLimit: true}}));
+        expect(screen.getByRole('heading', {name: 'Free'})).toBeInTheDocument();
+        expect(screen.getByText(i18n.t('page.plusBilling.market.freeAccess'))).toBeInTheDocument();
+        expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+        expect(screen.getAllByRole('link')).toHaveLength(1);
+        expect(screen.getByRole('link')).toHaveAttribute('href', '/make');
     });
 });
