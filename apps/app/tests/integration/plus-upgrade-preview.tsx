@@ -48,7 +48,7 @@ const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
 createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/make?year=2027&month=1&shiftTeamId=12&step=4']}>
-            <main style={{maxWidth: 720, margin: '48px auto', padding: '0 20px', fontFamily: 'inherit'}}>
+            <main style={{maxWidth: 407, margin: '40px auto', padding: '0 25px', fontFamily: 'inherit'}}>
                 <p style={{fontSize: 12, color: '#626f86', marginBottom: 24}}>로컬 UI 미리보기 · 실제 카드 등록과 결제는 진행되지 않습니다.</p>
                 <AiUpgradeNotice wardId={11} reason="chat-adjust" beforeRegister={() => () => {}} onEditManually={() => {}} />
             </main>

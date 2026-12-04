@@ -9,6 +9,7 @@ import {useCommercialCopy} from '@/features/commercial/copy';
 import type {TBeforeTrialRegistration} from '@/features/commercial/trial-editor-return';
 import {TrialRegistrationContext} from '@/features/commercial/trial-registration-context';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
+import {AssistantMessage} from '@/pages/make-shift/ui/steps/ai-auto-fill/ai-adjust-review-conversation';
 import {fetchPublicOffer} from '@/pages/subscription-info';
 import {isValidPlusTrialStatus, PlusTrialPanel, type TPlusTrialStatus} from './plus-trial';
 import {ErrorView} from './workspace-ui';
@@ -81,130 +82,140 @@ function RoutedAiUpgradeNotice({wardId, reason, beforeRegister, onEditManually, 
     if (!verified || !e || !scope) return fallback;
 
     return (
-        <aside className="ai-upgrade-notice" role="note" aria-label={t('AI 사용량 확인', 'View AI usage')}>
-            <h3 className="ai-upgrade-notice__title">
-                {eligible
-                    ? t('이어서 근무표를 AI로 원하는 대로 조절해 보세요.', 'Keep adjusting your schedule with AI.')
-                    : free && reason === 'chat-adjust'
-                      ? t('Plus에서 AI 조절을 이어서 이용해 보세요.', 'Keep adjusting your schedule with Plus.')
-                      : t('이번 이용기간의 AI 사용량을 모두 사용했어요.', 'You have used all AI fills for this period.')}
-            </h3>
-            {eligible ? (
-                <div className="ai-upgrade-notice__description">
-                    <p>{t('지금 Plus 3개월 무료 이벤트를 진행하고 있어요.', 'Try Plus free for 3 months.')}</p>
-                    <p>
-                        {t(
-                            '근무표 추가 생성부터 채팅 조절까지, Plus의 모든 기능을 무료로 이용해 보세요.',
-                            'Use all Plus features for free, from creating more schedules to adjusting them in chat.',
-                        )}
-                    </p>
-                </div>
-            ) : !owner ? (
-                <p>{t('최고 관리자에게 요청해 주세요.', 'Ask the ward owner to upgrade.')}</p>
-            ) : checking ? (
-                <p role="status">{t('이용 가능한 Plus 혜택을 확인하고 있어요.', 'Checking available Plus benefits.')}</p>
-            ) : failed ? (
-                <p role="status">{t('체험 가능 여부를 확인하지 못했어요.', 'Unable to check trial availability.')}</p>
-            ) : null}
-            <div className="ai-upgrade-notice__actions">
+        <AssistantMessage plain fullWidth>
+            <aside className="ai-upgrade-notice" role="note" aria-label={t('AI 사용량 확인', 'View AI usage')}>
+                <h3 className="ai-upgrade-notice__title">
+                    {eligible
+                        ? t('이어서 근무표를 AI로 원하는 대로 조절해 보세요.', 'Keep adjusting your schedule with AI.')
+                        : free && reason === 'chat-adjust'
+                          ? t('Plus에서 AI 조절을 이어서 이용해 보세요.', 'Keep adjusting your schedule with Plus.')
+                          : t('이번 이용기간의 AI 사용량을 모두 사용했어요.', 'You have used all AI fills for this period.')}
+                </h3>
                 {eligible ? (
-                    <button
-                        ref={trigger}
-                        className="ai-upgrade-notice__primary"
-                        type="button"
-                        onClick={() => {
-                            setProviderError(null);
-                            setOpen(true);
-                        }}
-                    >
-                        {t('3개월 무료로 계속하기', 'Continue free for 3 months')}
-                    </button>
-                ) : owner && !checking ? (
-                    <Link className="ai-upgrade-notice__primary" to={billingPath}>
-                        {t('요금제·결제 보기', 'View plans and billing')}
-                    </Link>
+                    <div className="ai-upgrade-notice__description">
+                        <p>
+                            <strong>{t('지금 Plus 3개월 무료 이벤트를 진행하고 있어요.', 'Try Plus free for 3 months.')}</strong>
+                        </p>
+                        <p>
+                            {t(
+                                '근무표 추가 생성부터 채팅 조절까지, Plus의 모든 기능을 무료로 이용해 보세요.',
+                                'Use all Plus features for free, from creating more schedules to adjusting them in chat.',
+                            )}
+                        </p>
+                    </div>
+                ) : !owner ? (
+                    <p>{t('최고 관리자에게 요청해 주세요.', 'Ask the ward owner to upgrade.')}</p>
+                ) : checking ? (
+                    <p role="status">{t('이용 가능한 Plus 혜택을 확인하고 있어요.', 'Checking available Plus benefits.')}</p>
+                ) : failed ? (
+                    <p role="status">{t('체험 가능 여부를 확인하지 못했어요.', 'Unable to check trial availability.')}</p>
                 ) : null}
-                {failed ? (
-                    <button
-                        type="button"
-                        className="ai-upgrade-notice__secondary"
-                        onClick={() => void (offer.isError ? offer.refetch() : trial.refetch())}
-                    >
-                        {t('다시 확인하기', 'Check again')}
-                    </button>
-                ) : null}
-                {onEditManually ? (
-                    <button type="button" className="ai-upgrade-notice__secondary" onClick={onEditManually}>
-                        {t('직접 수정하기', 'Edit manually')}
-                    </button>
-                ) : null}
-            </div>
-            {eligible ? (
-                <p className="ai-upgrade-notice__hint">{t('카드 등록 필요 · 오늘 청구 0원', 'Card required · No charge today')}</p>
-            ) : null}
-            {eligible && (
-                <Dialog.Root open={open} onOpenChange={(value) => !registering && setOpen(value)}>
-                    <Dialog.Portal container={document.getElementById('modal-root') ?? document.body}>
-                        <Dialog.Overlay className="ai-upgrade-dialog__backdrop" />
-                        <Dialog.Content
-                            className="ai-upgrade-dialog"
-                            onEscapeKeyDown={(event) => registering && event.preventDefault()}
-                            onInteractOutside={(event) => registering && event.preventDefault()}
-                            onCloseAutoFocus={(event) => {
-                                event.preventDefault();
-
-                                if (!openingProvider.current) trigger.current?.focus();
+                <div className="ai-upgrade-notice__actions">
+                    {eligible ? (
+                        <button
+                            ref={trigger}
+                            className="ai-upgrade-notice__primary"
+                            type="button"
+                            onClick={() => {
+                                setProviderError(null);
+                                setOpen(true);
                             }}
                         >
-                            <header className="ai-upgrade-dialog__header">
-                                <div>
-                                    <Dialog.Title>{t('Plus 3개월 무료 체험', 'Try Plus free for 3 months')}</Dialog.Title>
-                                    <Dialog.Description>
-                                        {t('카드를 등록하면 무료 이용이 시작돼요.', 'Your free trial starts when you register your card.')}
-                                    </Dialog.Description>
-                                </div>
-                                <Dialog.Close asChild>
-                                    <button
-                                        type="button"
-                                        disabled={registering}
-                                        aria-label={t('체험 신청 팝업 닫기', 'Close trial signup')}
-                                    >
-                                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                            <path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z" />
-                                        </svg>
-                                    </button>
-                                </Dialog.Close>
-                            </header>
-                            <div className="ai-upgrade-dialog__body">
-                                <ErrorView error={providerError} />
-                                <PlusTrialPanel
-                                    key={`${accountId}:${scope.scopeId}`}
-                                    scope={scope}
-                                    offer={published}
-                                    beforeRegister={beforeRegister ?? editorRegistration}
-                                    returnTo={location.pathname === '/make' ? `${location.pathname}${location.search}` : undefined}
-                                    onBusyChange={setRegistering}
-                                    onProviderOpen={() => {
-                                        openingProvider.current = true;
-                                        // Release Radix's body pointer/focus locks before Toss mounts its own iframe.
-                                        flushSync(() => setOpen(false));
-                                    }}
-                                    onProviderSettled={(error) => {
-                                        openingProvider.current = false;
-                                        setRegistering(false);
+                            {t('3개월 무료로 계속하기', 'Continue free for 3 months')}
+                            <span aria-hidden="true">→</span>
+                        </button>
+                    ) : owner && !checking ? (
+                        <Link className="ai-upgrade-notice__primary" to={billingPath}>
+                            {t('요금제·결제 보기', 'View plans and billing')}
+                        </Link>
+                    ) : null}
+                    {failed ? (
+                        <button
+                            type="button"
+                            className="ai-upgrade-notice__secondary"
+                            onClick={() => void (offer.isError ? offer.refetch() : trial.refetch())}
+                        >
+                            {t('다시 확인하기', 'Check again')}
+                        </button>
+                    ) : null}
+                </div>
+                <div className="ai-upgrade-notice__meta">
+                    {eligible ? (
+                        <p className="ai-upgrade-notice__hint">{t('카드 등록 필요 · 오늘 청구 0원', 'Card required · No charge today')}</p>
+                    ) : null}
+                    {onEditManually ? (
+                        <button type="button" className="ai-upgrade-notice__secondary" onClick={onEditManually}>
+                            {t('직접 수정하기', 'Edit manually')}
+                        </button>
+                    ) : null}
+                </div>
+                {eligible && (
+                    <Dialog.Root open={open} onOpenChange={(value) => !registering && setOpen(value)}>
+                        <Dialog.Portal container={document.getElementById('modal-root') ?? document.body}>
+                            <Dialog.Overlay className="ai-upgrade-dialog__backdrop" />
+                            <Dialog.Content
+                                className="ai-upgrade-dialog"
+                                onEscapeKeyDown={(event) => registering && event.preventDefault()}
+                                onInteractOutside={(event) => registering && event.preventDefault()}
+                                onCloseAutoFocus={(event) => {
+                                    event.preventDefault();
 
-                                        if (error) {
-                                            setProviderError(error);
-                                            setOpen(true);
-                                        }
-                                    }}
-                                    fallback={<Link to={billingPath}>{t('요금제·결제 보기', 'View plans and billing')}</Link>}
-                                />
-                            </div>
-                        </Dialog.Content>
-                    </Dialog.Portal>
-                </Dialog.Root>
-            )}
-        </aside>
+                                    if (!openingProvider.current) trigger.current?.focus();
+                                }}
+                            >
+                                <header className="ai-upgrade-dialog__header">
+                                    <div>
+                                        <Dialog.Title>{t('Plus 3개월 무료 체험', 'Try Plus free for 3 months')}</Dialog.Title>
+                                        <Dialog.Description>
+                                            {t(
+                                                '카드를 등록하면 무료 이용이 시작돼요.',
+                                                'Your free trial starts when you register your card.',
+                                            )}
+                                        </Dialog.Description>
+                                    </div>
+                                    <Dialog.Close asChild>
+                                        <button
+                                            type="button"
+                                            disabled={registering}
+                                            aria-label={t('체험 신청 팝업 닫기', 'Close trial signup')}
+                                        >
+                                            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                <path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z" />
+                                            </svg>
+                                        </button>
+                                    </Dialog.Close>
+                                </header>
+                                <div className="ai-upgrade-dialog__body">
+                                    <ErrorView error={providerError} />
+                                    <PlusTrialPanel
+                                        key={`${accountId}:${scope.scopeId}`}
+                                        scope={scope}
+                                        offer={published}
+                                        beforeRegister={beforeRegister ?? editorRegistration}
+                                        returnTo={location.pathname === '/make' ? `${location.pathname}${location.search}` : undefined}
+                                        onBusyChange={setRegistering}
+                                        onProviderOpen={() => {
+                                            openingProvider.current = true;
+                                            // Release Radix's body pointer/focus locks before Toss mounts its own iframe.
+                                            flushSync(() => setOpen(false));
+                                        }}
+                                        onProviderSettled={(error) => {
+                                            openingProvider.current = false;
+                                            setRegistering(false);
+
+                                            if (error) {
+                                                setProviderError(error);
+                                                setOpen(true);
+                                            }
+                                        }}
+                                        fallback={<Link to={billingPath}>{t('요금제·결제 보기', 'View plans and billing')}</Link>}
+                                    />
+                                </div>
+                            </Dialog.Content>
+                        </Dialog.Portal>
+                    </Dialog.Root>
+                )}
+            </aside>
+        </AssistantMessage>
     );
 }
