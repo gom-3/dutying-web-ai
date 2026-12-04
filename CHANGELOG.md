@@ -6,6 +6,16 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.67 - 2026-12-04
+
+- `@dutying/app` (patch): Show Free AI fill as a monthly allowance and respect administrator-managed chat AI adjustment access. Preserve automatic generation, generation clarification and recovery while preventing new adjustment requests, stale request execution and automatic adjustment replay when chat access is disabled.
+- `@dutying/app` (patch): Add a card-backed three-month Plus trial with no initial charge, a separate paid-conversion consent in the final month, cancellation and safe card callback recovery. Existing paid subscriptions keep their checkout flow.
+- `@dutying/app` (patch): Connect Free AI limits to verified Plus trial signup, preserve the current schedule across card registration, and translate trial and conversion guidance in all supported web languages.
+
+Limit new web billing and commercial AI restrictions to the Korean interface while preserving legacy free access in other languages and existing contract management.
+- `@dutying/app` (patch): Keep a translated subscription-management entry for ward owners using a non-Korean interface while preserving the free flow and hiding new paid signup.
+- `@dutying/app` (patch): 근무유형 설정에서 다른 근무유형이 보유한 약어를 검사하고, 중복이 발생하면 편집한 약어 칸으로 이동해 바로 수정할 수 있습니다.
+
 ## 1.3.66 - 2026-12-03
 
 - `@dutying/app` (patch): 근무표 만들기와 설정의 제약조건 목록에 카테고리별 필터와 개수, 그룹 접기를 추가했습니다. 새로 추가하거나 중복 확인 중인 조건은 해당 위치를 바로 보여줍니다.
