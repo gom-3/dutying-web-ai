@@ -40,7 +40,7 @@ import {parseQuoteTerms, parseSubscriptionSummary, quoteTimestamp} from '@/featu
 import {loadToss, openTossBilling} from '@/features/commercial/toss-sdk';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {getWardClosurePath, WARD_CLOSURE_HASH} from '@/features/commercial/ward-closure-path';
-import {getOwnedWardLinkScope} from '@/features/commercial/ward-links';
+import {getOwnedWardLinkScope, isWardHospitalLinksEnabled} from '@/features/commercial/ward-links';
 import {fetchPublicOffer} from '@/pages/subscription-info';
 import {WardAPI} from '@/shared/api';
 import {sellerReady, SUBSCRIPTION_TERMS_VERSION} from '@/shared/business/profile';
@@ -2784,6 +2784,8 @@ export default function WorkspacePage() {
             window.history.replaceState(null, '', location.pathname + location.search);
         }
     }, [location.hash, location.pathname, location.search]);
+
+    if (isWardLinkRoute && !isWardHospitalLinksEnabled()) return <Navigate to={wardBillingPath(ref, 'usage')} replace />;
 
     if (mode === 'invitations') return <Navigate to={`/workspace/notices${location.search}`} replace />;
 

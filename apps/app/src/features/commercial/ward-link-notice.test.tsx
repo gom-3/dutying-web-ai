@@ -2,10 +2,17 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {cleanup, render, screen, waitFor} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {commercialQueryKey} from './api';
 import type * as CommercialApi from './api';
 import type {AccessContext} from './api';
 import {WardLinkNotice} from './ward-link-notice';
-import {getOwnedWardLinkScope, useWardHospitalLinks, wardLinkNeedsReview, type THospitalWardLink} from './ward-links';
+import {
+    getOwnedWardLinkScope,
+    isWardHospitalLinksEnabled,
+    useWardHospitalLinks,
+    wardLinkNeedsReview,
+    type THospitalWardLink,
+} from './ward-links';
 
 const mocks = vi.hoisted(() => ({
     get: vi.fn(),
@@ -37,8 +44,7 @@ function SharedQueryProbe() {
     return <output aria-label="shared query rows">{query.data?.length ?? 0}</output>;
 }
 
-function mount(withProbe = false) {
-    const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+function mount(withProbe = false, client = new QueryClient({defaultOptions: {queries: {retry: false}}})) {
     const ui = () => (
         <QueryClientProvider client={client}>
             <MemoryRouter>
@@ -51,8 +57,12 @@ function mount(withProbe = false) {
     return {...render(ui()), client, ui};
 }
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+});
 beforeEach(() => {
+    vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', 'true');
     vi.clearAllMocks();
     mocks.context = {enabled: true, configurationReady: false, scopes: []};
     mocks.auth = {
@@ -123,6 +133,30 @@ describe('ward connection owner scope', () => {
 });
 
 describe('ward connection discovery', () => {
+    it.each([undefined, 'false', 'TRUE', '1'])('keeps owner discovery off without an exact true opt-in: %s', (value) => {
+        vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', value);
+        mount(true);
+
+        expect(isWardHospitalLinksEnabled()).toBe(false);
+        expect(getOwnedWardLinkScope(mocks.context, mocks.auth.accountMe, 12)).toBeDefined();
+        expect(screen.queryByLabelText('병원 연결 요청 안내')).not.toBeInTheDocument();
+        expect(screen.getByLabelText('shared query rows')).toHaveTextContent('0');
+        expect(mocks.get).not.toHaveBeenCalled();
+    });
+
+    it('hides previously cached owner requests when the connection opt-in is absent', () => {
+        vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', undefined);
+
+        const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+
+        client.setQueryData(commercialQueryKey(7, 'WARD', '12', 'links'), [requested]);
+        mount(true, client);
+
+        expect(screen.queryByLabelText('병원 연결 요청 안내')).not.toBeInTheDocument();
+        expect(screen.getByLabelText('shared query rows')).toHaveTextContent('0');
+        expect(mocks.get).not.toHaveBeenCalled();
+    });
+
     it('shows a direct review action for the current owner even when billing is not ready', async () => {
         mount();
 

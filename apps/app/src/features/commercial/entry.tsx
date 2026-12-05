@@ -9,7 +9,7 @@ import {getOnlyWardScope, scopePath, useCommercialContext, useWardEntitlement} f
 import {HospitalEntry} from './hospital-entry';
 import {useKoreanBillingLanguage} from './locale-policy';
 import {wardBillingPath} from './ward-billing-path';
-import {getOwnedWardLinkScope} from './ward-links';
+import {getOwnedWardLinkScope, isWardHospitalLinksEnabled} from './ward-links';
 
 export function CommercialEntry({compact = false}: {compact?: boolean}) {
     const billingLanguage = useKoreanBillingLanguage();
@@ -53,7 +53,7 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
     return (
         <div className="flex flex-wrap items-center justify-center gap-x-1">
             <HospitalEntry compact={compact} footer />
-            {ownerScope ? (
+            {isWardHospitalLinksEnabled() && ownerScope ? (
                 <Link
                     to={scopePath(ownerScope, 'links')}
                     className="flex min-h-8 items-center rounded px-1 text-center text-xs font-medium text-gray-3 transition-colors hover:bg-gray-7 hover:text-sub-1 focus-visible:bg-main-light focus-visible:text-main-1 focus-visible:outline-none"

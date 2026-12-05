@@ -1,8 +1,9 @@
 import {MemoryRouter, Route, Routes} from 'react-router';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import useAuthStore from '@/features/auth/model/store';
 import type * as CommercialApi from '@/features/commercial/api';
 import type * as I18nModule from '@/i18n';
+import i18n from '@/i18n';
 import ROUTE from '@/shared/constant/path';
 import {act, render, screen, userEvent, waitFor} from '@/shared/util/test-utils';
 import NavigationBar from '..';
@@ -60,7 +61,9 @@ vi.mock('@/features/request-shift/model/use-total-pending-request-count', () => 
 }));
 
 describe('NavigationBar', () => {
+    afterEach(() => vi.unstubAllEnvs());
     beforeEach(() => {
+        vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', 'true');
         commercialMocks.data = undefined;
         commercialMocks.entitlement = undefined;
         mockUseTotalPendingRequestCount.mockReset();
@@ -134,7 +137,45 @@ describe('NavigationBar', () => {
         },
     );
 
-    it.each([false, true])('keeps all commercial shortcuts beside the bottom Dutying link (collapsed: %s)', (collapsed) => {
+    it.each(['ko', 'en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(
+        'keeps ward connection requests off while preserving billing and hospital access: %s',
+        async (language) => {
+            vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', undefined);
+
+            const previousWardId = useAuthStore.getState().wardId;
+            const previousLanguage = i18n.language;
+
+            useAuthStore.setState({wardId: 557});
+            commercialMocks.data = {
+                enabled: true,
+                scopes: [
+                    {type: 'WARD', ref: '557', scopeId: 'ward-557', name: '병동', role: 'OWNER', status: 'ACTIVE'},
+                    {type: 'HOSPITAL', ref: 'h1', scopeId: 'hospital-h1', name: '병원', role: 'OWNER', status: 'ACTIVE'},
+                ],
+            };
+
+            try {
+                await act(async () => void (await i18n.changeLanguage(language)));
+                render(
+                    <MemoryRouter>
+                        <NavigationBar />
+                    </MemoryRouter>,
+                );
+
+                const footer = screen.getByTestId('navigation-footer');
+                const links = Array.from(footer.querySelectorAll('a'));
+
+                expect(links.some((link) => link.getAttribute('href') === '/workspace/WARD/557/links')).toBe(false);
+                expect(links.some((link) => link.getAttribute('href')?.startsWith('/billing/557/'))).toBe(true);
+                expect(screen.getByRole('button', {name: language === 'ko' ? '병원으로 들어가기' : 'Open hospital'})).toBeInTheDocument();
+            } finally {
+                act(() => useAuthStore.setState({wardId: previousWardId}));
+                await act(async () => void (await i18n.changeLanguage(previousLanguage)));
+            }
+        },
+    );
+
+    it.each([false, true])('keeps all commercial shortcuts beside the bottom Dutying link when opted in (collapsed: %s)', (collapsed) => {
         const previousWardId = useAuthStore.getState().wardId;
 
         useAuthStore.setState({wardId: 557});
