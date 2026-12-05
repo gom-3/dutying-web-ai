@@ -5457,8 +5457,17 @@ describe('intent-first sidebar integration', () => {
         enable();
         installPlan();
         renderSidebar({chatAdjustmentAllowed: false});
-        await screen.findByRole('note');
+
+        const apply = await screen.findByRole('button', {name: i18n.t('aiAutofillUi.semanticReview.adjustWithTheseConditions')});
+
+        expect(screen.getByText(i18n.t('aiAutofillUi.semanticReview.shallWeAdjustItThisWay'))).toBeVisible();
+        expect(apply).toBeDisabled();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        await userEvent.click(apply);
         expect(mocks.execute).not.toHaveBeenCalled();
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.confirmPlan).not.toHaveBeenCalled();
+        expect(mocks.sync).not.toHaveBeenCalled();
     });
 
     it('executes standard generation without chat adjustment access', async () => {

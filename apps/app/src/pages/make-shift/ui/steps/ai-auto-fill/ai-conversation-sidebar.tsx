@@ -2500,7 +2500,6 @@ export default function AiConversationSidebar({
         preparing ||
         !detail ||
         !chatInputAllowed ||
-        failureNeedsAction ||
         showScheduleChoice ||
         entryChoice === 'regenerate' ||
         (reviewingPlan &&
