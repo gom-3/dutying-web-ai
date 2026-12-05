@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.69
+
+### Patch Changes
+
+- Publish the reviewed Plus trial signup layout: distinguish the staff capacity input, align monthly usage and pricing, place paid-conversion guidance with the price, and keep the terms action quiet.
+    - @dutying/api@1.3.69
+    - @dutying/domain@1.3.69
+    - @dutying/utils@1.3.69
+
 ## 1.3.68
 
 ### Patch Changes
