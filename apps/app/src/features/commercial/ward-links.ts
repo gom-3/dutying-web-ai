@@ -15,6 +15,11 @@ export type THospitalWardLink = WardLink & {
     wardConsentedBy?: number | null;
 };
 
+/** Ward connection requests are available only through an explicit build-time opt-in. */
+export function isWardHospitalLinksEnabled(): boolean {
+    return import.meta.env.VITE_ENABLE_WARD_HOSPITAL_LINKS === 'true';
+}
+
 export function isOperationalWardLink(link: WardLink): boolean {
     return link.operationallyConnected ?? ['ACTIVE', 'DETACH_PENDING', 'MANAGED', 'MANAGED_DETACH_PENDING'].includes(link.status);
 }
@@ -67,7 +72,7 @@ export function useWardHospitalLinks(wardRef?: number | string | null) {
     const context = useCommercialContext();
     const wardId = wardRef === undefined ? currentWardId : wardRef;
     const ownerScope = getOwnedWardLinkScope(context.data, accountMe, wardId);
-    const canReview = Boolean(ownerScope && accountId != null && isWardAdminAccessToken(token));
+    const canReview = Boolean(isWardHospitalLinksEnabled() && ownerScope && accountId != null && isWardAdminAccessToken(token));
     const query = useQuery({
         queryKey: commercialQueryKey(accountId, 'WARD', wardId == null ? null : String(wardId), 'links'),
         queryFn: () => commercialGet<THospitalWardLink[]>(`/wards/${ownerScope!.ref}/links`),

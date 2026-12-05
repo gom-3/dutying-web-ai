@@ -153,8 +153,12 @@ function mount(path = '/workspace/HOSPITAL/h1/overview') {
     return {...render(element()), refreshRender: element};
 }
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+});
 beforeEach(() => {
+    vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', 'true');
     vi.clearAllMocks();
     mocks.context = {enabled: true, scopes: [scope]};
     mocks.post.mockResolvedValue({});
@@ -168,6 +172,44 @@ beforeEach(() => {
 });
 
 describe('ward management workspace', () => {
+    it('hides owner connection navigation by default while retaining ward billing', async () => {
+        vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', undefined);
+        mockWardBilling(wardEntitlement(), []);
+        mount('/workspace/WARD/11/usage');
+
+        expect(await screen.findByRole('heading', {level: 1, name: '이용·결제'})).toBeInTheDocument();
+        expect(screen.queryByRole('link', {name: '병원 연결'})).not.toBeInTheDocument();
+        expect(screen.getByRole('link', {name: '구독·결제'})).toHaveAttribute('href', '/workspace/WARD/11/billing');
+        expect(mocks.get.mock.calls.some(([path]) => ['/links', '/contract'].some((segment) => String(path).includes(segment)))).toBe(
+            false,
+        );
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
+    it('redirects a direct ward connection URL without requesting links or making decisions when opted out', async () => {
+        vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', undefined);
+        mocks.context = {enabled: true, configurationReady: false, scopes: []};
+
+        const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+
+        render(
+            <QueryClientProvider client={client}>
+                <MemoryRouter initialEntries={['/workspace/WARD/11/links']}>
+                    <Routes>
+                        <Route path="/workspace/*" element={<WorkspacePage />} />
+                        <Route path="/billing/:wardId/usage" element={<p>병동 이용 현황</p>} />
+                    </Routes>
+                    <Location />
+                </MemoryRouter>
+            </QueryClientProvider>,
+        );
+
+        expect(await screen.findByText('병동 이용 현황')).toBeInTheDocument();
+        expect(screen.getByLabelText('current route')).toHaveTextContent('/billing/11/usage');
+        expect(mocks.get).not.toHaveBeenCalled();
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
     it('opens the only accessible ward directly and keeps the add or join flow reachable', async () => {
         mockWardBilling(wardEntitlement(), []);
         mount('/workspace');
