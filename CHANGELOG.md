@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.69 - 2026-12-06
+
+- `@dutying/app` (patch): Publish the reviewed Plus trial signup layout: distinguish the staff capacity input, align monthly usage and pricing, place paid-conversion guidance with the price, and keep the terms action quiet.
+
 ## 1.3.68 - 2026-12-05
 
 - `@dutying/app` (patch): Remove plan and AI allowance badges from the sidebar while preserving the existing billing navigation.
