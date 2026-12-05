@@ -1,8 +1,11 @@
 import toast from 'react-hot-toast';
 import type * as ToastModule from 'react-hot-toast';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
+import type * as CommercialApi from '@/features/commercial/api';
+import type {Entitlement} from '@/features/commercial/api';
 import type * as ShiftEditorModule from '@/features/shift-editor';
 import {type TDutyDoc, useShiftEditorStore} from '@/features/shift-editor';
+import i18n from '@/i18n';
 import purpleWarnIcon from '@/shared/assets/images/purple-warn-icon.webp?inline';
 import {ko} from '@/shared/i18n/resources.generated';
 import * as growthAnalytics from '@/shared/util/growth-analytics';
@@ -12,6 +15,7 @@ import {AiAutofill} from '../index';
 
 const mocks = vi.hoisted(() => ({
     previousBlank: false,
+    entitlement: undefined as Entitlement | undefined,
     editorSourceError: false,
     calendarDocs: [] as TDutyDoc[],
     calendarProps: [] as Array<{
@@ -41,6 +45,11 @@ const mocks = vi.hoisted(() => ({
         divisionShiftNurses: [],
     },
     dutyDoc: null as TDutyDoc | null,
+}));
+
+vi.mock('@/features/commercial/api', async (original) => ({
+    ...(await original<typeof CommercialApi>()),
+    useWardEntitlement: () => ({data: mocks.entitlement}),
 }));
 
 vi.mock('react-hot-toast', async (importOriginal) => ({
@@ -298,6 +307,7 @@ describe('AiAutofill blank preview', () => {
     beforeEach(() => {
         vi.mocked(toast.error).mockClear();
         mocks.previousBlank = false;
+        mocks.entitlement = undefined;
         mocks.shift.days = [];
         mocks.shift.wardShiftTypes = [];
         mocks.editorSourceError = false;
@@ -325,6 +335,70 @@ describe('AiAutofill blank preview', () => {
         useSchedulePublishSuccessStore.getState().close();
         seedEditor();
     });
+
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(
+        'keeps parent generation free in %s with a stale Korean split zero balance',
+        async (language) => {
+            await i18n.changeLanguage(language);
+            mocks.entitlement = {
+                scope: {
+                    id: 'scope-1',
+                    scopeType: 'WARD',
+                    scopeRef: '1',
+                    customerId: 'fixture-customer',
+                    version: 0,
+                    cancelAtPeriodEnd: false,
+                },
+                billingScopeId: 'scope-1',
+                role: 'OWNER',
+                plan: 'FREE',
+                entitlementSource: 'FREE',
+                canManageBilling: true,
+                checkoutEnabled: true,
+                capacity: {used: 1, purchased: 20, overLimit: false},
+                adminSeats: {active: 1, reserved: 0, limit: 10},
+                allowedActions: ['FULL_GENERATE', 'PARTIAL_ADJUST'],
+                promotion: null,
+                separateAiAllowances: true,
+                policy: {
+                    plan: 'FREE',
+                    baseGross: 0,
+                    includedStaff: 20,
+                    extraStaffGross: 0,
+                    generate: 1,
+                    adjust: 3,
+                    adminSeats: 10,
+                    generatePackSize: 0,
+                    generatePackGross: 0,
+                    adjustPackSize: 0,
+                    adjustPackGross: 0,
+                    validityDays: 0,
+                    setupBase: 0,
+                    setupExtra: 0,
+                    features: {AI_CHAT_ADJUST: false},
+                },
+                usage: [
+                    {meter: 'FULL_GENERATE', granted: 1, used: 1, reserved: 0, remaining: 0, enforced: true, lots: []},
+                    {meter: 'PARTIAL_ADJUST', granted: 3, used: 3, reserved: 0, remaining: 0, enforced: true, lots: []},
+                ],
+            };
+            mocks.previousBlank = true;
+
+            const doc = makeDoc();
+
+            seedEditor({
+                ...doc,
+                rows: doc.rows.map((row) => ({...row, cells: row.cells.map(() => null)})),
+                fixedCells: {},
+                requestCells: {},
+            });
+            mocks.requestAiSchedule.mockImplementation(() => new Promise(() => {}));
+            render(<AiAutofill />);
+            await userEvent.click(screen.getByRole('button', {name: 'auto fill'}));
+            await userEvent.click(await screen.findByRole('button', {name: 'aiAdjust.preparation.continue'}));
+            await waitFor(() => expect(mocks.requestAiSchedule).toHaveBeenCalledOnce());
+        },
+    );
 
     it('keeps the conversation transport and rules when restoring a history snapshot', async () => {
         Object.assign(mocks.shift, {

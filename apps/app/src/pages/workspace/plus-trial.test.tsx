@@ -147,6 +147,28 @@ describe('card-backed free trial', () => {
         expect(mocks.post).not.toHaveBeenCalled();
     });
 
+    it('describes staff pricing at the input and requires fresh consent after capacity changes', async () => {
+        page();
+
+        const input = await screen.findByRole('spinbutton', {name: '편성할 총 인원'});
+
+        expect(input).toHaveAccessibleDescription('기본 20명 · 초과 1명당 월 ₩550');
+        expect(screen.getByText('매월 AI 채우기')).toBeInTheDocument();
+        expect(screen.getByText('30회')).toBeInTheDocument();
+
+        const button = await acceptTrial();
+
+        expect(button).toBeEnabled();
+        await userEvent.clear(input);
+        await userEvent.type(input, '30');
+        expect(screen.getByText('₩15,400')).toBeInTheDocument();
+        expect(screen.getByRole('checkbox')).not.toBeChecked();
+        expect(button).toBeDisabled();
+        expect(input).toHaveAccessibleDescription('기본 20명 · 초과 1명당 월 ₩550');
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(mocks.open).not.toHaveBeenCalled();
+    });
+
     it('calculates additional staff and binds registration to displayed price and terms', async () => {
         page();
 

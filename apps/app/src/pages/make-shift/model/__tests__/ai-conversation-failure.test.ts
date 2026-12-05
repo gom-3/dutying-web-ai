@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import i18n from '@/i18n';
-import {AiConversationInputError, aiConversationFailure} from '../ai-conversation-failure';
+import {AiConversationInputError, aiConversationFailure, withAiQuotaContext} from '../ai-conversation-failure';
 
 it.each(['AI_QUOTA_EXCEEDED', 'AI_QUOTA_EXHAUSTED'])('identifies only a commercial quota denial for upgrade: %s', (serverCode) => {
     expect(aiConversationFailure({serverCode, code: 409})).toMatchObject({blocked: true, commercialReason: 'quota', checkOutcome: false});
@@ -145,3 +145,17 @@ it.each(['ko', 'en', 'ja'])(
         expect(result.checkOutcome).toBe(false);
     },
 );
+
+it.each(['GENERATE', 'ADJUST'] as const)('classifies a split allowance denial by trusted %s request context', (operation) => {
+    const generic = aiConversationFailure({serverCode: 'AI_QUOTA_EXHAUSTED'});
+    const failure = withAiQuotaContext(generic, operation, true);
+    const key = operation === 'GENERATE' ? 'generationExhausted' : 'chatExhausted';
+
+    expect(failure.commercialReason).toBe(operation === 'GENERATE' ? 'generation-quota' : 'chat-quota');
+    expect(failure.message).toBe(i18n.t(`page.plusBilling.freeSeparate.${key}`));
+    expect(withAiQuotaContext(generic, operation, false)).toBe(generic);
+
+    const access = aiConversationFailure({serverCode: 'ACCESS_DENIED', code: 403});
+
+    expect(withAiQuotaContext(access, operation, true)).toBe(access);
+});

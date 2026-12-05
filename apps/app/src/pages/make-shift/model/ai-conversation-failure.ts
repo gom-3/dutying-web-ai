@@ -28,7 +28,7 @@ export type TAiConversationFailure = {
     reviewFixed?: boolean;
     blocked: boolean;
     /** Only commercial denials can offer an upgrade; traffic and access errors cannot. */
-    commercialReason?: 'quota' | 'chat-adjust';
+    commercialReason?: 'quota' | 'chat-adjust' | 'generation-quota' | 'chat-quota';
     /** A local input issue does not need an execution-history lookup. */
     checkOutcome?: boolean;
     /** Only a local guard before execute POST may offer a new action instead of receipt lookup. */
@@ -95,6 +95,25 @@ export function aiConversationFailure(error: unknown, fallback = i18n.t('aiAdjus
     const observation = source?.responseBody?.scheduleObservation;
 
     return observation ? {...failure, observation} : failure;
+}
+
+/** A trusted execution context distinguishes independent Free meters without parsing server prose. */
+export function withAiQuotaContext(
+    failure: TAiConversationFailure,
+    operationType: 'GENERATE' | 'ADJUST',
+    separateAiAllowances = false,
+): TAiConversationFailure {
+    if (!separateAiAllowances || failure.commercialReason !== 'quota') return failure;
+
+    return {
+        ...failure,
+        commercialReason: operationType === 'ADJUST' ? 'chat-quota' : 'generation-quota',
+        message: i18n.t(
+            operationType === 'ADJUST'
+                ? 'page.plusBilling.freeSeparate.chatExhausted'
+                : 'page.plusBilling.freeSeparate.generationExhausted',
+        ),
+    };
 }
 
 function conversationFailureMessage(error: unknown, fallback: string): TAiConversationFailure {

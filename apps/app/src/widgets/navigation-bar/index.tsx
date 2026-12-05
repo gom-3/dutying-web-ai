@@ -1,6 +1,6 @@
 import {cn} from '@dutying/utils/style';
 import {useEffect, useRef, useState} from 'react';
-import {Link} from 'react-router';
+import {Link, useLocation} from 'react-router';
 import {events, sendEvent} from '@/analytics';
 import {WardUsageSummary} from '@/features/commercial/entry';
 import {FoldIcon} from '@/shared/assets/svg';
@@ -18,6 +18,8 @@ type TNavigationBarProps = {
 
 const NavigationBar = ({compactMode = false}: TNavigationBarProps) => {
     const {t} = useTypedTranslation();
+    const {pathname} = useLocation();
+    const isScheduleEditor = pathname === ROUTE.MAKE || pathname.startsWith(`${ROUTE.MAKE}/`);
     const isFold = useNavigationBarFoldStore((s) => s.isFold);
     const setFold = useNavigationBarFoldStore((s) => s.setFold);
     const resetFold = useNavigationBarFoldStore((s) => s.reset);
@@ -61,7 +63,7 @@ const NavigationBar = ({compactMode = false}: TNavigationBarProps) => {
         <aside
             data-testid="navigation-bar"
             className={cn(
-                'sticky top-0 z-[997] h-dvh max-h-dvh shrink-0 overflow-hidden border-r border-gray-6 bg-white font-apple shadow-[8px_0_24px_rgba(36,36,40,0.04)] transition-[width] duration-300 ease-out',
+                'sticky top-0 z-[997] h-dvh max-h-dvh shrink-0 overflow-hidden bg-white font-apple transition-[width] duration-300 ease-out motion-reduce:transition-none',
                 isCollapsed ? NAV_WIDTH_COLLAPSED : NAV_WIDTH_EXPANDED,
             )}
             onPointerEnter={() => {
@@ -101,7 +103,7 @@ const NavigationBar = ({compactMode = false}: TNavigationBarProps) => {
                     <Link
                         to={ROUTE.HOME}
                         aria-label={t('page.navigationBar.home')}
-                        className="shrink-0 rounded-[8px] focus-visible:ring-2 focus-visible:ring-main-3 focus-visible:ring-offset-2 focus-visible:outline-none"
+                        className="shrink-0 rounded-[8px] focus-visible:bg-main-light focus-visible:brightness-75 focus-visible:outline-none"
                     >
                         {isCollapsed || stableCollapsedLayout ? (
                             <img
@@ -126,7 +128,7 @@ const NavigationBar = ({compactMode = false}: TNavigationBarProps) => {
                             aria-label={t(isFold ? 'page.navigationBar.expandAria' : 'page.navigationBar.foldAria')}
                             className={cn(
                                 'flex size-11 shrink-0 items-center justify-center rounded-[10px] text-gray-4 transition-colors hover:bg-gray-7 hover:text-sub-1',
-                                'focus-visible:ring-2 focus-visible:ring-main-3 focus-visible:ring-offset-2 focus-visible:outline-none',
+                                'focus-visible:bg-main-light focus-visible:text-main-1 focus-visible:outline-none',
                             )}
                             onClick={() => {
                                 setFold(!isFold, 'user');
@@ -140,7 +142,7 @@ const NavigationBar = ({compactMode = false}: TNavigationBarProps) => {
                     )}
                 </div>
 
-                {!isCollapsed ? <WardUsageSummary /> : null}
+                {!isCollapsed && !isScheduleEditor ? <WardUsageSummary /> : null}
                 <NavigationBarItemGroups
                     collapsed={isCollapsed}
                     stableCollapsedLayout={stableCollapsedLayout}

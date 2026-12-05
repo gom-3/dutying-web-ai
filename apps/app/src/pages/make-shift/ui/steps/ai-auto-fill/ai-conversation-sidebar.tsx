@@ -28,10 +28,11 @@ import {isScheduleFullyProtected} from '../../../model/ai-autofill-state';
 import {
     AiConversationInputError,
     aiConversationFailure,
+    withAiQuotaContext,
     isDraftRevisionConflict,
     type TAiConversationFailure,
 } from '../../../model/ai-conversation-failure';
-import {conversationOperationFailure as operationFailure, isRetryableAdjustmentOperation} from '../../../model/ai-execution-failure';
+import {conversationOperationFailure as readOperationFailure, isRetryableAdjustmentOperation} from '../../../model/ai-execution-failure';
 import {conversationDraftSignature as signature} from '../../../model/conversation-draft-signature';
 import {isExecutionFinished, readPendingExecution, isDefinitiveExecutionConflict} from '../../../model/conversation-pending-execution';
 import {
@@ -133,6 +134,9 @@ type TProps = {
     shift: TShift;
     adjustEnabled: boolean;
     chatAdjustmentAllowed?: boolean;
+    separateAiAllowances?: boolean;
+    generationQuotaExhausted?: boolean;
+    chatQuotaExhausted?: boolean;
     beforeTrialRegister?: TBeforeTrialRegistration;
     generationRequest: number;
     rebuildRequest: number;
@@ -263,6 +267,9 @@ export default function AiConversationSidebar({
     shift,
     adjustEnabled,
     chatAdjustmentAllowed: configuredChatAdjustmentAllowed = true,
+    separateAiAllowances: configuredSeparateAiAllowances = false,
+    generationQuotaExhausted: configuredGenerationQuotaExhausted = false,
+    chatQuotaExhausted: configuredChatQuotaExhausted = false,
     beforeTrialRegister,
     generationRequest,
     rebuildRequest,
@@ -278,8 +285,14 @@ export default function AiConversationSidebar({
     const conditionsEditor = useRef<TActiveConditionsHandle>(null);
     const {t} = useTypedTranslation();
     const billingLanguage = useKoreanBillingLanguage();
-    const chatAdjustmentAllowed = configuredChatAdjustmentAllowed || !billingLanguage;
-    const chatAdjustmentNotice = aiChatAdjustmentNotice((i18n.resolvedLanguage ?? i18n.language).startsWith('ko'));
+    const separateAiAllowances = configuredSeparateAiAllowances && billingLanguage;
+    const generationQuotaExhausted = configuredGenerationQuotaExhausted && separateAiAllowances && billingLanguage;
+    const chatQuotaExhausted = configuredChatQuotaExhausted && separateAiAllowances && billingLanguage;
+    const chatAdjustmentAllowed = (configuredChatAdjustmentAllowed && !chatQuotaExhausted) || !billingLanguage;
+    const chatAdjustmentNotice = aiChatAdjustmentNotice((i18n.resolvedLanguage ?? i18n.language).startsWith('ko'), chatQuotaExhausted);
+    const operationFailure = (operation: TConversationOperation) => readOperationFailure(operation, separateAiAllowances);
+    const [blockedAdjustmentIntent, setBlockedAdjustmentIntent] = useState(false);
+    const [blockedGenerationIntent, setBlockedGenerationIntent] = useState(false);
     const preparing = Boolean(preparation);
     const [awaitingAdjustment, setAwaitingAdjustment] = useState(false);
     const awaitingAdjustmentRef = useRef(false);
@@ -350,6 +363,9 @@ export default function AiConversationSidebar({
     const [conditionsContextInvalid, setConditionsContextInvalid] = useState(false);
     const [invalidatedConflictIds, setInvalidatedConflictIds] = useState<Set<string>>(() => new Set());
     const detailRef = useRef<TConversationDetail | null>(null);
+    const detailContextKeyRef = useRef<string | null>(null);
+    const settledOperationScope = useRef<string | null>(null);
+    const observedSettlements = useRef(new Set<string>());
     const [earlierConversations, setEarlierConversations] = useState<TConversation[]>([]);
     const [operationBusy, setBusy] = useState(false);
     const [conditionEditorBusy, setConditionEditorBusy] = useState(false);
@@ -474,6 +490,20 @@ export default function AiConversationSidebar({
         }
 
         detailRef.current = next;
+        detailContextKeyRef.current = pendingKey;
+
+        if (settledOperationScope.current !== pendingKey) {
+            settledOperationScope.current = pendingKey;
+            observedSettlements.current.clear();
+        }
+
+        const newlySettled = next.operations.filter(
+            (operation) => isExecutionFinished(operation) && !observedSettlements.current.has(operation.operationId),
+        );
+
+        for (const operation of newlySettled) observedSettlements.current.add(operation.operationId);
+
+        if (newlySettled.length > 0) window.dispatchEvent(new Event('dutying:commercial-usage-changed'));
 
         if (mounted.current) {
             setDetail(next);
@@ -659,7 +689,13 @@ export default function AiConversationSidebar({
             await refresh();
         },
     });
-    const run = async (action: () => Promise<void>, isExecution = false, nextActivity: TActivity = 'updating', propagateError = false) => {
+    const run = async (
+        action: () => Promise<void>,
+        isExecution = false,
+        nextActivity: TActivity = 'updating',
+        propagateError = false,
+        operationType?: 'GENERATE' | 'ADJUST',
+    ) => {
         if (busyRef.current || conditionEditorBusyRef.current) {
             if (propagateError) throw new AiConversationInputError('loading');
 
@@ -677,7 +713,12 @@ export default function AiConversationSidebar({
         } catch (e) {
             if (propagateError) throw e;
 
-            if (mounted.current) setError(aiConversationFailure(e));
+            if (mounted.current)
+                setError(
+                    operationType
+                        ? withAiQuotaContext(aiConversationFailure(e), operationType, separateAiAllowances)
+                        : aiConversationFailure(e),
+                );
         } finally {
             busyRef.current = false;
 
@@ -779,12 +820,31 @@ export default function AiConversationSidebar({
             if (!appliedLocally) throw cause;
         }
     };
-    const sendExecution = async (id: number, request: TConversationExecute) => {
-        if (request.operationType === 'ADJUST' && !chatAdjustmentAllowed)
-            throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+    const sendExecution = async (id: number, request: TConversationExecute, recovering = false) => {
+        const savedBeforeRequest = readPendingExecution(sessionStorage, pendingKey);
+        // Only the exact durable request for the currently loaded scoped conversation is recovery.
+        // A changed allowance or policy must not hide the receipt for an already submitted action.
+        const replaying =
+            recovering &&
+            detailContextKeyRef.current === pendingKey &&
+            detailRef.current?.conversation.conversationId === id &&
+            detailRef.current.conversation.year === year &&
+            detailRef.current.conversation.month === month &&
+            savedBeforeRequest?.conversationId === id &&
+            savedBeforeRequest.request.idempotencyKey === request.idempotencyKey &&
+            JSON.stringify(savedBeforeRequest.request) === JSON.stringify(request);
+
+        if (recovering && !replaying) throw new AiConversationInputError('staleRequest');
+
+        if (!replaying && request.operationType === 'ADJUST' && !chatAdjustmentAllowed)
+            throw Object.assign(new Error(chatAdjustmentNotice), {
+                serverCode: chatQuotaExhausted ? 'AI_QUOTA_EXHAUSTED' : 'AI_CHAT_ADJUST_NOT_ALLOWED',
+            });
+
+        if (!replaying && request.operationType === 'GENERATE' && generationQuotaExhausted)
+            throw Object.assign(new Error('Generation quota exhausted'), {serverCode: 'AI_QUOTA_EXHAUSTED'});
 
         const beforeRequest = detailRef.current;
-        const savedBeforeRequest = readPendingExecution(sessionStorage, pendingKey);
         const knownOperationIds =
             savedBeforeRequest?.conversationId === id &&
             savedBeforeRequest.request.idempotencyKey === request.idempotencyKey &&
@@ -860,183 +920,196 @@ export default function AiConversationSidebar({
     ) => {
         let retryReviewError: unknown;
 
-        await run(async () => {
-            if (operationType === 'ADJUST' && !chatAdjustmentAllowed)
-                throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+        await run(
+            async () => {
+                if (operationType === 'ADJUST' && !chatAdjustmentAllowed)
+                    throw Object.assign(new Error(chatAdjustmentNotice), {
+                        serverCode: chatQuotaExhausted ? 'AI_QUOTA_EXHAUSTED' : 'AI_CHAT_ADJUST_NOT_ALLOWED',
+                    });
 
-            if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) throw new Error(t('aiAdjust.allFixed'));
+                if (operationType === 'GENERATE' && generationQuotaExhausted)
+                    throw Object.assign(new Error('Generation quota exhausted'), {serverCode: 'AI_QUOTA_EXHAUSTED'});
 
-            if (selection || conflict?.result?.candidate || refreshBeforeExecution || retryAdjustment) await refresh();
+                if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) throw new Error(t('aiAdjust.allFixed'));
 
-            const current = await sync();
+                if (selection || conflict?.result?.candidate || refreshBeforeExecution || retryAdjustment) await refresh();
 
-            if (
-                retryAdjustment &&
-                (!isConversationSuggestionCurrent(current, retryAdjustment) ||
-                    current.conversation.currentVersionId !== retryAdjustment.sourceVersionId ||
-                    current.operations.some((operation) => operation.sequence > retryAdjustment.sequence))
-            )
-                throw new AiConversationInputError('staleRequest', 'ADJUST');
+                const current = await sync();
 
-            if (
-                selection &&
-                (!isConversationSuggestionCurrent(current, selection.op) || !isFailureSuggestionAvailable(selection.suggestion))
-            ) {
-                setSelectedSuggestion(undefined);
-                throw new AiConversationInputError('expiredSuggestion');
-            }
+                if (
+                    retryAdjustment &&
+                    (!isConversationSuggestionCurrent(current, retryAdjustment) ||
+                        current.conversation.currentVersionId !== retryAdjustment.sourceVersionId ||
+                        current.operations.some((operation) => operation.sequence > retryAdjustment.sequence))
+                )
+                    throw new AiConversationInputError('staleRequest', 'ADJUST');
 
-            if (
-                conflict?.result?.candidate &&
-                (!intentFirstEnabled ||
-                    conflict.baseRevision !== current.conversation.revision ||
-                    !canSelectAuthoringCandidate(conflict.result, current.conversation.currentVersionId))
-            )
-                throw new AiConversationInputError('expiredSuggestion');
+                if (
+                    selection &&
+                    (!isConversationSuggestionCurrent(current, selection.op) || !isFailureSuggestionAvailable(selection.suggestion))
+                ) {
+                    setSelectedSuggestion(undefined);
+                    throw new AiConversationInputError('expiredSuggestion');
+                }
 
-            const uiRevision = useShiftEditorStore.getState().draftRevision;
-            // Preserve the exact request on response loss; retry never creates a second action.
-            const saved = readPendingExecution(sessionStorage, pendingKey);
+                if (
+                    conflict?.result?.candidate &&
+                    (!intentFirstEnabled ||
+                        conflict.baseRevision !== current.conversation.revision ||
+                        !canSelectAuthoringCandidate(conflict.result, current.conversation.currentVersionId))
+                )
+                    throw new AiConversationInputError('expiredSuggestion');
 
-            if (saved) throw new AiConversationInputError('pendingExecution');
+                const uiRevision = useShiftEditorStore.getState().draftRevision;
+                // Preserve the exact request on response loss; retry never creates a second action.
+                const saved = readPendingExecution(sessionStorage, pendingKey);
 
-            const request: TConversationExecute = {
-                ...(ignoreTeamPreferences ? {ignoreTeamPreferences: true} : {}),
-                clientContext: {
-                    surfaceVersion: 'conversation-minimal-v1',
-                    entryChoice: operationType === 'GENERATE' ? 'regenerate' : 'modify',
-                    inputMode: 'request',
-                    ...(submittedText ? {typedText: submittedText} : {}),
-                },
-                ...(intentFirstEnabled ? {authoringContractVersion: INTENT_FIRST_CONTRACT} : {}),
-                monthlyRestRequirement: await loadMonthlyRestRequirement(wardId, teamId, shift, year, month),
-                expectedRevision: current.conversation.revision,
-                idempotencyKey: crypto.randomUUID(),
-                operationType,
-                ...(conflict?.result?.candidate
-                    ? {
-                          conflictReviewToken: conflict.result.candidate.token ?? undefined,
-                          conflictConfirmed: true,
-                          candidateDigest: conflict.result.candidate.candidateDigest,
-                          sourceOperationId: conflict.operationId,
-                          sourceVersionId: conflict.result.candidate.sourceVersionId,
-                      }
-                    : {}),
-                ...(!conflict?.result?.candidate && conflict?.result?.conflictReview
-                    ? {conflictReviewToken: conflict.result.conflictReview.token, conflictConfirmed: true}
-                    : {}),
-                ...(fillPolicy ? {fillPolicy, rebuildConfirmed: fillPolicy === 'REBUILD_UNLOCKED'} : {}),
-                ...(interpretationId ? {interpretationId} : {}),
-                ...(retryAdjustment ? {retryOperationId: retryAdjustment.operationId} : {}),
-                ...(() => {
-                    const turn = current.turns.find((entry) => entry.interpretationId === interpretationId);
+                if (saved) throw new AiConversationInputError('pendingExecution');
 
-                    if (!turn?.semanticPlan) return {};
+                const request: TConversationExecute = {
+                    ...(ignoreTeamPreferences ? {ignoreTeamPreferences: true} : {}),
+                    clientContext: {
+                        surfaceVersion: 'conversation-minimal-v1',
+                        entryChoice: operationType === 'GENERATE' ? 'regenerate' : 'modify',
+                        inputMode: 'request',
+                        ...(submittedText ? {typedText: submittedText} : {}),
+                    },
+                    ...(intentFirstEnabled ? {authoringContractVersion: INTENT_FIRST_CONTRACT} : {}),
+                    monthlyRestRequirement: await loadMonthlyRestRequirement(wardId, teamId, shift, year, month),
+                    expectedRevision: current.conversation.revision,
+                    idempotencyKey: crypto.randomUUID(),
+                    operationType,
+                    ...(conflict?.result?.candidate
+                        ? {
+                              conflictReviewToken: conflict.result.candidate.token ?? undefined,
+                              conflictConfirmed: true,
+                              candidateDigest: conflict.result.candidate.candidateDigest,
+                              sourceOperationId: conflict.operationId,
+                              sourceVersionId: conflict.result.candidate.sourceVersionId,
+                          }
+                        : {}),
+                    ...(!conflict?.result?.candidate && conflict?.result?.conflictReview
+                        ? {conflictReviewToken: conflict.result.conflictReview.token, conflictConfirmed: true}
+                        : {}),
+                    ...(fillPolicy ? {fillPolicy, rebuildConfirmed: fillPolicy === 'REBUILD_UNLOCKED'} : {}),
+                    ...(interpretationId ? {interpretationId} : {}),
+                    ...(retryAdjustment ? {retryOperationId: retryAdjustment.operationId} : {}),
+                    ...(() => {
+                        const turn = current.turns.find((entry) => entry.interpretationId === interpretationId);
+
+                        if (!turn?.semanticPlan) return {};
+
+                        if (
+                            !retryAdjustment &&
+                            !conflict?.result?.candidate &&
+                            (!isSemanticExecutionCurrent(current, turn, localDirty) ||
+                                (turn.type !== 'SEMANTIC_PLAN_CONFIRMED' && !intentFirstEnabled))
+                        )
+                            throw new Error(t('aiAdjust.stale'));
+
+                        return {
+                            planHash: turn.semanticPlan.planHash,
+                            sourceVersionId: turn.semanticPlan.sourceVersionId,
+                            ...(intentFirstEnabled && turn.semanticPlan.interactionId
+                                ? {interactionId: turn.semanticPlan.interactionId}
+                                : {}),
+                        };
+                    })(),
+                    ...(selection
+                        ? {
+                              failureSourceOperationId: selection.op.operationId,
+                              failureSuggestionId: selection.suggestion.suggestionId,
+                              failureSuggestionDigest: selection.suggestion.inputDigest,
+                              suggestionConfirmed: true,
+                          }
+                        : {}),
+                };
+                // Only an unsent plain empty-cell fill can restart as a new generation.
+                // Rebuild, interpreted requests, failure suggestions and consent keep their review path.
+                const canRetryGeneration =
+                    operationType === 'GENERATE' &&
+                    (fillPolicy === undefined || fillPolicy === 'EMPTY_ONLY') &&
+                    !interpretationId &&
+                    !selection &&
+                    !conflict;
+
+                if (request.authoringContractVersion === INTENT_FIRST_CONTRACT) {
+                    const latest = detailRef.current;
+                    const draft = dto();
+
+                    if (
+                        !latest ||
+                        latest.conversation.conversationId !== current.conversation.conversationId ||
+                        latest.conversation.revision !== current.conversation.revision ||
+                        latest.contextHash !== current.contextHash ||
+                        latest.conversation.currentVersionId !== current.conversation.currentVersionId ||
+                        latest.conversation.latestInterpretationId !== current.conversation.latestInterpretationId ||
+                        useShiftEditorStore.getState().draftRevision !== uiRevision ||
+                        signature({...draft, carryOverCells: draft.carryOverCells ?? []}) !== signature(current.draft)
+                    )
+                        throw new AiConversationInputError('staleRequest', operationType, canRetryGeneration);
+
+                    const selectedPlan = latest.turns.find((turn) => turn.interpretationId === interpretationId && turn.semanticPlan);
 
                     if (
                         !retryAdjustment &&
                         !conflict?.result?.candidate &&
-                        (!isSemanticExecutionCurrent(current, turn, localDirty) ||
-                            (turn.type !== 'SEMANTIC_PLAN_CONFIRMED' && !intentFirstEnabled))
+                        selectedPlan &&
+                        !isSemanticExecutionCurrent(latest, selectedPlan, false)
                     )
-                        throw new Error(t('aiAdjust.stale'));
+                        throw new AiConversationInputError('staleRequest', operationType, canRetryGeneration);
 
-                    return {
-                        planHash: turn.semanticPlan.planHash,
-                        sourceVersionId: turn.semanticPlan.sourceVersionId,
-                        ...(intentFirstEnabled && turn.semanticPlan.interactionId ? {interactionId: turn.semanticPlan.interactionId} : {}),
-                    };
-                })(),
-                ...(selection
-                    ? {
-                          failureSourceOperationId: selection.op.operationId,
-                          failureSuggestionId: selection.suggestion.suggestionId,
-                          failureSuggestionDigest: selection.suggestion.inputDigest,
-                          suggestionConfirmed: true,
-                      }
-                    : {}),
-            };
-            // Only an unsent plain empty-cell fill can restart as a new generation.
-            // Rebuild, interpreted requests, failure suggestions and consent keep their review path.
-            const canRetryGeneration =
-                operationType === 'GENERATE' &&
-                (fillPolicy === undefined || fillPolicy === 'EMPTY_ONLY') &&
-                !interpretationId &&
-                !selection &&
-                !conflict;
+                    if (conflict?.result?.candidate && !canSelectAuthoringCandidate(conflict.result, latest.conversation.currentVersionId))
+                        throw new AiConversationInputError('expiredSuggestion');
+                }
 
-            if (request.authoringContractVersion === INTENT_FIRST_CONTRACT) {
-                const latest = detailRef.current;
-                const draft = dto();
+                if (autofillFlow?.status === 'running') {
+                    onAutofillExecution?.(autofillFlow.id, {
+                        conversationId: current.conversation.conversationId,
+                        afterSequence: Math.max(0, ...current.operations.map((operation) => operation.sequence)),
+                        operationType,
+                        baseRevision: request.expectedRevision,
+                        interpretationId: request.interpretationId ?? null,
+                    });
+                }
 
-                if (
-                    !latest ||
-                    latest.conversation.conversationId !== current.conversation.conversationId ||
-                    latest.conversation.revision !== current.conversation.revision ||
-                    latest.contextHash !== current.contextHash ||
-                    latest.conversation.currentVersionId !== current.conversation.currentVersionId ||
-                    latest.conversation.latestInterpretationId !== current.conversation.latestInterpretationId ||
-                    useShiftEditorStore.getState().draftRevision !== uiRevision ||
-                    signature({...draft, carryOverCells: draft.carryOverCells ?? []}) !== signature(current.draft)
-                )
-                    throw new AiConversationInputError('staleRequest', operationType, canRetryGeneration);
+                sessionStorage.setItem(
+                    pendingKey,
+                    JSON.stringify({
+                        conversationId: current.conversation.conversationId,
+                        request,
+                        uiRevision,
+                        operationIdsBeforeRequest: current.operations.map((operation) => operation.operationId),
+                    }),
+                );
 
-                const selectedPlan = latest.turns.find((turn) => turn.interpretationId === interpretationId && turn.semanticPlan);
+                let operation: TConversationOperation;
 
-                if (
-                    !retryAdjustment &&
-                    !conflict?.result?.candidate &&
-                    selectedPlan &&
-                    !isSemanticExecutionCurrent(latest, selectedPlan, false)
-                )
-                    throw new AiConversationInputError('staleRequest', operationType, canRetryGeneration);
+                try {
+                    operation = await sendExecution(current.conversation.conversationId, request);
+                } catch (cause) {
+                    if (!retryAdjustment || (cause as {serverCode?: string}).serverCode !== 'SCHEDULE_RETRY_INPUT_CHANGED') throw cause;
 
-                if (conflict?.result?.candidate && !canSelectAuthoringCandidate(conflict.result, latest.conversation.currentVersionId))
-                    throw new AiConversationInputError('expiredSuggestion');
-            }
+                    retryReviewError = cause;
 
-            if (autofillFlow?.status === 'running') {
-                onAutofillExecution?.(autofillFlow.id, {
-                    conversationId: current.conversation.conversationId,
-                    afterSequence: Math.max(0, ...current.operations.map((operation) => operation.sequence)),
-                    operationType,
-                    baseRevision: request.expectedRevision,
-                    interpretationId: request.interpretationId ?? null,
-                });
-            }
+                    return;
+                }
 
-            sessionStorage.setItem(
-                pendingKey,
-                JSON.stringify({
-                    conversationId: current.conversation.conversationId,
-                    request,
-                    uiRevision,
-                    operationIdsBeforeRequest: current.operations.map((operation) => operation.operationId),
-                }),
-            );
+                if (isExecutionFinished(operation)) sessionStorage.removeItem(pendingKey);
 
-            let operation: TConversationOperation;
+                if (selection) setSelectedSuggestion(undefined);
 
-            try {
-                operation = await sendExecution(current.conversation.conversationId, request);
-            } catch (cause) {
-                if (!retryAdjustment || (cause as {serverCode?: string}).serverCode !== 'SCHEDULE_RETRY_INPUT_CHANGED') throw cause;
+                await applyCompleted(operation, uiRevision, request.candidateDigest);
 
-                retryReviewError = cause;
+                if (submittedText) setText((value) => (value.trim() === submittedText ? '' : value));
 
-                return;
-            }
-
-            if (isExecutionFinished(operation)) sessionStorage.removeItem(pendingKey);
-
-            if (selection) setSelectedSuggestion(undefined);
-
-            await applyCompleted(operation, uiRevision, request.candidateDigest);
-
-            if (submittedText) setText((value) => (value.trim() === submittedText ? '' : value));
-
-            window.dispatchEvent(new Event('dutying:commercial-usage-changed'));
-        }, true);
+                window.dispatchEvent(new Event('dutying:commercial-usage-changed'));
+            },
+            true,
+            'updating',
+            false,
+            operationType,
+        );
 
         if (retryReviewError) throw retryReviewError;
     };
@@ -1366,7 +1439,23 @@ export default function AiConversationSidebar({
                     return;
                 }
 
-                const operation = await sendExecution(saved.conversationId, saved.request);
+                let operation: TConversationOperation | undefined;
+
+                // A lost initial detail response must not strand the durable request after reload.
+                // Read through the current ward/team API before restoring its trusted replay context.
+                if (detailContextKeyRef.current !== pendingKey || detailRef.current?.conversation.conversationId !== saved.conversationId) {
+                    const recoveredDetail = await api.detail(saved.conversationId);
+                    if (
+                        recoveredDetail.conversation.conversationId !== saved.conversationId ||
+                        recoveredDetail.conversation.year !== year ||
+                        recoveredDetail.conversation.month !== month
+                    )
+                        throw new AiConversationInputError('staleRequest');
+                    install(recoveredDetail);
+                    operation = recoveredDetail.operations.find((entry) => entry.operationId === saved.operationId);
+                }
+                if (!operation || !isExecutionFinished(operation))
+                    operation = await sendExecution(saved.conversationId, saved.request, true);
 
                 // After reload, show the recovered result without automatically replacing local edits.
                 if (isExecutionFinished(operation)) sessionStorage.removeItem(pendingKey);
@@ -1937,6 +2026,8 @@ export default function AiConversationSidebar({
         sidebarOpen.current = open;
 
         if (!open) {
+            setBlockedAdjustmentIntent(false);
+            setBlockedGenerationIntent(false);
             previewRequest.current += 1;
             setPreview(null);
         }
@@ -2328,6 +2419,8 @@ export default function AiConversationSidebar({
             );
         });
     const conversationLoadFailure = Boolean(error && !detail && !readPendingExecution(sessionStorage, pendingKey));
+    // Loading a conversation does not establish a rejected AI request or an exhausted allowance.
+    const commercialErrorReason = detail ? error?.commercialReason : undefined;
     const active = detail?.turns.find((turn) => turn.interpretationId === detail.conversation.latestInterpretationId);
     const conversationState = detail?.conversationState;
     const pendingQuestion = conversationState?.pendingQuestion?.question.trim();
@@ -2541,8 +2634,38 @@ export default function AiConversationSidebar({
     const showInitialGeneration = showNextActions && !showScheduleChoice && !attachNextActions && !hasGeneratedAssignments;
     const showEntryQuestion = showScheduleChoice || (showNextActions && !attachNextActions && !hasConversationMessages);
     const entryQuestion = t(showScheduleChoice ? 'aiConversationSidebar.entry.question' : 'aiAdjust.chat.welcome');
+    const showChatAdjustmentUpgrade = Boolean(
+        detail &&
+            (blockedAdjustmentIntent || entryChoice === 'modify') &&
+            !chatAdjustmentAllowed &&
+            !chatInputAllowed &&
+            !preparing &&
+            !loading &&
+            !busy &&
+            !running &&
+            !awaitingAdjustment &&
+            !failureNeedsAction &&
+            !historicalRecovery &&
+            !error,
+    );
+    const showGenerationQuotaUpgrade = Boolean(
+        detail &&
+            blockedGenerationIntent &&
+            generationQuotaExhausted &&
+            !preparing &&
+            !loading &&
+            !busy &&
+            !running &&
+            !awaitingAdjustment &&
+            !failureNeedsAction &&
+            !historicalRecovery &&
+            !error,
+    );
     const chooseNextAction = (choice: TConversationEntryChoice, requestedText?: string) => {
         if (!detail || busy || running || awaitingAdjustment || preparing) return;
+
+        setBlockedAdjustmentIntent(false);
+        setBlockedGenerationIntent(false);
 
         if (choice === 'edit') {
             setEntryChoice(null);
@@ -2553,7 +2676,19 @@ export default function AiConversationSidebar({
 
         if (isAutofillBlocked) return;
 
-        if (choice === 'modify' && (!adjustEnabled || !chatAdjustmentAllowed)) return;
+        if (choice === 'regenerate' && generationQuotaExhausted) {
+            setBlockedGenerationIntent(true);
+
+            return;
+        }
+
+        if (choice === 'modify' && !adjustEnabled) return;
+
+        if (choice === 'modify' && !chatAdjustmentAllowed) {
+            setBlockedAdjustmentIntent(true);
+
+            return;
+        }
 
         const regenerateWithCurrentConditions = choice === 'regenerate' && showScheduleChoice;
 
@@ -3192,9 +3327,7 @@ export default function AiConversationSidebar({
                                                                         attached
                                                                         generationCompleted={isResultApplied(event.operation)}
                                                                         disabled={busy || running}
-                                                                        modifyDisabled={
-                                                                            !adjustEnabled || !chatAdjustmentAllowed || isAutofillBlocked
-                                                                        }
+                                                                        modifyDisabled={!adjustEnabled || isAutofillBlocked}
                                                                         onChoose={chooseNextAction}
                                                                     />
                                                                 ) : undefined
@@ -3667,19 +3800,29 @@ export default function AiConversationSidebar({
                                 />
                             </AssistantMessage>
                         )}
-                        {error?.commercialReason ? (
+                        {commercialErrorReason ? (
                             <AiUpgradeNotice
                                 wardId={wardId}
-                                reason={error.commercialReason}
+                                reason={commercialErrorReason}
                                 beforeRegister={beforeTrialRegister}
                                 onEditManually={onClose}
-                                fallback={<AiFailureMessage observation={error.observation} message={error.message} title={error.title} />}
+                                fallback={
+                                    <AiFailureMessage
+                                        observation={error?.observation}
+                                        message={error?.message ?? ''}
+                                        title={error?.title}
+                                    />
+                                }
                             />
                         ) : (
                             error && (
                                 <AiFailureMessage
                                     observation={error.observation}
-                                    message={conversationLoadFailure && error.message === t('aiAdjust.failed') ? '' : error.message}
+                                    message={
+                                        conversationLoadFailure && (error.commercialReason || error.message === t('aiAdjust.failed'))
+                                            ? ''
+                                            : error.message
+                                    }
                                     title={conversationLoadFailure ? t('aiConversationSidebar.conversationLoadFailed') : error.title}
                                 >
                                     {conflictedDraft.current?.base.conversation.conversationId === detail?.conversation.conversationId &&
@@ -3753,7 +3896,7 @@ export default function AiConversationSidebar({
                                             </button>
                                         </div>
                                     )}
-                                    {!error.blocked && error.checkOutcome !== false && (
+                                    {(conversationLoadFailure || (!error.blocked && error.checkOutcome !== false)) && (
                                         <button
                                             type="button"
                                             className={recoveryButtonClass}
@@ -3824,7 +3967,7 @@ export default function AiConversationSidebar({
                                 hideIntro
                                 inComposer
                                 offerScheduleChoices={showScheduleChoice}
-                                modifyDisabled={!adjustEnabled || !chatAdjustmentAllowed}
+                                modifyDisabled={!adjustEnabled}
                                 disabled={isAutofillBlocked || Boolean(text.trim())}
                                 onChoose={chooseNextAction}
                             />
@@ -3855,10 +3998,10 @@ export default function AiConversationSidebar({
                                 {t('aiConversationSidebar.openSavedBranch')}
                             </button>
                         )}
-                        {!chatAdjustmentAllowed && !preparing && !chatInputAllowed && !error?.commercialReason && (
+                        {showChatAdjustmentUpgrade && (
                             <AiUpgradeNotice
                                 wardId={wardId}
-                                reason="chat-adjust"
+                                reason={chatQuotaExhausted ? 'chat-quota' : 'chat-adjust'}
                                 beforeRegister={beforeTrialRegister}
                                 onEditManually={onClose}
                                 fallback={
@@ -3869,6 +4012,15 @@ export default function AiConversationSidebar({
                                         </a>
                                     </div>
                                 }
+                            />
+                        )}
+                        {showGenerationQuotaUpgrade && (
+                            <AiUpgradeNotice
+                                wardId={wardId}
+                                reason="generation-quota"
+                                beforeRegister={beforeTrialRegister}
+                                onEditManually={onEditSchedule ?? onClose}
+                                fallback={<p role="note">{i18n.t('page.plusBilling.freeSeparate.generationExhausted')}</p>}
                             />
                         )}
                         <div

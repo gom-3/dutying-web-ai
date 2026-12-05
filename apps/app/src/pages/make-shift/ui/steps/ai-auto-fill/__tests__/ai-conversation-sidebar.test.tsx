@@ -427,7 +427,8 @@ describe('persistent schedule sidebar', () => {
     it('restores the current chat draft when switching from Korean billing to a free language', async () => {
         current.operations = [];
         renderSidebar({chatAdjustmentAllowed: false});
-        expect(await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.modify')})).toBeDisabled();
+        expect(await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.modify')})).toBeEnabled();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
         await act(async () => void (await i18n.changeLanguage('en')));
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.entry.modify')}));
 
@@ -438,7 +439,7 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.execute).not.toHaveBeenCalled();
     });
 
-    it('blocks chat adjustment entry while keeping automatic generation available', async () => {
+    it('offers an upgrade only after choosing restricted adjustment without interpreting or executing it', async () => {
         current.operations = [];
 
         const prepare = vi.fn();
@@ -447,13 +448,17 @@ describe('persistent schedule sidebar', () => {
 
         const modify = await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.modify')});
 
-        expect(modify).toBeDisabled();
+        expect(modify).toBeEnabled();
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-        expect(screen.getByRole('note')).toHaveTextContent('현재 요금제에서는 채팅으로 AI 조절을 사용할 수 없어요.');
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
         await userEvent.click(modify);
-        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.entry.regenerate')}));
+        expect(await screen.findByRole('note')).toHaveTextContent('현재 요금제에서는 채팅으로 AI 조절을 사용할 수 없어요.');
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
         expect(mocks.interpret).not.toHaveBeenCalled();
-        expect(mocks.execute).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({operationType: 'ADJUST'}));
+        expect(mocks.execute).not.toHaveBeenCalled();
+        expect(prepare).not.toHaveBeenCalled();
+        // Declining the upgrade must leave the separate generation choice usable.
+        expect(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.entry.regenerate')})).toBeEnabled();
     });
 
     it('hides an unsent adjustment when an administrator disables chat access', async () => {
@@ -476,9 +481,102 @@ describe('persistent schedule sidebar', () => {
         current.operations = [];
         useShiftEditorStore.getState().setDoc({...doc, rows: [{...doc.rows[0], cells: [null]}]});
         renderSidebar({chatAdjustmentAllowed: false, onPrepareGeneration: prepare});
-        await userEvent.click(await screen.findByRole('button', {name: i18n.t('aiAdjust.chat.regenerate')}));
+
+        const generate = await screen.findByRole('button', {name: i18n.t('aiAdjust.chat.regenerate')});
+
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        await userEvent.click(generate);
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
         expect(prepare).toHaveBeenCalledOnce();
         expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it('does not promote Plus while initial generation is loading or ready', async () => {
+        let resolveList!: (value: TConversationDetail['conversation'][]) => void;
+
+        current.operations = [];
+
+        const doc = useShiftEditorStore.getState().doc;
+
+        useShiftEditorStore.getState().setDoc({...doc, rows: [{...doc.rows[0], cells: [null]}]});
+        mocks.list.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveList = resolve;
+                }),
+        );
+        renderSidebar({chatAdjustmentAllowed: false});
+        expect(await screen.findByText(i18n.t('aiConversationSidebar.loadingConversation'))).toBeVisible();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        await act(async () => resolveList([current.conversation]));
+        expect(await screen.findByRole('button', {name: i18n.t('aiAdjust.chat.regenerate')})).toBeEnabled();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it.each(['list', 'create', 'detail'] as const)('keeps %s boot failures retryable without a Free chat upsell', async (stage) => {
+        current.operations = [];
+
+        if (stage === 'create') mocks.list.mockResolvedValueOnce([]);
+
+        mocks[stage].mockRejectedValueOnce(new Error('offline'));
+        renderSidebar({chatAdjustmentAllowed: false});
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('aiConversationSidebar.conversationLoadFailed'));
+        expect(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.reloadConversation')})).toBeEnabled();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        expect(screen.queryByText('3개월 무료로 계속하기')).not.toBeInTheDocument();
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it('does not treat an allowance code from boot loading as a confirmed generation rejection', async () => {
+        mocks.list.mockRejectedValueOnce({code: 403, serverCode: 'AI_QUOTA_EXHAUSTED'});
+        renderSidebar({chatAdjustmentAllowed: false});
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('aiConversationSidebar.conversationLoadFailed'));
+        expect(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.reloadConversation')})).toBeEnabled();
+        expect(screen.queryByText(i18n.t('aiAdjust.failure.quota'))).not.toBeInTheDocument();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it('preserves a confirmed generation quota denial when chat adjustment is restricted', async () => {
+        current.operations = [];
+        mocks.execute.mockRejectedValueOnce({code: 409, serverCode: 'AI_QUOTA_EXHAUSTED'});
+        renderSidebar({chatAdjustmentAllowed: false, generationRequest: 1});
+
+        const alert = await screen.findByRole('alert');
+
+        for (const line of i18n.t('aiAdjust.failure.quota').split('\n')) expect(alert).toHaveTextContent(line);
+
+        expect(screen.queryByText(i18n.t('aiConversationSidebar.conversationLoadFailed'))).not.toBeInTheDocument();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        expect(mocks.execute).toHaveBeenCalledOnce();
+        expect(mocks.execute.mock.calls[0]?.[1]).toMatchObject({operationType: 'GENERATE'});
+        expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
+    });
+
+    it('keeps a generic request failure visible instead of replacing it with a plan upgrade', async () => {
+        current.operations = [];
+        mocks.interpret.mockRejectedValueOnce({code: 502});
+
+        const view = renderSidebar();
+
+        await selectScheduleChanges();
+        await userEvent.type(await screen.findByRole('textbox'), '휴무를 고르게 맞춰줘');
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
+
+        const alert = await screen.findByRole('alert');
+        const message = i18n.t('aiAdjust.failed').replace(/\s/g, '');
+
+        expect(alert.textContent?.replace(/\s/g, '')).toContain(message);
+        view.rerender(sidebarElement({chatAdjustmentAllowed: false}));
+        expect(screen.getByRole('alert').textContent?.replace(/\s/g, '')).toContain(message);
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        expect(mocks.interpret).toHaveBeenCalledOnce();
         expect(mocks.execute).not.toHaveBeenCalled();
     });
 
@@ -5359,8 +5457,17 @@ describe('intent-first sidebar integration', () => {
         enable();
         installPlan();
         renderSidebar({chatAdjustmentAllowed: false});
-        await screen.findByRole('note');
+
+        const apply = await screen.findByRole('button', {name: i18n.t('aiAutofillUi.semanticReview.adjustWithTheseConditions')});
+
+        expect(screen.getByText(i18n.t('aiAutofillUi.semanticReview.shallWeAdjustItThisWay'))).toBeVisible();
+        expect(apply).toBeDisabled();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        await userEvent.click(apply);
         expect(mocks.execute).not.toHaveBeenCalled();
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.confirmPlan).not.toHaveBeenCalled();
+        expect(mocks.sync).not.toHaveBeenCalled();
     });
 
     it('executes standard generation without chat adjustment access', async () => {
@@ -6356,4 +6463,158 @@ describe('intent-first sidebar integration', () => {
         });
         expect(mocks.interpret).not.toHaveBeenCalled();
     });
+});
+
+describe('independent Free generation and chat allowances', () => {
+    const split = {separateAiAllowances: true, generationQuotaExhausted: false, chatQuotaExhausted: false};
+
+    it('keeps chat entry available after generation is exhausted', async () => {
+        current.operations = [];
+        renderSidebar({...split, generationQuotaExhausted: true});
+        await selectScheduleChanges();
+        expect(await screen.findByRole('textbox')).toBeEnabled();
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it('explains only generation exhaustion after selecting generation', async () => {
+        current.operations = [];
+
+        const prepare = vi.fn();
+
+        renderSidebar({...split, generationQuotaExhausted: true, onPrepareGeneration: prepare});
+        await userEvent.click(await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.regenerate')}));
+        expect(await screen.findByRole('note')).toHaveTextContent(i18n.t('page.plusBilling.freeSeparate.generationExhausted'));
+        expect(mocks.execute).not.toHaveBeenCalled();
+        expect(prepare).not.toHaveBeenCalled();
+        expect(mocks.interpret).not.toHaveBeenCalled();
+    });
+
+    it('explains only chat exhaustion and keeps the independent generation preparation available', async () => {
+        current.operations = [];
+
+        const prepare = vi.fn();
+
+        renderSidebar({...split, chatQuotaExhausted: true, chatAdjustmentAllowed: false, onPrepareGeneration: prepare});
+        await selectScheduleChanges();
+        expect(await screen.findByRole('note')).toHaveTextContent(i18n.t('page.plusBilling.freeSeparate.chatExhausted'));
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.entry.regenerate')}));
+        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+        expect(mocks.execute.mock.calls[0]![1].operationType).toBe('GENERATE');
+    });
+
+    it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('ignores stale Korean split exhaustion for %s generation', async (language) => {
+        current.operations = [];
+        await i18n.changeLanguage(language);
+
+        const prepare = vi.fn();
+
+        renderSidebar({
+            ...split,
+            generationQuotaExhausted: true,
+            chatQuotaExhausted: true,
+            chatAdjustmentAllowed: false,
+            onPrepareGeneration: prepare,
+        });
+        await userEvent.click(await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.regenerate')}));
+        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+        expect(mocks.execute.mock.calls[0]![1].operationType).toBe('GENERATE');
+        expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+
+    it('replays the exact submitted request after quota, policy and source change without charging a new key', async () => {
+        mocks.execute.mockRejectedValueOnce(new Error('Network error'));
+
+        const view = renderSidebar({...split, generationRequest: 1});
+
+        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+
+        const original = mocks.execute.mock.calls[0]!;
+
+        current = {...current, draft: {...current.draft, versionId: 'changed-after-submit'}};
+        view.rerender(
+            sidebarElement({
+                ...split,
+                generationQuotaExhausted: true,
+                chatQuotaExhausted: true,
+                chatAdjustmentAllowed: false,
+                generationRequest: 1,
+            }),
+        );
+        await userEvent.click(await screen.findByRole('button', {name: '계산 결과 다시 확인하기'}));
+        await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(2));
+        expect(mocks.execute.mock.calls[1]).toEqual(original);
+    });
+
+    it('does not replay a saved request for another conversation', async () => {
+        mocks.execute.mockRejectedValueOnce(new Error('Network error'));
+
+        const view = renderSidebar({...split, generationRequest: 1});
+
+        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+
+        const key = Object.keys(sessionStorage).find((key) => key.startsWith('dutying.conversation:'))!;
+        const saved = JSON.parse(sessionStorage.getItem(key)!);
+
+        sessionStorage.setItem(key, JSON.stringify({...saved, conversationId: 99}));
+        view.rerender(sidebarElement({...split, generationQuotaExhausted: true, generationRequest: 1}));
+        await userEvent.click(await screen.findByRole('button', {name: '계산 결과 다시 확인하기'}));
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('근무표나 조건이 바뀌었어요.'));
+        expect(mocks.execute).toHaveBeenCalledOnce();
+    });
+
+    it('does not use another ward pending record to bypass a fresh exhausted generation', async () => {
+        mocks.execute.mockRejectedValueOnce(new Error('Network error'));
+
+        const view = renderSidebar({...split, generationRequest: 1});
+
+        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+
+        const original = mocks.execute.mock.calls[0]!;
+
+        view.unmount();
+        renderSidebar({...split, wardId: 99, generationQuotaExhausted: true, generationRequest: 1});
+        await waitFor(() =>
+            expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('page.plusBilling.freeSeparate.generationExhausted')),
+        );
+        expect(mocks.execute.mock.calls).toEqual([original]);
+    });
+});
+
+it('recovers the saved same-key operation after a transient initial detail failure despite exhausted allowance', async () => {
+    mocks.execute.mockRejectedValueOnce(new Error('Network error'));
+    const initial = renderSidebar({separateAiAllowances: true, generationRequest: 1});
+    await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+    const originalRequest = mocks.execute.mock.calls[0]!;
+    initial.unmount();
+    mocks.detail.mockRejectedValueOnce(new Error('Temporary lookup failure'));
+    renderSidebar({separateAiAllowances: true, generationQuotaExhausted: true, chatQuotaExhausted: true, chatAdjustmentAllowed: false});
+    await screen.findByRole('alert');
+    await userEvent.click(await screen.findByRole('button', {name: '계산 결과 다시 확인하기'}));
+    await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(2));
+    expect(mocks.execute.mock.calls[1]).toEqual(originalRequest);
+});
+
+it('refreshes a refunded allowance when a background operation settles without replaying AI', async () => {
+    current.operations = [{...operation, executionStatus: 'RUNNING', applyStatus: 'PENDING', resultVersionId: null}];
+    const changed = vi.fn();
+
+    window.addEventListener('dutying:commercial-usage-changed', changed);
+
+    try {
+        renderSidebar({separateAiAllowances: true});
+        await waitFor(() => expect(mocks.detail).toHaveBeenCalled());
+        expect(changed).not.toHaveBeenCalled();
+        current = {
+            ...current,
+            operations: [
+                {...current.operations[0]!, executionStatus: 'FAILED', applyStatus: 'NOT_APPLIED', failureReason: 'MODEL_CALL_FAILED'},
+            ],
+        };
+        await waitFor(() => expect(changed).toHaveBeenCalledOnce(), {timeout: 5000});
+        expect(mocks.execute).not.toHaveBeenCalled();
+    } finally {
+        window.removeEventListener('dutying:commercial-usage-changed', changed);
+    }
 });

@@ -8,12 +8,15 @@ import {act, render, screen, userEvent, waitFor} from '@/shared/util/test-utils'
 import NavigationBar from '..';
 import {useNavigationBarFoldStore} from '../navigation-bar-fold-store';
 
-const commercialMocks = vi.hoisted(() => ({data: undefined as CommercialApi.AccessContext | undefined}));
+const commercialMocks = vi.hoisted(() => ({
+    data: undefined as CommercialApi.AccessContext | undefined,
+    entitlement: undefined as CommercialApi.Entitlement | undefined,
+}));
 
 vi.mock('@/features/commercial/api', async (original) => ({
     ...(await original<typeof CommercialApi>()),
     useCommercialContext: () => ({data: commercialMocks.data}),
-    useWardEntitlement: () => ({data: undefined}),
+    useWardEntitlement: () => ({data: commercialMocks.entitlement}),
 }));
 
 const mockUseTotalPendingRequestCount = vi.fn(() => 0);
@@ -59,11 +62,77 @@ vi.mock('@/features/request-shift/model/use-total-pending-request-count', () => 
 describe('NavigationBar', () => {
     beforeEach(() => {
         commercialMocks.data = undefined;
+        commercialMocks.entitlement = undefined;
         mockUseTotalPendingRequestCount.mockReset();
         mockUseTotalPendingRequestCount.mockReturnValue(0);
         mockUseEditWard.mockClear();
         useNavigationBarFoldStore.getState().reset();
     });
+
+    it.each(['/make?year=2027&month=1&step=4', '/make/', '/billing/557/subscription'])(
+        'keeps the allowance out of the editor while retaining usage access on other pages: %s',
+        (path) => {
+            const previousWardId = useAuthStore.getState().wardId;
+
+            useAuthStore.setState({wardId: 557});
+            commercialMocks.entitlement = {
+                scope: {
+                    id: 'ward-557',
+                    scopeType: 'WARD',
+                    scopeRef: '557',
+                    version: 0,
+                    cancelAtPeriodEnd: false,
+                    customerId: 'customer-557',
+                },
+                billingScopeId: 'ward-557',
+                role: 'OWNER',
+                plan: 'FREE',
+                entitlementSource: 'FREE',
+                canManageBilling: true,
+                checkoutEnabled: true,
+                capacity: {used: 14, purchased: 30, overLimit: false},
+                adminSeats: {active: 1, reserved: 0, limit: 10},
+                allowedActions: ['FULL_GENERATE'],
+                promotion: null,
+                policy: {
+                    plan: 'FREE',
+                    features: {AI_CHAT_ADJUST: false},
+                    baseGross: 0,
+                    includedStaff: 30,
+                    extraStaffGross: 0,
+                    generate: 1,
+                    adjust: 0,
+                    adminSeats: 10,
+                    generatePackSize: 10,
+                    generatePackGross: 2900,
+                    adjustPackSize: 0,
+                    adjustPackGross: 0,
+                    validityDays: 365,
+                    setupBase: 0,
+                    setupExtra: 0,
+                },
+                usage: [{meter: 'AI_FILL', granted: 1, used: 0, reserved: 0, remaining: 1, enforced: true, lots: []}],
+            };
+
+            try {
+                render(
+                    <MemoryRouter initialEntries={[path]}>
+                        <NavigationBar />
+                    </MemoryRouter>,
+                );
+
+                const allowance = screen.queryByRole('link', {name: 'Free AI 채우기 1회 남음'});
+
+                if (path.startsWith('/make')) {
+                    expect(allowance).not.toBeInTheDocument();
+                } else {
+                    expect(allowance).toHaveAttribute('href', '/billing/557/usage');
+                }
+            } finally {
+                act(() => useAuthStore.setState({wardId: previousWardId}));
+            }
+        },
+    );
 
     it.each([false, true])('keeps all commercial shortcuts beside the bottom Dutying link (collapsed: %s)', (collapsed) => {
         const previousWardId = useAuthStore.getState().wardId;
