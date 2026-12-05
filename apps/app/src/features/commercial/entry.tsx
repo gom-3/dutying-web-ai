@@ -77,28 +77,6 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
         </div>
     );
 }
-export function WardUsageSummary() {
-    const billingLanguage = useKoreanBillingLanguage();
-    const wardId = useAuthStore((s) => s.wardId);
-    const query = useWardEntitlement();
-    const {i18n} = useTranslation();
-
-    if (!billingLanguage || !query.data || !wardId) return null;
-
-    const e = query.data;
-    const ko = i18n.language.startsWith('ko');
-
-    return (
-        <Link to={wardBillingPath(wardId, 'usage')} className="mx-3 my-2 block rounded-xl bg-main-light p-3 text-xs leading-6 text-sub-1">
-            {e.plan}
-            {e.entitlementSource === 'EVENT' ? (ko ? ' · 무료 이벤트' : ' · Trial') : ''}
-            <br />
-            {ko ? 'AI 채우기' : 'AI fill'} {aiFillRemainingLabel(aiFillUsage(e), ko)}
-            {e.capacity.overLimit ? <span className="block">{ko ? '편성 인원 조정이 필요합니다' : 'Review staff capacity'}</span> : null}
-        </Link>
-    );
-}
-
 export function AiPlanNotice({
     hasResult = false,
     showUpgrade = true,

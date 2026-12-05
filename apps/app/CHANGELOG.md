@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.68
+
+### Patch Changes
+
+- Remove plan and AI allowance badges from the sidebar while preserving the existing billing navigation.
+    - @dutying/api@1.3.68
+    - @dutying/domain@1.3.68
+    - @dutying/utils@1.3.68
+
 ## 1.3.67
 
 ### Patch Changes

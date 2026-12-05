@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.68 - 2026-12-05
+
+- `@dutying/app` (patch): Remove plan and AI allowance badges from the sidebar while preserving the existing billing navigation.
+
 ## 1.3.67 - 2026-12-04
 
 - `@dutying/app` (patch): Show Free AI fill as a monthly allowance and respect administrator-managed chat AI adjustment access. Preserve automatic generation, generation clarification and recovery while preventing new adjustment requests, stale request execution and automatic adjustment replay when chat access is disabled.
