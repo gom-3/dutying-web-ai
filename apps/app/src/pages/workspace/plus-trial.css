@@ -86,9 +86,20 @@
 }
 
 .plus-trial--signup {
-    gap: 16px;
+    gap: 24px;
     color: #252832;
     word-break: keep-all;
+}
+.plus-trial__summary {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+.plus-trial.plus-trial--signup > .workspace-section-heading {
+    margin: 0;
+}
+.plus-trial.plus-trial--signup .plus-trial__today {
+    margin: 0;
 }
 .plus-trial__today {
     display: flex;
@@ -131,61 +142,77 @@
     font-size: 11px;
     font-weight: 400;
 }
-.plus-trial__capacity {
-    padding: 12px 16px;
-    border-radius: 10px;
-    background: #f6f7f9;
+.plus-trial.plus-trial--signup .plus-trial__capacity {
+    min-width: 0;
+    padding: 0;
+    background: transparent;
 }
-.plus-trial__capacity .workspace-field {
+.plus-trial__capacity-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12px;
-    font-size: 14px;
+    gap: 12px 24px;
 }
-.plus-trial__capacity .workspace-input-with-suffix {
+.plus-trial__capacity-copy {
+    min-width: 0;
+}
+.plus-trial__capacity-copy label {
+    display: block;
+    color: #252832;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.plus-trial.plus-trial--signup .plus-trial__capacity-control {
     display: flex;
     align-items: center;
     gap: 8px;
+    width: 144px;
+    max-width: 100%;
     min-width: 0;
+    min-height: 56px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: #e9edf3;
+    color: #18202f;
 }
-.plus-trial__capacity input {
-    flex: 0 0 76px;
-    width: 76px;
+.plus-trial.plus-trial--signup .plus-trial__capacity-control input {
+    flex: 1 1 0;
+    width: 100%;
     min-width: 0;
-    min-height: 44px;
-    padding: 8px;
+    min-height: 56px;
+    margin: 0;
+    padding: 8px 0;
     border: 0;
-    border-radius: 6px;
-    background: #e9ecf1;
-    color: #252832;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
     font: inherit;
-    font-size: 16px;
-    font-weight: 600;
-    text-align: center;
+    font-size: 22px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
-.plus-trial__capacity input[aria-invalid='true'] {
+.plus-trial.plus-trial--signup .plus-trial__capacity-control[data-invalid='true'] {
     background: #fff0ee;
     color: #a42a2a;
 }
-.plus-trial__capacity .workspace-field-suffix {
-    position: static;
-    transform: none;
-    color: #687181;
-    font-size: 13px;
+.plus-trial__capacity-control > span {
+    flex: 0 0 auto;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 550;
     white-space: nowrap;
 }
-.plus-trial__capacity-hint,
-.plus-trial__allowance {
-    margin: 8px 0 0;
-    color: #687181;
-    font-size: 12px;
+.plus-trial.plus-trial--signup .plus-trial__capacity-hint {
+    margin: 6px 0 0;
+    color: #4e5968;
+    font-size: 13px;
     line-height: 1.55;
+    overflow-wrap: anywhere;
 }
-.plus-trial__allowance {
-    margin-top: 4px;
-}
-.plus-trial__capacity-error {
+.plus-trial.plus-trial--signup .plus-trial__capacity-error {
     margin: 8px 0 0;
     color: #a42a2a;
     font-size: 12px;
@@ -210,25 +237,26 @@
     margin: 0;
     border: 0;
     border-radius: 6px;
-    background: #e9ecf1;
+    background: #7e899c;
     cursor: pointer;
 }
 .plus-trial__agreement .plus-trial__consent input:checked {
     background-color: #6036cf;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='m9.2 17.4-5-5 1.8-1.8 3.2 3.2 8-8 1.8 1.8z'/%3E%3C/svg%3E");
 }
-.plus-trial__terms {
+.plus-trial.plus-trial--signup .plus-trial__agreement button.plus-trial__terms {
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
     gap: 2px;
     min-height: 44px;
-    padding: 0;
+    margin: 0;
+    padding: 0 4px;
     border: 0;
     border-radius: 4px;
     background: transparent;
-    color: #687181;
-    font-size: 12px;
+    color: #4e5968;
+    font-size: 13px;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -236,14 +264,17 @@
     width: 14px;
     height: 14px;
 }
-.plus-trial__terms:hover {
+.plus-trial.plus-trial--signup .plus-trial__agreement button.plus-trial__terms:is(:hover, :active):not(:disabled):not(:focus-visible) {
+    background: transparent;
     color: #6036cf;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
-.plus-trial--signup .plus-trial__future-consent {
-    margin-top: -8px;
-    padding-left: 32px;
-    color: #687181;
-    font-size: 12px;
+.plus-trial.plus-trial--signup .plus-trial__future-consent {
+    margin: 0;
+    padding: 0;
+    color: #4e5968;
+    font-size: 13px;
     line-height: 1.55;
 }
 .plus-trial__submit {
@@ -252,10 +283,11 @@
     padding-top: 4px;
     background: #fff;
 }
-.plus-trial__submit > .primary {
+.plus-trial.plus-trial--signup .plus-trial__submit > button.primary {
     width: 100%;
     min-height: 48px;
     padding: 12px 16px;
+    margin: 0;
     border: 0;
     border-radius: 8px;
     background: #6036cf;
@@ -264,12 +296,13 @@
     font-weight: 600;
     line-height: 1.5;
 }
-.plus-trial__submit > .primary:hover:not(:disabled) {
+.plus-trial.plus-trial--signup .plus-trial__submit > button.primary:hover:not(:disabled):not(:focus-visible) {
     background: #4e26b6;
 }
-.plus-trial__submit > .primary:disabled {
+.plus-trial.plus-trial--signup .plus-trial__submit > button.primary:disabled {
     background: #eceef2;
-    color: #717b8c;
+    color: #596575;
+    opacity: 1;
     cursor: not-allowed;
 }
 .plus-checkout-modal-backdrop.plus-trial-policy-backdrop {
@@ -293,16 +326,44 @@
     background-color: #45209d;
     transform: scale(1.12);
 }
-.plus-trial--signup .primary:focus-visible {
+.plus-trial.plus-trial--signup .plus-trial__capacity-control:focus-within {
+    background: #45209d;
+    color: #fff;
+}
+.plus-trial.plus-trial--signup .plus-trial__capacity-control input:focus-visible {
+    outline: none;
+    background: transparent;
+    color: inherit;
+    text-decoration: none;
+}
+.plus-trial.plus-trial--signup .plus-trial__agreement button.plus-trial__terms:focus-visible {
+    background: #e9e2ff;
+    color: #3d2193;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.plus-trial.plus-trial--signup .plus-trial__submit > button.primary:focus-visible {
     background: #45209d;
     color: #fff;
     text-decoration: underline;
+}
+@media (max-width: 480px) {
+    .plus-trial__capacity-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .plus-trial.plus-trial--signup .plus-trial__capacity-control {
+        width: 100%;
+    }
+    .plus-trial.plus-trial--signup .plus-trial__capacity-control input {
+        text-align: left;
+    }
 }
 @media (max-width: 380px) {
     .plus-trial__agreement {
         grid-template-columns: minmax(0, 1fr);
     }
-    .plus-trial__terms {
+    .plus-trial.plus-trial--signup .plus-trial__agreement button.plus-trial__terms {
         justify-self: start;
         margin-left: 32px;
         min-height: 44px;
@@ -311,8 +372,12 @@
 @media (forced-colors: active) {
     .plus-trial__agreement input[type='checkbox'] {
         appearance: auto;
+        background-image: none;
     }
-    .plus-trial--signup :is(button, input):focus-visible {
+    .plus-trial.plus-trial--signup .plus-trial__capacity-control input:focus-visible,
+    .plus-trial.plus-trial--signup .plus-trial__agreement input[type='checkbox']:focus-visible,
+    .plus-trial.plus-trial--signup .plus-trial__agreement button.plus-trial__terms:focus-visible,
+    .plus-trial.plus-trial--signup .plus-trial__submit > button.primary:focus-visible {
         outline: 2px solid Highlight;
     }
 }
