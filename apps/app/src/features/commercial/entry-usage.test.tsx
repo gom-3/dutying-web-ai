@@ -4,7 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import i18n from '@/i18n';
 import type * as CommercialApi from './api';
 import type {Entitlement} from './api';
-import {AiPlanNotice, WardUsageSummary} from './entry';
+import {AiPlanNotice} from './entry';
 
 const state = vi.hoisted(() => ({data: undefined as Entitlement | undefined, isError: false}));
 
@@ -105,17 +105,6 @@ describe('editor quota notices', () => {
         state.data = entitlement(0);
         mountNotice();
         expect(screen.queryByText(/blocked:/)).not.toBeInTheDocument();
-    });
-});
-
-describe('quiet navigation allowance', () => {
-    it('links the readable plan and allowance to the selected ward usage page', () => {
-        render(
-            <MemoryRouter>
-                <WardUsageSummary />
-            </MemoryRouter>,
-        );
-        expect(screen.getByRole('link', {name: 'Free AI 채우기 1회 남음'})).toHaveAttribute('href', '/billing/11/usage');
     });
 });
 

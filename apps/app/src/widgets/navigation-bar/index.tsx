@@ -1,8 +1,7 @@
 import {cn} from '@dutying/utils/style';
 import {useEffect, useRef, useState} from 'react';
-import {Link, useLocation} from 'react-router';
+import {Link} from 'react-router';
 import {events, sendEvent} from '@/analytics';
-import {WardUsageSummary} from '@/features/commercial/entry';
 import {FoldIcon} from '@/shared/assets/svg';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
@@ -18,8 +17,6 @@ type TNavigationBarProps = {
 
 const NavigationBar = ({compactMode = false}: TNavigationBarProps) => {
     const {t} = useTypedTranslation();
-    const {pathname} = useLocation();
-    const isScheduleEditor = pathname === ROUTE.MAKE || pathname.startsWith(`${ROUTE.MAKE}/`);
     const isFold = useNavigationBarFoldStore((s) => s.isFold);
     const setFold = useNavigationBarFoldStore((s) => s.setFold);
     const resetFold = useNavigationBarFoldStore((s) => s.reset);
@@ -142,7 +139,6 @@ const NavigationBar = ({compactMode = false}: TNavigationBarProps) => {
                     )}
                 </div>
 
-                {!isCollapsed && !isScheduleEditor ? <WardUsageSummary /> : null}
                 <NavigationBarItemGroups
                     collapsed={isCollapsed}
                     stableCollapsedLayout={stableCollapsedLayout}
