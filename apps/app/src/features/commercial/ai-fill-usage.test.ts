@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {aiFillUsage} from './ai-fill-usage';
+import {aiChatUsage, aiFillUsage, isAiAllowanceExhausted} from './ai-fill-usage';
 import type {Usage, UsageLot} from './api';
 
 const usage = (meter: Usage['meter'], used: number, reserved: number, granted: number, lots: UsageLot[] = []): Usage => ({
@@ -48,5 +48,41 @@ describe('unified AI fill allowance', () => {
     it('keeps missing allowance unknown and inherits the unified restriction', () => {
         expect(aiFillUsage({usage: []})).toBeUndefined();
         expect(aiFillUsage({usage: [usage('FULL_GENERATE', 0, 0, 30)], restrictionStates: {AI_FILL: false}})?.enforced).toBe(false);
+    });
+});
+
+describe('independent Free allowances', () => {
+    it.each([
+        {generation: 1, chat: 0},
+        {generation: 0, chat: 3},
+    ])('does not share generation $generation with chat $chat', ({generation, chat}) => {
+        const full = usage('FULL_GENERATE', 1 - generation, 0, 1);
+        const partial = usage('PARTIAL_ADJUST', 3 - chat, 0, 3);
+        const entitlement = {separateAiAllowances: true, usage: [usage('AI_FILL', 0, 0, 30), full, partial]};
+
+        expect(aiFillUsage(entitlement)).toBe(full);
+        expect(aiChatUsage(entitlement)).toBe(partial);
+        expect(isAiAllowanceExhausted(aiFillUsage(entitlement))).toBe(generation === 0);
+        expect(isAiAllowanceExhausted(aiChatUsage(entitlement))).toBe(chat === 0);
+    });
+    it('keeps missing split meters unknown instead of falling back to the shared balance', () => {
+        const entitlement = {separateAiAllowances: true, usage: [usage('AI_FILL', 0, 0, 30)]};
+
+        expect(aiFillUsage(entitlement)).toBeUndefined();
+        expect(aiChatUsage(entitlement)).toBeUndefined();
+        expect(isAiAllowanceExhausted(undefined)).toBe(false);
+    });
+    it('uses each meter restriction independently and does not infer splitting from plan policy', () => {
+        const full = {...usage('FULL_GENERATE', 1, 0, 1), enforced: false};
+        const partial = usage('PARTIAL_ADJUST', 3, 0, 3);
+        const entitlement = {separateAiAllowances: true, usage: [full, partial], restrictionStates: {AI_FILL: true}};
+
+        expect(isAiAllowanceExhausted(aiFillUsage(entitlement))).toBe(false);
+        expect(isAiAllowanceExhausted(aiChatUsage(entitlement))).toBe(true);
+
+        const shared = usage('AI_FILL', 1, 2, 30);
+
+        expect(aiChatUsage({usage: [shared, partial]})).toBe(shared);
+        expect(aiFillUsage({usage: [shared, full]})).toBe(shared);
     });
 });

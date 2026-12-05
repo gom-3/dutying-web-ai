@@ -15,7 +15,7 @@ import type {TBeforeTrialRegistration} from '@/features/commercial/trial-editor-
 import {RefundConditions, SubscriptionConditions, type TPublicOffer} from '@/pages/subscription-info';
 import {sellerReady} from '@/shared/business/profile';
 import {PlusCheckoutInfoDialog} from './plus-checkout-dialog';
-import {ActionsFeedback, ErrorView, Field, Notice, Section, useAction, useCopy} from './workspace-ui';
+import {ActionsFeedback, ErrorView, Notice, Section, useAction, useCopy} from './workspace-ui';
 import './plus-trial.css';
 
 export type TPlusTrial = {
@@ -109,7 +109,9 @@ export function PlusTrialPanel({
 }) {
     const t = useCopy();
     const {t: translate} = useTranslation();
+    const capacityInputId = useId();
     const capacityHintId = useId();
+    const capacityPricingId = useId();
     const billingLanguage = useKoreanBillingLanguage();
     const {money, date: formatDate} = usePaymentFormat();
     const date = (value: string | null) => formatDate(value ?? undefined);
@@ -234,50 +236,58 @@ export function PlusTrialPanel({
                     <strong>{money(0)}</strong>
                 </p>
             )}
-            <dl className="plus-trial__facts">
-                <div>
-                    <dt>{t('무료 이용 종료일', 'Free trial ends')}</dt>
-                    <dd>
-                        {date(current?.endsAt ?? p.estimatedFirstChargeAt)}
-                        {!current ? t(' · 예상', ' · estimated') : ''}
-                    </dd>
-                </div>
-                <div>
-                    <dt>
-                        {current
-                            ? t('무료 종료 후 월 요금 · VAT 포함', 'Monthly price after trial · VAT included')
-                            : t('유료 전환 시 월 요금', 'Monthly price if you switch to paid')}
-                    </dt>
-                    <dd>
-                        {current ? money(current.monthlyGross) : valid ? money(monthly) : '—'}
-                        {!current ? <small>{t('부가세 포함', 'VAT included')}</small> : null}
-                    </dd>
-                </div>
-                {current ? (
+            <div className="plus-trial__summary">
+                <dl className="plus-trial__facts">
+                    <div>
+                        <dt>{t('무료 이용 종료일', 'Free trial ends')}</dt>
+                        <dd>
+                            {date(current?.endsAt ?? p.estimatedFirstChargeAt)}
+                            {!current ? t(' · 예상', ' · estimated') : ''}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>
+                            {current
+                                ? t('무료 종료 후 월 요금 · VAT 포함', 'Monthly price after trial · VAT included')
+                                : t('유료 전환 시 월 요금', 'Monthly price if you switch to paid')}
+                        </dt>
+                        <dd>
+                            {current ? money(current.monthlyGross) : valid ? money(monthly) : '—'}
+                            {!current ? <small>{t('부가세 포함', 'VAT included')}</small> : null}
+                        </dd>
+                    </div>
                     <div>
                         <dt>{t('매월 AI 채우기', 'AI fills per month')}</dt>
                         <dd>
-                            {current.generate}
+                            {current?.generate ?? p.generate}
                             {t('회', ' uses')}
                         </dd>
                     </div>
+                    {current ? (
+                        <div>
+                            <dt>{t('계약 인원', 'Staff capacity')}</dt>
+                            <dd>
+                                {current.capacity}
+                                {t('명', ' staff')}
+                            </dd>
+                        </div>
+                    ) : null}
+                    {current?.maskedCard ? (
+                        <div>
+                            <dt>{t('등록 카드', 'Registered card')}</dt>
+                            <dd>{current.maskedCard}</dd>
+                        </div>
+                    ) : null}
+                </dl>
+                {!current ? (
+                    <p className="plus-trial__future-consent">
+                        {t(
+                            '유료 전환은 무료 종료 전 별도 동의 후 진행돼요.',
+                            'Paid conversion requires separate consent before your trial ends.',
+                        )}
+                    </p>
                 ) : null}
-                {current ? (
-                    <div>
-                        <dt>{t('계약 인원', 'Staff capacity')}</dt>
-                        <dd>
-                            {current.capacity}
-                            {t('명', ' staff')}
-                        </dd>
-                    </div>
-                ) : null}
-                {current?.maskedCard ? (
-                    <div>
-                        <dt>{t('등록 카드', 'Registered card')}</dt>
-                        <dd>{current.maskedCard}</dd>
-                    </div>
-                ) : null}
-            </dl>
+            </div>
             {current ? (
                 <Notice>
                     {t(
@@ -289,20 +299,31 @@ export function PlusTrialPanel({
             {!current ? (
                 <>
                     <div className="plus-trial__capacity">
-                        <Field label={t('편성할 총 인원', 'Total staff capacity')} suffix={t('명', ' staff')}>
-                            <input
-                                type="number"
-                                min={p.minimumCapacity}
-                                max={10000}
-                                value={capacityText}
-                                onChange={(e) => {
-                                    setStaff(e.target.value);
-                                    setConsent(false);
-                                }}
-                                aria-invalid={!valid}
-                                aria-describedby={!valid ? capacityHintId : undefined}
-                            />
-                        </Field>
+                        <div className="plus-trial__capacity-row">
+                            <div className="plus-trial__capacity-copy">
+                                <label htmlFor={capacityInputId}>{t('편성할 총 인원', 'Total staff capacity')}</label>
+                                <p id={capacityPricingId} className="plus-trial__capacity-hint">
+                                    {t('기본', 'Includes')} {p.includedStaff}
+                                    {t('명 · 초과 1명당 월', ' staff · each extra staff per month')} {money(p.extraStaffGross)}
+                                </p>
+                            </div>
+                            <div className="plus-trial__capacity-control" data-invalid={!valid}>
+                                <input
+                                    id={capacityInputId}
+                                    type="number"
+                                    min={p.minimumCapacity}
+                                    max={10000}
+                                    value={capacityText}
+                                    onChange={(e) => {
+                                        setStaff(e.target.value);
+                                        setConsent(false);
+                                    }}
+                                    aria-invalid={!valid}
+                                    aria-describedby={!valid ? capacityHintId : capacityPricingId}
+                                />
+                                <span aria-hidden="true">{t('명', ' staff')}</span>
+                            </div>
+                        </div>
                         {!valid ? (
                             <p id={capacityHintId} className="plus-trial__capacity-error" role="alert">
                                 {translate('page.plusBilling.trial.capacityValidation', {
@@ -310,14 +331,6 @@ export function PlusTrialPanel({
                                 })}
                             </p>
                         ) : null}
-                        <p className="plus-trial__capacity-hint">
-                            {t('기본', 'Includes')} {p.includedStaff}
-                            {t('명 · 초과 1명당 월', ' staff · each extra staff per month')} {money(p.extraStaffGross)}
-                        </p>
-                        <p className="plus-trial__allowance">
-                            {t('매월 AI 채우기', 'AI fills per month')} {p.generate}
-                            {t('회', ' uses')}
-                        </p>
                     </div>
                     <div className="plus-trial__agreement">
                         <label className="plus-trial__consent">
@@ -339,12 +352,6 @@ export function PlusTrialPanel({
                             <RefundConditions />
                         </PlusCheckoutInfoDialog>
                     </div>
-                    <p className="plus-trial__future-consent">
-                        {t(
-                            '유료 전환은 무료 종료 전 별도 동의 후 진행돼요.',
-                            'Paid conversion requires separate consent before your trial ends.',
-                        )}
-                    </p>
                     <div className="plus-trial__submit">
                         <button
                             className="primary"

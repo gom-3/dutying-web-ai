@@ -119,6 +119,8 @@ export type Policy = {
 };
 export type Entitlement = {
     freeMonthlyAiEnabled?: boolean;
+    /** Explicit v2 Free capability; generation and chat adjustment never share this balance. */
+    separateAiAllowances?: boolean;
     configurationReady?: boolean;
     readinessCode?: string;
     restrictionStates?: AccessContext['restrictionStates'];

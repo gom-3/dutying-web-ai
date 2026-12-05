@@ -3531,6 +3531,13 @@ export const ko = {
             "market": {
                 "freeAccess": "이 언어에서는 무료로 이용할 수 있어요.",
                 "legacyFree": "기존처럼 근무표를 만들고 AI로 조절할 수 있어요."
+            },
+            "freeSeparate": {
+                "automaticFill": "AI 자동 채우기",
+                "independentAllowances": "생성과 채팅 조절 횟수는 따로 차감돼요. 결과가 없거나 실패가 확정되면 차감하지 않아요.",
+                "remaining": "{{remaining}}회 남음",
+                "chatExhausted": "이번 달 채팅 AI 조절 횟수를 모두 사용했어요. 직접 수정은 계속 이용할 수 있어요.",
+                "generationExhausted": "이번 달 자동 채우기 횟수를 모두 사용했어요."
             }
         }
     },
@@ -7193,6 +7200,13 @@ export const en: TLocale = {
             "market": {
                 "freeAccess": "Dutying is available for free in this language.",
                 "legacyFree": "Create schedules and adjust them with AI as before."
+            },
+            "freeSeparate": {
+                "automaticFill": "Automatic AI fill",
+                "independentAllowances": "Generation and chat adjustments use separate allowances. No applicable result or a confirmed failure does not consume a use.",
+                "remaining": "{{remaining}} uses remaining",
+                "chatExhausted": "You have used all chat AI adjustments for this month. You can still edit the schedule directly.",
+                "generationExhausted": "You have used all automatic fills for this month."
             }
         }
     },
@@ -10853,6 +10867,13 @@ export const ja: TLocale = {
             "market": {
                 "freeAccess": "この言語では無料でご利用いただけます。",
                 "legacyFree": "これまでどおり勤務表の作成とAIでの調整を利用できます。"
+            },
+            "freeSeparate": {
+                "automaticFill": "AI自動入力",
+                "independentAllowances": "生成とチャット調整の回数は別々に消費されます。適用できる結果が得られなかった場合や失敗が確定した場合は、回数を消費しません。",
+                "remaining": "残り{{remaining}}回",
+                "chatExhausted": "今月のチャットAI調整の回数をすべて使い切りました。手動編集は引き続き利用できます。",
+                "generationExhausted": "今月の自動入力の回数をすべて使い切りました。"
             }
         }
     },
@@ -14513,6 +14534,13 @@ export const zh: TLocale = {
             "market": {
                 "freeAccess": "您可以免费使用此语言版本。",
                 "legacyFree": "您可以像以前一样创建排班表，并通过AI进行调整。"
+            },
+            "freeSeparate": {
+                "automaticFill": "AI自动填充",
+                "independentAllowances": "生成和聊天调整分别扣除各自的使用次数。未产生可应用的结果或确认失败时，不扣次数。",
+                "remaining": "剩余{{remaining}}次",
+                "chatExhausted": "本月的聊天AI调整次数已用完。你仍可手动修改排班表。",
+                "generationExhausted": "本月的自动填充次数已用完。"
             }
         }
     },
@@ -18173,6 +18201,13 @@ export const zhTW: TLocale = {
             "market": {
                 "freeAccess": "您可以免費使用此語言版本。",
                 "legacyFree": "您可以像以前一樣建立班表，並透過AI進行調整。"
+            },
+            "freeSeparate": {
+                "automaticFill": "AI自動填入",
+                "independentAllowances": "生成與聊天調整會分別扣除各自的使用次數。未產生可套用的結果或確認失敗時，不扣次數。",
+                "remaining": "剩餘{{remaining}}次",
+                "chatExhausted": "本月的聊天AI調整次數已用完。你仍可手動修改班表。",
+                "generationExhausted": "本月的自動填入次數已用完。"
             }
         }
     },
@@ -21833,6 +21868,13 @@ export const th: TLocale = {
             "market": {
                 "freeAccess": "คุณสามารถใช้ Dutying ในภาษานี้ได้ฟรี",
                 "legacyFree": "คุณยังสร้างตารางเวรและปรับตารางด้วย AI ได้เหมือนเดิม"
+            },
+            "freeSeparate": {
+                "automaticFill": "จัดตารางเวรอัตโนมัติด้วย AI",
+                "independentAllowances": "การสร้างตารางเวรและการปรับผ่านแชตจะนับจำนวนครั้งแยกกัน หากไม่มีผลลัพธ์ที่นำไปใช้ได้หรือยืนยันว่าดำเนินการไม่สำเร็จ จะไม่นับจำนวนครั้ง",
+                "remaining": "เหลือ {{remaining}} ครั้ง",
+                "chatExhausted": "คุณใช้การปรับตารางเวรผ่านแชตด้วย AI ครบจำนวนครั้งของเดือนนี้แล้ว คุณยังแก้ไขตารางด้วยตนเองได้",
+                "generationExhausted": "คุณใช้การจัดตารางอัตโนมัติครบจำนวนครั้งของเดือนนี้แล้ว"
             }
         }
     },
@@ -25493,6 +25535,13 @@ export const vi: TLocale = {
             "market": {
                 "freeAccess": "Bạn có thể sử dụng Dutying miễn phí bằng ngôn ngữ này.",
                 "legacyFree": "Bạn vẫn có thể tạo lịch và điều chỉnh bằng AI như trước."
+            },
+            "freeSeparate": {
+                "automaticFill": "Tự động điền bằng AI",
+                "independentAllowances": "Lượt tạo lịch và lượt điều chỉnh qua trò chuyện được trừ riêng. Không trừ lượt nếu không có kết quả áp dụng được hoặc đã xác nhận xử lý thất bại.",
+                "remaining": "Còn {{remaining}} lượt",
+                "chatExhausted": "Bạn đã dùng hết lượt điều chỉnh qua trò chuyện bằng AI trong tháng này. Bạn vẫn có thể chỉnh sửa lịch trực thủ công.",
+                "generationExhausted": "Bạn đã dùng hết lượt tự động điền trong tháng này."
             }
         }
     },

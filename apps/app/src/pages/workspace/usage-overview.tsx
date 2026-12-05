@@ -1,7 +1,8 @@
 import {useId} from 'react';
+import {useTranslation} from 'react-i18next';
 import {Link} from 'react-router';
 import {isAiChatAdjustmentAllowed} from '@/features/commercial/ai-chat-adjustment';
-import {aiFillUsage} from '@/features/commercial/ai-fill-usage';
+import {aiChatUsage, aiFillUsage, isAiAllowanceExhausted} from '@/features/commercial/ai-fill-usage';
 import {scopePath, type Entitlement, type Scope} from '@/features/commercial/api';
 import {FreeAccessNotice} from '@/features/commercial/free-access-notice';
 import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
@@ -24,13 +25,16 @@ function UsageMeter({value, limit, label, description}: {value: number; limit: n
 
 export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitlement; billingPath?: string}) {
     const t = useCopy();
+    const {t: translate} = useTranslation();
     const billingLanguage = useKoreanBillingLanguage();
     const {date: formatDate} = usePaymentFormat();
     const titleId = useId();
     const aiTitleId = useId();
+    const chatTitleId = useId();
     const staffTitleId = useId();
     const adminsTitleId = useId();
     const usage = aiFillUsage(e);
+    const chatUsage = e.separateAiAllowances === true ? aiChatUsage(e) : undefined;
     const chatAdjustmentAllowed = isAiChatAdjustmentAllowed(e);
     const aiUnlimited = usage?.enforced === false;
     const aiEmpty = !!usage && !aiUnlimited && usage.remaining === 0;
@@ -82,7 +86,7 @@ export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitle
                                 <path d="m10 2 2.7 6.3L19 11l-6.3 2.7L10 20l-2.7-6.3L1 11l6.3-2.7L10 2Zm10 12 1.2 2.8L24 18l-2.8 1.2L20 22l-1.2-2.8L16 18l2.8-1.2L20 14Z" />
                             </svg>
                             <h3 id={aiTitleId} className="usage-overview__label">
-                                {t('AI 채우기', 'AI fill')}
+                                {e.separateAiAllowances === true ? t('AI 자동 채우기', 'Automatic AI fill') : t('AI 채우기', 'AI fill')}
                             </h3>
                         </div>
                         <p className="usage-overview__ai-value">
@@ -172,17 +176,22 @@ export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitle
                         </ul>
                     ) : null}
                     <p className="usage-overview__allowance-note">
-                        {scope.type === 'WARD' && !chatAdjustmentAllowed
+                        {e.separateAiAllowances === true
                             ? t(
-                                  '자동 채우기는 매월 제공돼요. 채팅 AI 조절은 현재 요금제에 포함되지 않아요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
-                                  'Automatic fill is included each month. Chat AI adjustments are not included in this plan. No applicable result or a confirmed failure does not consume a use.',
+                                  '생성과 채팅 조절 횟수는 따로 차감돼요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
+                                  'Generation and chat adjustments use separate allowances. No applicable result or a confirmed failure does not consume a use.',
                               )
-                            : scope.type === 'WARD'
+                            : scope.type === 'WARD' && !chatAdjustmentAllowed
                               ? t(
-                                    '채우기·수정 요청은 같은 횟수를 사용해요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
-                                    'Filling and revisions share one allowance. No applicable result or a confirmed failure does not consume a use.',
+                                    '자동 채우기는 매월 제공돼요. 채팅 AI 조절은 현재 요금제에 포함되지 않아요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
+                                    'Automatic fill is included each month. Chat AI adjustments are not included in this plan. No applicable result or a confirmed failure does not consume a use.',
                                 )
-                              : t('편성 인원·AI 횟수는 연결된 병동이 함께 사용해요.', 'Linked wards share staff capacity and AI uses.')}
+                              : scope.type === 'WARD'
+                                ? t(
+                                      '채우기·수정 요청은 같은 횟수를 사용해요. 결과가 없거나 실패가 확정되면 차감하지 않아요.',
+                                      'Filling and revisions share one allowance. No applicable result or a confirmed failure does not consume a use.',
+                                  )
+                                : t('편성 인원·AI 횟수는 연결된 병동이 함께 사용해요.', 'Linked wards share staff capacity and AI uses.')}
                     </p>
                     {staffOverLimit ? (
                         <p className="usage-overview__allowance-note">
@@ -194,6 +203,74 @@ export function UsageOverview({scope, e, billingPath}: {scope: Scope; e: Entitle
                     ) : null}
                 </details>
             </article>
+
+            {e.separateAiAllowances === true ? (
+                <article
+                    className="usage-overview__ai"
+                    data-empty={isAiAllowanceExhausted(chatUsage) || undefined}
+                    aria-labelledby={chatTitleId}
+                >
+                    <div className="usage-overview__ai-summary">
+                        <div className="usage-overview__ai-main">
+                            <h3 id={chatTitleId} className="usage-overview__label">
+                                {t('채팅 AI 조절', 'Chat AI adjustments')}
+                            </h3>
+                            <p
+                                className="usage-overview__ai-value"
+                                aria-label={
+                                    chatUsage && chatUsage.enforced !== false
+                                        ? translate('page.plusBilling.freeSeparate.remaining', {remaining: chatUsage.remaining})
+                                        : undefined
+                                }
+                            >
+                                {chatUsage ? (
+                                    chatUsage.enforced === false ? (
+                                        t('횟수 제한 해제', 'No usage limit')
+                                    ) : (
+                                        <>
+                                            <strong>{chatUsage.remaining}</strong>
+                                            <span>{t('회 남음', chatUsage.remaining === 1 ? ' use remaining' : ' uses remaining')}</span>
+                                        </>
+                                    )
+                                ) : (
+                                    t('사용량 정보 없음', 'Usage unavailable')
+                                )}
+                            </p>
+                        </div>
+                        {chatUsage ? (
+                            <dl className="usage-overview__ai-stats">
+                                <div>
+                                    <dt>{t('사용 완료', 'Completed')}</dt>
+                                    <dd>
+                                        {chatUsage.used}
+                                        {t('회', ' uses')}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>{t('처리 중', 'In progress')}</dt>
+                                    <dd>
+                                        {chatUsage.reserved}
+                                        {t('회', ' uses')}
+                                    </dd>
+                                </div>
+                            </dl>
+                        ) : null}
+                    </div>
+                    {chatUsage && chatUsage.enforced !== false ? (
+                        <UsageMeter
+                            value={chatUsage.remaining}
+                            limit={chatUsage.granted}
+                            label={t('채팅 AI 조절', 'Chat AI adjustments')}
+                            description={translate('page.plusBilling.freeSeparate.remaining', {remaining: chatUsage.remaining})}
+                        />
+                    ) : null}
+                    {!chatAdjustmentAllowed ? (
+                        <p className="usage-overview__allowance-note">
+                            {translate('page.plusBilling.aiUpgrade.chatAdjustmentUnavailable')}
+                        </p>
+                    ) : null}
+                </article>
+            ) : null}
 
             <div className="usage-overview__people">
                 <article

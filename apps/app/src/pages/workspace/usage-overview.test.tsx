@@ -147,3 +147,69 @@ describe('UsageOverview', () => {
         expect(screen.getByRole('link')).toHaveAttribute('href', '/make');
     });
 });
+
+it.each([
+    {full: 0, partial: 3},
+    {full: 1, partial: 0},
+])('shows separate generation $full and chat $partial without combining them', async ({full, partial}) => {
+    await i18n.changeLanguage('ko');
+    mount(
+        entitlement({
+            separateAiAllowances: true,
+            usage: [
+                {meter: 'FULL_GENERATE', granted: 1, used: 1 - full, reserved: 0, remaining: full, enforced: true, lots: []},
+                {meter: 'PARTIAL_ADJUST', granted: 3, used: 3 - partial, reserved: 0, remaining: partial, enforced: true, lots: []},
+            ],
+        }),
+    );
+
+    const generation = screen.getByRole('article', {name: 'AI 자동 채우기'});
+    const chat = screen.getByRole('article', {name: '채팅 AI 조절'});
+
+    expect(within(generation).getByRole('meter')).toHaveAttribute('value', String(full));
+    expect(within(chat).getByRole('meter')).toHaveAttribute('value', String(partial));
+    await userEvent.click(within(generation).getByText('상세 내역'));
+    expect(screen.getByText(/생성과 채팅 조절 횟수는 따로 차감돼요/)).toBeVisible();
+    expect(screen.queryByText(/채우기·수정 요청은 같은 횟수/)).not.toBeInTheDocument();
+});
+
+it.each([true, false])('keeps stored split chat balance separate from feature availability (enforced: %s)', async (enforced) => {
+    await i18n.changeLanguage('ko');
+    mount(
+        entitlement({
+            separateAiAllowances: true,
+            policy: {
+                plan: 'FREE',
+                baseGross: 0,
+                includedStaff: 20,
+                extraStaffGross: 0,
+                generate: 1,
+                adjust: 0,
+                adminSeats: 10,
+                generatePackSize: 0,
+                generatePackGross: 0,
+                adjustPackSize: 0,
+                adjustPackGross: 0,
+                validityDays: 0,
+                setupBase: 0,
+                setupExtra: 0,
+                features: {AI_CHAT_ADJUST: false},
+            },
+            usage: [
+                {meter: 'FULL_GENERATE', granted: 1, used: 1, reserved: 0, remaining: 0, enforced: true, lots: []},
+                {meter: 'PARTIAL_ADJUST', granted: 3, used: 0, reserved: 0, remaining: 3, enforced, lots: []},
+            ],
+        }),
+    );
+
+    const chat = screen.getByRole('article', {name: '채팅 AI 조절'});
+
+    expect(within(chat).getByText(i18n.t('page.plusBilling.aiUpgrade.chatAdjustmentUnavailable'))).toBeVisible();
+
+    if (enforced) expect(within(chat).getByRole('meter')).toHaveAttribute('value', '3');
+    else {
+        expect(within(chat).getByText('횟수 제한 해제')).not.toHaveAttribute('aria-label');
+        expect(within(chat).queryByRole('meter')).not.toBeInTheDocument();
+        expect(within(chat).queryByLabelText('3회 남음')).not.toBeInTheDocument();
+    }
+});
