@@ -61,6 +61,7 @@ describe('LoginPage', () => {
     afterEach(async () => {
         vi.useRealTimers();
         vi.unstubAllEnvs();
+        window.sessionStorage.removeItem('dutying.wardIntakeReturn');
         window.localStorage.removeItem(SERVICE_REGION_STORAGE_KEY);
         await i18n.changeLanguage('ko');
     });
@@ -297,55 +298,58 @@ describe('LoginPage', () => {
         );
     });
 
-    it('requests email verification and sends the entered token when signing up', async () => {
-        const user = userEvent.setup();
+    it.each([null, '/onboarding/ward-intake/8f2fc277-2564-4247-8fcf-436d632b6bd8'])(
+        'verifies the signup email and resumes the requested flow (%s)',
+        async (intakePath) => {
+            const user = userEvent.setup();
 
-        mockSendAdminEmailVerification.mockResolvedValueOnce({email: 'admin@example.com'});
-        mockConfirmEmailVerification.mockResolvedValueOnce(undefined);
-        mockPasswordSignup.mockResolvedValueOnce({accessToken: 'admin-token'});
+            mockSendAdminEmailVerification.mockResolvedValueOnce({email: 'admin@example.com'});
+            mockConfirmEmailVerification.mockResolvedValueOnce(undefined);
+            mockPasswordSignup.mockResolvedValueOnce({accessToken: 'admin-token'});
 
-        render(
-            <MemoryRouter initialEntries={[ROUTE.SIGN_UP]}>
-                <Routes>
-                    <Route path={ROUTE.SIGN_UP} element={<LoginPage />} />
-                </Routes>
-            </MemoryRouter>,
-        );
+            render(
+                <MemoryRouter initialEntries={[ROUTE.SIGN_UP + (intakePath ? `?next=${encodeURIComponent(intakePath)}` : '')]}>
+                    <Routes>
+                        <Route path={ROUTE.SIGN_UP} element={<LoginPage />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
 
-        await user.type(screen.getByLabelText('이름'), '김관리');
-        await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
-        await user.click(screen.getByRole('button', {name: '인증'}));
-        expect(await screen.findByText('인증 메일을 보냈어요. 메일함에서 인증번호를 확인해 입력해 주세요.')).toBeInTheDocument();
-        await user.type(screen.getByLabelText('이메일 인증번호'), 'abc1234567');
-        await user.click(screen.getByRole('button', {name: '확인'}));
-        expect(await screen.findByText('이메일 인증이 완료됐어요.')).toBeInTheDocument();
-        await user.type(screen.getByLabelText('비밀번호'), 'password1234');
-        await user.type(screen.getByLabelText('비밀번호 확인'), 'password1234');
-        await user.click(screen.getAllByRole('checkbox')[0]);
-        await user.click(screen.getByRole('button', {name: '계정 만들기'}));
+            await user.type(screen.getByLabelText('이름'), '김관리');
+            await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
+            await user.click(screen.getByRole('button', {name: '인증'}));
+            expect(await screen.findByText('인증 메일을 보냈어요. 메일함에서 인증번호를 확인해 입력해 주세요.')).toBeInTheDocument();
+            await user.type(screen.getByLabelText('이메일 인증번호'), 'abc1234567');
+            await user.click(screen.getByRole('button', {name: '확인'}));
+            expect(await screen.findByText('이메일 인증이 완료됐어요.')).toBeInTheDocument();
+            await user.type(screen.getByLabelText('비밀번호'), 'password1234');
+            await user.type(screen.getByLabelText('비밀번호 확인'), 'password1234');
+            await user.click(screen.getAllByRole('checkbox')[0]);
+            await user.click(screen.getByRole('button', {name: '계정 만들기'}));
 
-        expect(mockSendAdminEmailVerification).toHaveBeenCalledWith({email: 'admin@example.com'});
-        expect(mockConfirmEmailVerification).toHaveBeenCalledWith({email: 'admin@example.com', emailVerificationToken: '123456'});
-        expect(mockPasswordSignup).toHaveBeenCalledWith({
-            name: '김관리',
-            email: 'admin@example.com',
-            emailVerificationToken: '123456',
-            password: 'password1234',
-            legalAgreements: [
-                expect.objectContaining({
-                    documentType: 'TERMS_OF_SERVICE',
-                    documentVersion: '2026-06-20',
-                    documentUrl: 'https://www.dutying.ai/terms',
-                    agreed: true,
-                    agreedAt: expect.any(String),
-                    preferredLanguage: 'ko',
-                    locale: 'ko-KR',
-                    serviceRegion: 'KR',
-                }),
-            ],
-        });
-        expect(mockHandleLogin).toHaveBeenCalledWith('admin-token', ROUTE.REGISTER);
-    });
+            expect(mockSendAdminEmailVerification).toHaveBeenCalledWith({email: 'admin@example.com'});
+            expect(mockConfirmEmailVerification).toHaveBeenCalledWith({email: 'admin@example.com', emailVerificationToken: '123456'});
+            expect(mockPasswordSignup).toHaveBeenCalledWith({
+                name: '김관리',
+                email: 'admin@example.com',
+                emailVerificationToken: '123456',
+                password: 'password1234',
+                legalAgreements: [
+                    expect.objectContaining({
+                        documentType: 'TERMS_OF_SERVICE',
+                        documentVersion: '2026-06-20',
+                        documentUrl: 'https://www.dutying.ai/terms',
+                        agreed: true,
+                        agreedAt: expect.any(String),
+                        preferredLanguage: 'ko',
+                        locale: 'ko-KR',
+                        serviceRegion: 'KR',
+                    }),
+                ],
+            });
+            expect(mockHandleLogin).toHaveBeenCalledWith('admin-token', intakePath ?? ROUTE.REGISTER);
+        },
+    );
 
     it('includes the optional marketing agreement only when selected', async () => {
         const user = userEvent.setup();

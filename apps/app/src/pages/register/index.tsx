@@ -4,6 +4,7 @@ import {useLocation} from 'react-router';
 import {match} from 'ts-pattern';
 import useAuth from '@/features/auth';
 import {getIsSocialSignupPath, readSocialSignupProfile} from '@/features/auth/model/social-signup';
+import {readWardIntakePath} from '@/features/auth/model/ward-intake-return';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import LoadingSpinner from '@/shared/ui/LoadingSpinner';
@@ -37,6 +38,15 @@ function RegisterPage() {
             setStepOverride(null);
         }
     }, [accountStatus]);
+
+    const intakePath = readWardIntakePath();
+    if (
+        intakePath &&
+        !isAccountBootstrapPending &&
+        ['WARD_SELECT_PENDING', 'WORKSPACE_SETUP_PENDING', 'LINKED'].includes(accountStatus ?? '')
+    ) {
+        return <Navigate to={intakePath} replace />;
+    }
 
     return (
         <RegisterShell>
