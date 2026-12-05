@@ -4,7 +4,7 @@ import {Link} from 'react-router';
 import useAuth from '@/features/auth';
 import useAuthStore from '@/features/auth/model/store';
 import ROUTE from '@/shared/constant/path';
-import {aiChatUsage, aiFillRemainingLabel, aiFillUsage} from './ai-fill-usage';
+import {aiFillUsage} from './ai-fill-usage';
 import {getOnlyWardScope, scopePath, useCommercialContext, useWardEntitlement} from './api';
 import {HospitalEntry} from './hospital-entry';
 import {useKoreanBillingLanguage} from './locale-policy';
@@ -76,41 +76,6 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
         </div>
     );
 }
-export function WardUsageSummary() {
-    const billingLanguage = useKoreanBillingLanguage();
-    const wardId = useAuthStore((s) => s.wardId);
-    const query = useWardEntitlement();
-    const {t, i18n} = useTranslation();
-
-    if (!billingLanguage || !query.data || !wardId) return null;
-
-    const e = query.data;
-    const ko = i18n.language.startsWith('ko');
-
-    return (
-        <Link
-            to={wardBillingPath(wardId, 'usage')}
-            className="mx-2 my-2 flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-xs leading-5 text-gray-3 transition-colors hover:bg-gray-7 hover:text-sub-1 focus-visible:bg-main-light focus-visible:text-main-1 focus-visible:underline focus-visible:outline-none"
-        >
-            <span className="font-semibold text-sub-1">
-                {e.plan === 'FREE' ? 'Free' : e.plan === 'PLUS' ? 'Plus' : e.plan}
-                {e.entitlementSource === 'EVENT' ? (ko ? ' · 무료 이벤트' : ' · Trial') : ''}
-            </span>{' '}
-            <span>
-                {ko ? 'AI 채우기' : 'AI fill'} {aiFillRemainingLabel(aiFillUsage(e), ko)}
-                {e.separateAiAllowances === true ? (
-                    <span className="block">
-                        {t('page.plusBilling.plans.chatAiAdjustment')} {aiFillRemainingLabel(aiChatUsage(e), ko)}
-                    </span>
-                ) : null}
-            </span>
-            {e.capacity.overLimit ? (
-                <span className="basis-full">{ko ? '편성 인원 조정이 필요합니다' : 'Review staff capacity'}</span>
-            ) : null}
-        </Link>
-    );
-}
-
 export function AiPlanNotice({
     showUpgrade = true,
     renderUpgrade,

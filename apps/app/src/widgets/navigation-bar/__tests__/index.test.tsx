@@ -73,7 +73,7 @@ describe('NavigationBar', () => {
     });
 
     it.each(['/make?year=2027&month=1&step=4', '/make/', '/billing/557/subscription'])(
-        'keeps the allowance out of the editor while retaining usage access on other pages: %s',
+        'keeps plan and allowance badges out of the navigation: %s',
         (path) => {
             const previousWardId = useAuthStore.getState().wardId;
 
@@ -124,13 +124,9 @@ describe('NavigationBar', () => {
                     </MemoryRouter>,
                 );
 
-                const allowance = screen.queryByRole('link', {name: 'Free AI 채우기 1회 남음'});
-
-                if (path.startsWith('/make')) {
-                    expect(allowance).not.toBeInTheDocument();
-                } else {
-                    expect(allowance).toHaveAttribute('href', '/billing/557/usage');
-                }
+                expect(screen.queryByRole('link', {name: 'Free'})).not.toBeInTheDocument();
+                expect(screen.queryByRole('link', {name: /Free AI 채우기/})).not.toBeInTheDocument();
+                expect(screen.queryByRole('link', {name: 'Plus'})).not.toBeInTheDocument();
             } finally {
                 act(() => useAuthStore.setState({wardId: previousWardId}));
             }
