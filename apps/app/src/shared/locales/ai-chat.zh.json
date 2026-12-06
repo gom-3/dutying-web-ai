@@ -172,6 +172,7 @@
             "reviewAdjustmentAgain": "在继续之前,再审查以前的变更请求。",
             "interruptedHistory": "我们无法确认您最后的请求结果.\n查看是否在您的排班表中出现更改。",
             "interruptedHistoryLegacy": "在您离开之前的请求结果未被确认. 在您选择下一个行动之前,请检查排班表。",
+            "failureEvidenceUnavailable": "这段对话中没有可供说明的失败记录。",
             "historyUnavailable": "无法在这个浏览器中保存聊天历史,当你离开时可能会失去一些消息。",
             "fixedHelp": "点击再次,以删除更改.\n其他更改将再次填写。"
         },

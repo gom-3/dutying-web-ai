@@ -172,6 +172,7 @@
             "reviewAdjustmentAgain": "在繼續之前,再審查以前的變更請求。",
             "interruptedHistory": "我們無法確認您最後的請求結果.\n檢視是否在您的班表中出現更改。",
             "interruptedHistoryLegacy": "在您離開之前的請求結果未被確認. 在您選擇下一個行動之前,請檢查班表。",
+            "failureEvidenceUnavailable": "這段對話中沒有可供說明的失敗紀錄。",
             "historyUnavailable": "無法在這個瀏覽器中儲存聊天曆史,當你離開時可能會失去一些訊息。",
             "fixedHelp": "點選再次,以刪除更改.\n其他更改將再次填寫。"
         },

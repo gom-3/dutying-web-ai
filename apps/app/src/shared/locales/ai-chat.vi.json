@@ -172,6 +172,7 @@
             "reviewAdjustmentAgain": "Xem lại yêu cầu thay đổi trước đó một lần nữa trước khi tiếp tục.",
             "interruptedHistory": "Chúng tôi không thể xác nhận kết quả yêu cầu cuối cùng của bạn.\nKiểm tra xem các thay đổi có xuất hiện trong lịch trực của bạn hay không.",
             "interruptedHistoryLegacy": "Kết quả của yêu cầu trước khi bạn rời đi không được xác nhận. kiểm tra lịch trực trước khi chọn hành động tiếp theo của bạn.",
+            "failureEvidenceUnavailable": "Không tìm thấy bản ghi lỗi nào trong cuộc trò chuyện này để giải thích.",
             "historyUnavailable": "Bạn không thể lưu lịch sử trò chuyện trong trình duyệt này. một số tin nhắn có thể bị mất khi bạn rời đi.",
             "fixedHelp": "Nhấp lại một lần nữa để tắt thay đổi.\nCác thay đổi khác sẽ được điền lại."
         },
