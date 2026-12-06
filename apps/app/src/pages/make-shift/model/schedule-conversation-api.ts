@@ -131,7 +131,7 @@ export type TConversationState = {
     expiresAt: string | null;
     executionPlanExpiresAt?: string | null;
     conditions: {conditionId: string; text: string; preview: {status: string}}[];
-    pendingQuestion: {conditionId: string; question: string; originalText?: string | null} | null;
+    pendingQuestion: {conditionId: string; question: string; originalText?: string | null; answerField?: 'STAFFING_SCOPE' | null} | null;
 };
 export type TConversationDetail = {
     teamPreference?: TAutofillResponse['teamPreference'];

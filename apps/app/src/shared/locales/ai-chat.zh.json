@@ -1071,6 +1071,9 @@
             "regenerate": "我想用相同的条件重新排班",
             "modify": "我想调整当前排班表的部分内容"
         },
+        "answerCountEach": "每位护士分别计算",
+        "answerCountTotal": "所选护士合计",
+        "answerWholeRoster": "所有护士",
         "clarificationAnswerPlaceholder": "请输入你的回答。",
         "clarificationDetailsPlaceholder": "请描述你想安排的班次。",
         "reviewChanges": "检查调整内容",

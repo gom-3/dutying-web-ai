@@ -1071,6 +1071,9 @@
             "regenerate": "我想用相同的條件重新排班",
             "modify": "我想調整目前排班表的部分內容"
         },
+        "answerCountEach": "每位護理師分別計算",
+        "answerCountTotal": "所選護理師合計",
+        "answerWholeRoster": "所有護理師",
         "clarificationAnswerPlaceholder": "請輸入你的回答。",
         "clarificationDetailsPlaceholder": "請描述你想安排的班次。",
         "reviewChanges": "檢查調整內容",

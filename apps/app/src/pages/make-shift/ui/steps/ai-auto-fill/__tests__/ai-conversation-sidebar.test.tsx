@@ -4857,17 +4857,22 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.confirmPlan).not.toHaveBeenCalled();
         expect(mocks.execute).not.toHaveBeenCalled();
     });
-    it('keeps a failed clarification answer editable and resends it with the refreshed state', async () => {
+    it('keeps a failed clarification choice editable and resends it with the refreshed state', async () => {
         const {raw, proposal} = semanticRequest('NEEDS_CLARIFICATION');
         const question = '전체 간호사에게 적용할까요?';
-        const answer = '전체간호사';
-        const state = {
+        const answer = '전체 간호사';
+        const state: NonNullable<TConversationDetail['conversationState']> = {
             version: 7,
             sourceVersionId: current.conversation.currentVersionId,
             contextHash: current.contextHash,
             expiresAt: null,
             conditions: [],
-            pendingQuestion: {conditionId: '', question, originalText: raw},
+            pendingQuestion: {
+                conditionId: '',
+                question,
+                originalText: raw,
+                answerField: 'STAFFING_SCOPE',
+            },
         };
 
         proposal.semanticPlan!.summary = question;
@@ -4922,8 +4927,17 @@ describe('persistent schedule sidebar', () => {
             });
 
         renderSidebar();
-        await userEvent.type(await screen.findByRole('textbox'), answer);
-        await userEvent.click(screen.getByRole('button', {name: '요청 보내기'}));
+
+        await userEvent.click(await screen.findByRole('button', {name: answer}));
+        expect(mocks.interpret).toHaveBeenCalledOnce();
+        expect(mocks.interpret.mock.calls[0][1]).toMatchObject({
+            text: answer,
+            expectedStateVersion: 7,
+            change: 'AUTO',
+            targetConditionIds: [],
+            reviewBeforeExecution: true,
+            clientContext: {inputMode: 'clarification', typedText: answer},
+        });
 
         const restoredInput = await screen.findByRole('textbox');
 
@@ -4935,13 +4949,14 @@ describe('persistent schedule sidebar', () => {
         const send = screen.getByRole('button', {name: '요청 보내기'});
 
         expect(send).toBeEnabled();
+        await userEvent.type(restoredInput, '에게 적용해줘');
         await userEvent.click(send);
         await waitFor(() => expect(mocks.interpret).toHaveBeenCalledTimes(2));
         expect(mocks.interpret.mock.calls[1][1]).toMatchObject({
-            text: answer,
+            text: `${answer}에게 적용해줘`,
             expectedStateVersion: 8,
             change: 'AUTO',
-            clientContext: {inputMode: 'clarification', typedText: answer},
+            clientContext: {inputMode: 'clarification', typedText: `${answer}에게 적용해줘`},
         });
         expect(await screen.findByRole('button', {name: '이대로 수정하기'})).toBeEnabled();
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -5107,6 +5122,134 @@ describe('persistent schedule sidebar', () => {
         });
         expect(mocks.execute).not.toHaveBeenCalled();
     });
+    it.each(['간호사마다 각각', '대상 간호사 전체 합계'])('submits the current aggregation choice for review once: %s', async (answer) => {
+        const {raw, proposal} = semanticRequest('NEEDS_CLARIFICATION', ['AGGREGATION_NOT_GROUNDED']);
+        const question = '간호사마다 각각인가요, 대상 간호사 전체 합계인가요?';
+
+        proposal.semanticPlan!.summary = question;
+        mocks.interpret.mockResolvedValueOnce(proposal);
+        renderSidebar();
+
+        const input = await screen.findByRole('textbox');
+
+        expect(input).toHaveAccessibleDescription(question);
+        expect(screen.getByRole('button', {name: '간호사마다 각각'})).toBeVisible();
+        expect(screen.getByRole('button', {name: '대상 간호사 전체 합계'})).toBeVisible();
+        await userEvent.type(input, '작성 중인 답변');
+        expect(screen.queryByRole('button', {name: answer})).not.toBeInTheDocument();
+        await userEvent.clear(input);
+
+        const choice = screen.getByRole('button', {name: answer});
+
+        choice.focus();
+        expect(choice).toHaveFocus();
+        await userEvent.keyboard('{Enter}');
+
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.interpret.mock.calls[0][1]).toMatchObject({
+            text: `${raw}\n추가 답변: ${answer}`,
+            previousInterpretationId: proposal.interpretationId,
+            change: 'REPLACE',
+            reviewBeforeExecution: true,
+            clientContext: {inputMode: 'clarification', typedText: answer},
+        });
+        expect(mocks.confirmPlan).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])('links aggregation choices to the current saved question (same question: %s)', async (matches) => {
+        const {raw, proposal} = semanticRequest('NEEDS_CLARIFICATION', ['AGGREGATION_NOT_GROUNDED']);
+        const aggregationQuestion = '간호사마다 각각인가요, 대상 간호사 전체 합계인가요?';
+        const pendingQuestion = matches ? aggregationQuestion : '12일의 근무 유형은 무엇인가요?';
+
+        proposal.semanticPlan!.summary = aggregationQuestion;
+        current.conversationState = {
+            version: 7,
+            sourceVersionId: current.conversation.currentVersionId,
+            contextHash: current.contextHash,
+            expiresAt: null,
+            conditions: [],
+            pendingQuestion: {conditionId: '', question: pendingQuestion, originalText: raw},
+        };
+        mocks.interpret.mockResolvedValueOnce(proposal);
+        renderSidebar();
+
+        const input = await screen.findByRole('textbox');
+
+        expect(input).toHaveAccessibleDescription(pendingQuestion);
+
+        const choice = screen.queryByRole('button', {name: '간호사마다 각각'});
+
+        if (matches) {
+            expect(choice).toBeVisible();
+            await userEvent.click(choice!);
+            await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+            expect(mocks.interpret.mock.calls[0][1]).toMatchObject({
+                text: '간호사마다 각각',
+                expectedStateVersion: 7,
+                change: 'AUTO',
+                targetConditionIds: [],
+                reviewBeforeExecution: true,
+                clientContext: {inputMode: 'clarification', typedText: '간호사마다 각각'},
+            });
+        } else {
+            expect(choice).not.toBeInTheDocument();
+            expect(mocks.interpret).not.toHaveBeenCalled();
+        }
+
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it('does not submit an aggregation choice after draft sync invalidates its question', async () => {
+        const {proposal} = semanticRequest('NEEDS_CLARIFICATION', ['AGGREGATION_NOT_GROUNDED']);
+
+        proposal.semanticPlan!.summary = '간호사마다 각각인가요, 대상 간호사 전체 합계인가요?';
+        invalidatePreviewOnDraftSync();
+        renderSidebar();
+
+        const choice = await screen.findByRole('button', {name: '간호사마다 각각'});
+
+        mocks.draftFixed = true;
+        await userEvent.click(choice);
+
+        expect(await screen.findByRole('alert')).toBeVisible();
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    it.each(['other-reason', 'multiple-reasons', 'historical-question'] as const)(
+        'keeps aggregation shortcuts out of unrelated requests: %s',
+        async (scenario) => {
+            const reasons =
+                scenario === 'other-reason'
+                    ? ['MISSING_SHIFT']
+                    : scenario === 'multiple-reasons'
+                      ? ['AGGREGATION_NOT_GROUNDED', 'MISSING_SHIFT']
+                      : ['AGGREGATION_NOT_GROUNDED'];
+            const {proposal} = semanticRequest('NEEDS_CLARIFICATION', reasons);
+
+            proposal.semanticPlan!.summary = '간호사마다 각각인가요, 대상 간호사 전체 합계인가요?';
+
+            if (scenario === 'historical-question') {
+                const latest: TConversationTurn = {
+                    ...proposal,
+                    eventId: 3,
+                    sequence: 3,
+                    interpretationId: 'proposal:current',
+                    semanticPlan: {...proposal.semanticPlan!, summary: '12일의 근무 유형은 무엇인가요?', reasonCodes: ['MISSING_SHIFT']},
+                };
+
+                current.conversation.latestInterpretationId = latest.interpretationId;
+                current.turns.push(latest);
+            }
+
+            renderSidebar();
+            expect(await screen.findByRole('textbox')).toBeEnabled();
+            expect(screen.queryByRole('button', {name: '간호사마다 각각'})).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', {name: '대상 간호사 전체 합계'})).not.toBeInTheDocument();
+        },
+    );
+
     it('answers a clarification with the original request retained and without calculating', async () => {
         const {raw, proposal} = semanticRequest();
 
@@ -5116,14 +5259,18 @@ describe('persistent schedule sidebar', () => {
         proposal.semanticPlan!.conditions = [];
         mocks.interpret.mockResolvedValue(proposal);
         renderSidebar();
-        await screen.findByText('빈칸으로 지울까요, O 근무를 배정할까요?');
-        await userEvent.type(screen.getByRole('textbox'), 'O로 배정해줘.');
+
+        const input = await screen.findByRole('textbox');
+
+        expect(input).toHaveAccessibleDescription('빈칸으로 지울까요, O 근무를 배정할까요?');
+        await userEvent.type(input, 'O로 배정해줘.');
         await userEvent.click(screen.getByRole('button', {name: '요청 보내기'}));
         await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
         expect(mocks.interpret.mock.calls[0][1]).toMatchObject({
             text: `${raw}\n추가 답변: O로 배정해줘.`,
             previousInterpretationId: proposal.interpretationId,
             change: 'REPLACE',
+            clientContext: {inputMode: 'clarification', typedText: 'O로 배정해줘.'},
         });
         expect(mocks.confirmPlan).not.toHaveBeenCalled();
         expect(mocks.execute).not.toHaveBeenCalled();

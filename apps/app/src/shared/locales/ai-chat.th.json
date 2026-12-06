@@ -1071,6 +1071,9 @@
             "regenerate": "ฉันอยากจัดตารางเวรใหม่ด้วยเงื่อนไขเดิม",
             "modify": "ฉันอยากปรับบางส่วนของตารางเวรปัจจุบัน"
         },
+        "answerCountEach": "แยกตามพยาบาลแต่ละคน",
+        "answerCountTotal": "รวมพยาบาลที่เลือกทั้งหมด",
+        "answerWholeRoster": "พยาบาลทุกคน",
         "clarificationAnswerPlaceholder": "พิมพ์คำตอบของคุณ",
         "clarificationDetailsPlaceholder": "ระบุเวรที่คุณต้องการ",
         "reviewChanges": "ตรวจการเปลี่ยนแปลง",

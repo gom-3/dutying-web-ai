@@ -1071,6 +1071,9 @@
             "regenerate": "Tôi muốn tạo lại lịch trực với cùng điều kiện",
             "modify": "Tôi muốn điều chỉnh một phần của lịch trực hiện tại"
         },
+        "answerCountEach": "Tính riêng cho từng điều dưỡng",
+        "answerCountTotal": "Tính tổng cho các điều dưỡng đã chọn",
+        "answerWholeRoster": "Tất cả điều dưỡng",
         "clarificationAnswerPlaceholder": "Nhập câu trả lời của bạn.",
         "clarificationDetailsPlaceholder": "Mô tả ca trực bạn muốn.",
         "reviewChanges": "Xem lại thay đổi",
