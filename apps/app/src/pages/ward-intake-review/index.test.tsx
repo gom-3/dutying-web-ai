@@ -10,6 +10,7 @@ vi.mock('@/features/commercial/hospital-entry', () => ({useWorkspaceNavigation: 
 const id = '8f2fc277-2564-4247-8fcf-436d632b6bd8';
 const review = {
     name: '햇살병동',
+    hospitalName: '햇살병원',
     nurses: [{name: '김민정', allowed: ['D', 'O']}],
     minimums: {D: 1, E: 0, N: 0},
     note: '인수인계 확인',
@@ -39,7 +40,8 @@ it('shows the prepared setup and saves edited settings before opening the new wa
 
     expect(await screen.findByRole('heading', {name: '우리 병동 설정 확인'})).toBeTruthy();
     expect(screen.getByText('인수인계 확인')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('병원 이름'), {target: {value: '햇살병원'}});
+    expect(screen.getByLabelText('병원 이름')).toHaveValue('햇살병원');
+    fireEvent.change(screen.getByLabelText('병원 이름'), {target: {value: '새봄병원'}});
     const day = within(screen.getByRole('group', {name: '데이'}));
     fireEvent.change(day.getByLabelText('근무 이름'), {target: {value: '주간'}});
     for (const [name, start, end] of [
@@ -59,7 +61,7 @@ it('shows the prepared setup and saves edited settings before opening the new wa
     expect(post).toHaveBeenCalledWith(
         `/ward-intake/onboarding/${id}`,
         expect.objectContaining({
-            hospitalName: '햇살병원',
+            hospitalName: '새봄병원',
             nurses: [{name: '김민정', allowed: ['D', 'E'], worker: true}],
             maxConsecutiveWork: 4,
         }),

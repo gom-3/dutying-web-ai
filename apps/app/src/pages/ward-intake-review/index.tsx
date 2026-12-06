@@ -22,6 +22,7 @@ type PreparedShift = {code: Code; name: string; start: string | null; end: strin
 type Nurse = {key: number; name: string; allowed: Work[]; worker: boolean};
 type Review = {
     name: string;
+    hospitalName?: string | null;
     nurses: {name: string; allowed: string[]}[];
     minimums: Record<Work, number>;
     note: string | null;
@@ -49,7 +50,7 @@ function ReviewForm({review, path}: {review: Review; path: string}) {
     const select = useWorkspaceNavigation();
     const [wardId, setWardId] = useState(review.wardId);
     const [name, setName] = useState(review.name);
-    const [hospitalName, setHospitalName] = useState('');
+    const [hospitalName, setHospitalName] = useState(review.hospitalName ?? '');
     const [shifts, setShifts] = useState<Shift[]>(() =>
         codes.map((code) => {
             const prepared = review.details?.shifts.find((item) => item.code === code);
@@ -132,7 +133,7 @@ function ReviewForm({review, path}: {review: Review; path: string}) {
         <form className="space-y-5" onSubmit={submit}>
             <SectionHeader
                 title={<HighlightedText text="우리 병동 설정 확인" highlights={['병동 설정']} />}
-                description="보내주신 근무표를 바탕으로 설정했어요. 빠진 값을 채우고 병동과 다른 부분을 고쳐주세요."
+                description="듀팅이 먼저 채워뒀어요. 빈칸을 채우고 우리 병동과 다른 부분을 고쳐주세요."
                 className="space-y-2.5"
                 titleClassName="text-[clamp(26px,5.8vw,32px)] tracking-[-0.035em]"
                 descriptionClassName="max-w-[600px] text-base leading-6 break-keep whitespace-normal"
@@ -178,46 +179,62 @@ function ReviewForm({review, path}: {review: Review; path: string}) {
             </div>
             <section className={panel} aria-labelledby="intake-shifts">
                 <h2 id="intake-shifts" className={sectionTitle}>
-                    우리 병동의 근무 종류
+                    근무 유형
                 </h2>
-                <p className={description}>근무 이름과 실제 시작·종료 시간을 확인해 주세요.</p>
-                {shifts.map((shift) => (
-                    <fieldset
-                        key={shift.code}
-                        className="relative mt-3 grid min-w-0 grid-cols-2 items-end gap-3 rounded-[12px] bg-gray-7 p-3 pt-6 sm:grid-cols-[minmax(130px,1.3fr)_1fr_1fr] sm:px-4"
-                    >
-                        <legend className="absolute top-1 left-3 font-apple text-[11px] font-semibold text-gray-3 sm:left-4">
-                            {labels[shift.code]}
-                        </legend>
-                        <label className={`col-span-2 sm:col-span-1 ${label}`}>
-                            근무 이름
-                            <Input
-                                variant="foundation"
-                                fieldSize="lg"
-                                className={field}
-                                value={shift.name}
-                                maxLength={12}
-                                required
-                                onChange={(event) => editShift(shift.code, 'name', event.target.value)}
-                            />
-                        </label>
-                        {shift.code !== 'O' &&
-                            (['start', 'end'] as const).map((property) => (
-                                <label key={property} className={label}>
-                                    {property === 'start' ? '시작 시간' : '종료 시간'}
-                                    <Input
-                                        variant="foundation"
-                                        fieldSize="lg"
-                                        className={field}
-                                        type="time"
-                                        value={shift[property]}
-                                        required
-                                        onChange={(event) => editShift(shift.code, property, event.target.value)}
-                                    />
-                                </label>
-                            ))}
-                    </fieldset>
-                ))}
+                <div
+                    className="mt-4 hidden grid-cols-[minmax(120px,0.8fr)_minmax(0,1.2fr)] gap-4 pb-2 text-sm font-medium text-gray-3 sm:grid"
+                    aria-hidden="true"
+                >
+                    <span>근무 이름</span>
+                    <span>시작 시간 – 종료 시간</span>
+                </div>
+                <div className="mt-4 divide-y divide-gray-5 sm:mt-0">
+                    {shifts.map((shift) => (
+                        <fieldset
+                            key={shift.code}
+                            className="grid min-w-0 items-center gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(120px,0.8fr)_minmax(0,1.2fr)] sm:gap-4"
+                        >
+                            <legend className="sr-only">{labels[shift.code]}</legend>
+                            <label className="min-w-0">
+                                <span className="sr-only">근무 이름</span>
+                                <Input
+                                    variant="foundation"
+                                    fieldSize="lg"
+                                    className={field}
+                                    value={shift.name}
+                                    maxLength={12}
+                                    required
+                                    onChange={(event) => editShift(shift.code, 'name', event.target.value)}
+                                />
+                            </label>
+                            {shift.code !== 'O' && (
+                                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                                    {(['start', 'end'] as const).map((property) => (
+                                        <div key={property} className="contents">
+                                            {property === 'end' && (
+                                                <span className="text-gray-3" aria-hidden="true">
+                                                    –
+                                                </span>
+                                            )}
+                                            <label className="min-w-0">
+                                                <span className="sr-only">{property === 'start' ? '시작 시간' : '종료 시간'}</span>
+                                                <Input
+                                                    variant="foundation"
+                                                    fieldSize="lg"
+                                                    className={field}
+                                                    type="time"
+                                                    value={shift[property]}
+                                                    required
+                                                    onChange={(event) => editShift(shift.code, property, event.target.value)}
+                                                />
+                                            </label>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </fieldset>
+                    ))}
+                </div>
             </section>
             <section className={panel} aria-labelledby="intake-nurses">
                 <h2 id="intake-nurses" className={sectionTitle}>
@@ -225,16 +242,17 @@ function ReviewForm({review, path}: {review: Review; path: string}) {
                 </h2>
                 <p className={description}>명단을 확인하고 선생님마다 할 수 있는 근무에 표시해 주세요.</p>
                 {nurses.map((nurse, index) => (
-                    <fieldset key={nurse.key} className="mt-4 min-w-0 rounded-[12px] border border-gray-5 px-3 pt-1 pb-3 sm:px-4">
-                        <legend className="px-1 text-sm font-semibold">{nurse.name || `간호사 ${index + 1}`}</legend>
+                    <fieldset key={nurse.key} className="mt-4 min-w-0 border-t border-gray-5 pt-3">
+                        <legend className="sr-only">{nurse.name || `간호사 ${index + 1}`}</legend>
                         <div className="flex min-w-0 items-end gap-2">
                             <label className={`flex-1 ${label}`}>
-                                이름
+                                <span className="sr-only">이름</span>
                                 <Input
                                     variant="foundation"
                                     fieldSize="lg"
                                     className={field}
                                     value={nurse.name}
+                                    placeholder="간호사 이름"
                                     required
                                     maxLength={30}
                                     onChange={(event) =>
