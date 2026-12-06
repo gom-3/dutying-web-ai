@@ -2,6 +2,7 @@ import {useEffect, useId, useRef, useState, type ReactNode} from 'react';
 import {Link, useLocation} from 'react-router';
 import {getOnlyWardScope, scopePath, WORKSPACE_CHOOSER_PATH, type Scope} from '@/features/commercial/api';
 import {workspaceRoleLabel} from '@/features/commercial/hospital-entry';
+import {isWardHospitalLinksEnabled} from '@/features/commercial/ward-links';
 import logoWordmarkPurple from '@/shared/assets/images/logo-wordmark-purple.png';
 import {ChannelTalkLink} from '@/shared/ui/channel-talk-link';
 import {useHospitalNavigationContext} from './use-hospital-navigation-context';
@@ -243,7 +244,9 @@ export function WorkspaceShell({
                             <div className="workspace-shell__group">
                                 <p>{t('병동 설정', 'Ward settings')}</p>
                                 <nav aria-label={t('병동 설정 메뉴', 'Ward settings')}>
-                                    {ward.role === 'OWNER' ? renderLink('links', scopePath(ward, 'links')) : null}
+                                    {isWardHospitalLinksEnabled() && ward.role === 'OWNER'
+                                        ? renderLink('links', scopePath(ward, 'links'))
+                                        : null}
                                     {!wardLinksOnly ? renderLink('support', scopePath(ward, 'support')) : null}
                                 </nav>
                             </div>
