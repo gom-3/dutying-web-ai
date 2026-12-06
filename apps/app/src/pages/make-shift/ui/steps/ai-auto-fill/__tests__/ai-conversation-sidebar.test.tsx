@@ -2614,7 +2614,8 @@ describe('persistent schedule sidebar', () => {
         const choices = await screen.findByRole('group', {name: '근무표를 어떻게 할까요?'});
 
         expect(within(choices).getAllByRole('button')).toHaveLength(2);
-        expect(choices.closest('footer')).toBeInTheDocument();
+        expect(choices.closest('.ai-adjust-chat-scroll')).toBeInTheDocument();
+        expect(choices.closest('footer')).toBeNull();
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
         expect(mocks.execute).not.toHaveBeenCalled();
         await userEvent.click(within(choices).getByRole('button', {name: '같은 조건으로 다시 만들고 싶어요'}));
@@ -2631,8 +2632,9 @@ describe('persistent schedule sidebar', () => {
         renderSidebar();
 
         const choices = await screen.findByRole('group', {name: '근무표를 어떻게 할까요?'});
-        const composerArea = choices.closest('footer');
+        const composerArea = choices.closest('.ai-adjust-sidebar')?.querySelector('footer');
 
+        expect(choices.closest('.ai-adjust-chat-scroll')).toBeInTheDocument();
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
         expect(screen.queryByRole('region', {name: i18n.t('aiAdjust.examples')})).not.toBeInTheDocument();
         await selectScheduleChanges();

@@ -11,7 +11,7 @@ import {useKoreanBillingLanguage} from './locale-policy';
 import {wardBillingPath} from './ward-billing-path';
 import {getOwnedWardLinkScope, isWardHospitalLinksEnabled} from './ward-links';
 
-export function CommercialEntry({compact = false}: {compact?: boolean}) {
+export function CommercialEntry({compact = false, showBilling = true}: {compact?: boolean; showBilling?: boolean}) {
     const billingLanguage = useKoreanBillingLanguage();
     const context = useCommercialContext();
     const {t, i18n} = useTranslation();
@@ -30,7 +30,7 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
         return (
             <div className="flex flex-wrap items-center justify-center gap-x-1">
                 <HospitalEntry compact={compact} footer />
-                {ownedWards.length > 0 ? (
+                {showBilling && ownedWards.length > 0 ? (
                     <Link
                         to={managedWard ? wardBillingPath(managedWard.ref) : ROUTE.BILLING}
                         className="flex min-h-8 items-center rounded px-1 text-center text-xs font-medium text-gray-3 transition-colors hover:bg-gray-7 hover:text-sub-1 focus-visible:bg-main-light focus-visible:text-main-1 focus-visible:outline-none"
@@ -63,7 +63,7 @@ export function CommercialEntry({compact = false}: {compact?: boolean}) {
                     {compact ? (ko ? '연결' : 'Links') : ko ? '병원 연결 요청' : 'Hospital connections'}
                 </Link>
             ) : null}
-            {context.data.configurationReady !== false ? (
+            {showBilling && context.data.configurationReady !== false ? (
                 <Link
                     to={billingWard ? wardBillingPath(billingWard.ref) : hasWard ? ROUTE.BILLING : '/workspace'}
                     className="flex min-h-8 items-center rounded px-1 text-center text-xs font-medium text-gray-3 transition-colors hover:bg-gray-7 hover:text-sub-1 focus-visible:bg-main-light focus-visible:text-main-1 focus-visible:outline-none"
