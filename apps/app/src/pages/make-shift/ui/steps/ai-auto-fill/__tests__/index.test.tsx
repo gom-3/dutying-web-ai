@@ -52,6 +52,15 @@ vi.mock('@/features/commercial/api', async (original) => ({
     useWardEntitlement: () => ({data: mocks.entitlement}),
 }));
 
+vi.mock('@/features/commercial/entry', () => ({
+    AiPlanNotice: () => (
+        <aside aria-label="AI 사용량">
+            FREE · AI 채우기 0회 남음
+            <button>3개월 무료로 계속하기</button>
+        </aside>
+    ),
+}));
+
 vi.mock('react-hot-toast', async (importOriginal) => ({
     ...(await importOriginal<typeof ToastModule>()),
     default: Object.assign(vi.fn(), {
@@ -334,6 +343,14 @@ describe('AiAutofill blank preview', () => {
         mocks.wardApi.getScheduleMonthRequests.mockReset().mockResolvedValue({year: 2026, month: 7, requests: []});
         useSchedulePublishSuccessStore.getState().close();
         seedEditor();
+    });
+
+    it('keeps usage and trial promotion out of the main schedule editor', () => {
+        render(<AiAutofill />);
+
+        expect(screen.getByTestId('calendar')).toBeVisible();
+        expect(screen.queryByLabelText('AI 사용량')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: '3개월 무료로 계속하기'})).not.toBeInTheDocument();
     });
 
     it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(

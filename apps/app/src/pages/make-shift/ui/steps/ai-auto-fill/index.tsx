@@ -19,7 +19,6 @@ import {aiChatAdjustmentNotice, isAiChatAdjustmentAllowed} from '@/features/comm
 import {aiChatUsage, aiFillUsage, isAiAllowanceExhausted} from '@/features/commercial/ai-fill-usage';
 import {commercialGet, useWardEntitlement} from '@/features/commercial/api';
 import {batchCellsForReview, type CommercialBatchResult} from '@/features/commercial/batch-result';
-import {AiPlanNotice} from '@/features/commercial/entry';
 import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
 import {TrialRegistrationContext} from '@/features/commercial/trial-registration-context';
 import {
@@ -44,7 +43,6 @@ import {WorkKeyInput} from '@/features/shift-editor/ui/work-key-input';
 import i18n from '@/i18n';
 import {useScheduleDisplay} from '@/pages/make-shift/model/use-schedule-display';
 import {useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
-import {AiUpgradeNotice} from '@/pages/workspace/ai-upgrade-notice';
 import {isScheduleRosterChangedApiError} from '@/shared/api/error';
 import WardAPI from '@/shared/api/ward';
 import purpleWarnIcon from '@/shared/assets/images/purple-warn-icon.webp?inline';
@@ -3064,19 +3062,6 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                         }
                     />
                 )}
-                <AiPlanNotice
-                    showUpgrade={!isConversationOpen && !isHydratingEditor && !hasEditorSourceError && !isRequestBusy && !isAiGenerating}
-                    renderUpgrade={(reason) =>
-                        wardId ? (
-                            <AiUpgradeNotice
-                                wardId={wardId}
-                                reason={reason}
-                                beforeRegister={prepareTrialRegistration}
-                                onEditManually={() => setIsAdjustDialogOpen(false)}
-                            />
-                        ) : null
-                    }
-                />
                 {conversationEnabled && isAiExecutionDismissed && !isConversationOpen && (aiExecution !== null || isAiGenerating) && (
                     <AiExecutionDock
                         execution={aiExecution}

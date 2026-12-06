@@ -263,7 +263,7 @@ describe('MainLayout', () => {
             routeLabel: 'profile',
             pageText: 'profile page',
             layerClasses: ['top-8'],
-            frameClasses: ['max-w-[480px]', 'px-4', 'md:px-0'],
+            frameClasses: ['max-w-[1040px]', 'px-4', 'sm:px-8'],
         },
     ])('positions the ward admin notification bell inside the $routeLabel page frame', ({route, pageText, layerClasses, frameClasses}) => {
         mockAuthState.accessToken = 'ward-admin-token';

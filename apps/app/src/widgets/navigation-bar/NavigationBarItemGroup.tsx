@@ -101,6 +101,7 @@ const sections: TNavSection[] = [
 ];
 const accountItem: TNavItem = {
     path: ROUTE.PROFILE,
+    activePaths: [ROUTE.PROFILE, ROUTE.BILLING],
     icon: navigationIcons.account,
     textKey: 'page.navigationBar.items.account',
 };
@@ -406,7 +407,7 @@ const NavigationBarItemGroups = ({collapsed = false, stableCollapsedLayout = fal
                             : 'mb-4 w-full [@media(max-height:760px)]:mb-3',
                     )}
                 />
-                <CommercialEntry compact={collapsed} />
+                <CommercialEntry compact={collapsed} showBilling={false} />
                 <Link
                     to={ROUTE.DUTYING}
                     className="mx-auto block w-fit rounded-[4px] px-1 py-1 text-center font-apple text-[12px] leading-4 font-medium text-gray-4 transition-colors hover:text-gray-3 focus-visible:ring-2 focus-visible:ring-main-3 focus-visible:ring-offset-2 focus-visible:outline-none [@media(max-height:720px)]:py-0.5"
