@@ -1897,7 +1897,7 @@ describe('OnboardingWardCreatePage', () => {
     });
 
     it.each([
-        {field: 'code', value: '한', expected: '‘데이 (한)’: 약자는 영문·숫자·일본어·기호로 시작해 주세요.'},
+        {field: 'code', value: '😀', expected: '‘데이 (😀)’: 약자는 한글·영문·숫자·일본어·기호로 시작해 주세요.'},
         {field: 'name', value: '', expected: '‘D’: 근무명을 입력해 주세요.'},
         {field: 'time', value: '', expected: '‘데이 (D)’: 시간을 입력해 주세요.'},
     ])('names the affected shift and focuses its invalid $field', async ({field, value, expected}) => {

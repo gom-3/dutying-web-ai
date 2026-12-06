@@ -2,6 +2,7 @@ import {type TCreateWardDTO, type TOnboardingSignals, type TShiftConstraintSever
 import {type DropResult} from '@hello-pangea/dnd';
 import {getDefaultDivisionName, getDivisionCustomName} from '@/shared/lib/division-label';
 import {getNextNewNurseNumber} from '@/shared/lib/new-nurse-name';
+import type {TAssistedRules} from './intake';
 import {
     isValidOnboardingNurseName,
     NURSE_NAME_MAX_LENGTH,
@@ -154,6 +155,7 @@ type TOnboardingCreatedWardLike = {
 };
 
 export type TOnboardingWardDraft = {
+    assistedRules?: TAssistedRules;
     onboardingSignals?: TOnboardingSignals;
     importWarnings?: string[];
     currentStep: TOnboardingStep;

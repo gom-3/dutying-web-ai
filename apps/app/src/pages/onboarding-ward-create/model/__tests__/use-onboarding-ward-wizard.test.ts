@@ -6,6 +6,7 @@ import type * as SharedApiModule from '@/shared/api';
 import {trackProductOutcome} from '@/shared/util/growth-analytics';
 import {renderHook, waitFor} from '@/shared/util/test-utils';
 import {createInitialDraft, DEFAULT_SHIFT_TYPE_COLORS, getScheduleInputDraft, getScheduleMonthKey, MAX_ONBOARDING_TEAMS} from '../draft';
+import type {TAssistedOnboarding} from '../intake';
 import useOnboardingWardWizard from '../use-onboarding-ward-wizard';
 
 const toastSuccess = vi.fn();
@@ -107,6 +108,44 @@ describe('useOnboardingWardWizard upload flow', () => {
         toastSuccess.mockReset();
         toastError.mockReset();
         window.history.replaceState(null, '', window.location.pathname);
+    });
+
+    it.each(['excel', 'photo'] as const)('keeps the original %s shift abbreviations in an assisted draft', async (format) => {
+        const assisted: TAssistedOnboarding = {
+            review: {
+                name: '3병동',
+                hospitalName: '햇살병원',
+                nurses: [{name: '김민정', allowed: ['D', 'O']}],
+                minimums: {D: 1},
+                details: {
+                    shifts: [{code: 'D', sourceShortName: '주', name: '주간', start: '07:00', end: '15:00'}],
+                    maxConsecutiveWork: null,
+                    restAfterNight: null,
+                },
+                note: null,
+                originals: [],
+                wardId: null,
+            },
+            downloadOriginal: vi.fn(),
+            complete: vi.fn(),
+        };
+        mockParseOnboardingWardExcel.mockResolvedValue({
+            hospitalName: '파일에서 읽은 병원',
+            nurse_candidates: [{raw_name: '김민정', unmapped_assignments: {'1': '밤', '2': '쉼'}}],
+        });
+        const {result} = renderHook(() => useOnboardingWardWizard({assisted}));
+        await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+        const day = result.current.draft.shiftTypes.find((shift) => shift.shortName === '주');
+        expect(day?.name).toBe('주간');
+        expect(result.current.draft.nurses[0]?.possibleShiftTypeIds).toContain(day?.id);
+        const file =
+            format === 'excel'
+                ? await createScheduleTemplateFile([['김민정', '간호사 1팀', '밤', '쉼', '주']])
+                : new File(['test'], 'schedule.png', {type: 'image/png'});
+        await uploadFile(result.current.applyUploadedFile, file, {targetYear: 2026, targetMonth: 10});
+        const schedule = getScheduleInputDraft(result.current.draft);
+        expect(schedule.shiftTypes.map((shift) => shift.importedCode ?? shift.shortName)).toEqual(expect.arrayContaining(['밤', '쉼']));
+        expect(schedule.hospitalName).toBe('햇살병원');
     });
 
     it('keeps an existing Japanese hospital name longer than the former 20-character UI limit', async () => {
@@ -2202,6 +2241,4 @@ describe('useOnboardingWardWizard add team behavior', () => {
         expect(toastSuccess).toHaveBeenCalledWith('간호사 4팀을 추가했어요.', {position: 'bottom-center'});
         expect(toastError).not.toHaveBeenCalled();
     });
-
-
 });

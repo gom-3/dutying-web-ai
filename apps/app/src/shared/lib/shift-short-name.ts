@@ -2,7 +2,7 @@ import {normalizeInputWidth} from './input-width';
 
 export const SHIFT_SHORT_NAME_MAX_LENGTH = 3;
 
-const SHIFT_SHORT_NAME_ENTRY_KEY_REGEX = /^[!-~ⓓⓝ\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]$/u;
+const SHIFT_SHORT_NAME_ENTRY_KEY_REGEX = /^[!-~ⓓⓝ\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]$/u;
 
 function uppercaseAscii(value: string) {
     return value
