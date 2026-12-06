@@ -1,8 +1,9 @@
 import {MemoryRouter, Route, Routes} from 'react-router';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import useAuthStore from '@/features/auth/model/store';
 import type * as CommercialApi from '@/features/commercial/api';
 import type * as I18nModule from '@/i18n';
+import i18n from '@/i18n';
 import ROUTE from '@/shared/constant/path';
 import {act, render, screen, userEvent, waitFor} from '@/shared/util/test-utils';
 import NavigationBar from '..';
@@ -60,7 +61,9 @@ vi.mock('@/features/request-shift/model/use-total-pending-request-count', () => 
 }));
 
 describe('NavigationBar', () => {
+    afterEach(() => vi.unstubAllEnvs());
     beforeEach(() => {
+        vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', 'true');
         commercialMocks.data = undefined;
         commercialMocks.entitlement = undefined;
         mockUseTotalPendingRequestCount.mockReset();
@@ -122,7 +125,7 @@ describe('NavigationBar', () => {
                 );
 
                 expect(screen.queryByRole('link', {name: 'Free'})).not.toBeInTheDocument();
-                expect(screen.queryByRole('link', {name: /free.*AI 채우기/i})).not.toBeInTheDocument();
+                expect(screen.queryByRole('link', {name: /Free AI 채우기/})).not.toBeInTheDocument();
                 expect(screen.queryByRole('link', {name: 'Plus'})).not.toBeInTheDocument();
             } finally {
                 act(() => useAuthStore.setState({wardId: previousWardId}));
@@ -130,7 +133,45 @@ describe('NavigationBar', () => {
         },
     );
 
-    it.each([false, true])('keeps all commercial shortcuts beside the bottom Dutying link (collapsed: %s)', (collapsed) => {
+    it.each(['ko', 'en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])(
+        'keeps ward connection requests and billing out of the footer while preserving hospital access: %s',
+        async (language) => {
+            vi.stubEnv('VITE_ENABLE_WARD_HOSPITAL_LINKS', undefined);
+
+            const previousWardId = useAuthStore.getState().wardId;
+            const previousLanguage = i18n.language;
+
+            useAuthStore.setState({wardId: 557});
+            commercialMocks.data = {
+                enabled: true,
+                scopes: [
+                    {type: 'WARD', ref: '557', scopeId: 'ward-557', name: '병동', role: 'OWNER', status: 'ACTIVE'},
+                    {type: 'HOSPITAL', ref: 'h1', scopeId: 'hospital-h1', name: '병원', role: 'OWNER', status: 'ACTIVE'},
+                ],
+            };
+
+            try {
+                await act(async () => void (await i18n.changeLanguage(language)));
+                render(
+                    <MemoryRouter>
+                        <NavigationBar />
+                    </MemoryRouter>,
+                );
+
+                const footer = screen.getByTestId('navigation-footer');
+                const links = Array.from(footer.querySelectorAll('a'));
+
+                expect(links.some((link) => link.getAttribute('href') === '/workspace/WARD/557/links')).toBe(false);
+                expect(links.some((link) => link.getAttribute('href')?.startsWith('/billing/'))).toBe(false);
+                expect(screen.getByRole('button', {name: language === 'ko' ? '병원으로 들어가기' : 'Open hospital'})).toBeInTheDocument();
+            } finally {
+                act(() => useAuthStore.setState({wardId: previousWardId}));
+                await act(async () => void (await i18n.changeLanguage(previousLanguage)));
+            }
+        },
+    );
+
+    it.each([false, true])('keeps hospital shortcuts in the footer without a billing shortcut (collapsed: %s)', (collapsed) => {
         const previousWardId = useAuthStore.getState().wardId;
 
         useAuthStore.setState({wardId: 557});
@@ -154,16 +195,14 @@ describe('NavigationBar', () => {
         expect(footer).toContainElement(screen.getByRole('button', {name: '병원으로 들어가기'}));
 
         const connections = screen.getByRole('link', {name: '병원 연결 요청'});
-        const workspace = screen.getByRole('link', {name: '요금제·결제'});
 
         expect(footer).toContainElement(connections);
-        expect(footer).toContainElement(workspace);
         expect(connections).toHaveAttribute('href', '/workspace/WARD/557/links');
-        expect(workspace).toHaveAttribute('href', '/billing/557/subscription');
+        expect(screen.queryByRole('link', {name: '요금제·결제'})).not.toBeInTheDocument();
         act(() => useAuthStore.setState({wardId: previousWardId}));
     });
 
-    it('opens in-site billing directly from the footer for a single ward account', () => {
+    it('keeps the account entry without a separate billing shortcut for a single ward account', () => {
         commercialMocks.data = {
             enabled: true,
             scopes: [{type: 'WARD', ref: '557', scopeId: 'ward-557', name: '병동', role: 'EDITOR', status: 'ACTIVE'}],
@@ -174,8 +213,23 @@ describe('NavigationBar', () => {
             </MemoryRouter>,
         );
 
-        expect(screen.getByRole('link', {name: '요금제·결제'})).toHaveAttribute('href', '/billing/557/subscription');
+        expect(screen.queryByRole('link', {name: '요금제·결제'})).not.toBeInTheDocument();
+        expect(screen.getByRole('button', {name: '마이페이지'})).toBeInTheDocument();
     });
+
+    it.each(['/profile', '/billing/557/usage', '/billing/557/subscription', '/billing/payment-return'])(
+        'keeps account selected for its billing routes: %s',
+        (path) => {
+            render(
+                <MemoryRouter initialEntries={[path]}>
+                    <NavigationBar />
+                </MemoryRouter>,
+            );
+
+            expect(screen.getByRole('button', {name: '마이페이지'})).toHaveAttribute('aria-current', 'page');
+            expect(screen.queryByRole('link', {name: '요금제·결제'})).not.toBeInTheDocument();
+        },
+    );
 
     it('근무 설정을 펼쳐 하위 메뉴로 이동하고 선택 상태를 표시한다', async () => {
         const user = userEvent.setup();

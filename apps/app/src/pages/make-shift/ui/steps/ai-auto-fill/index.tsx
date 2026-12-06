@@ -18,7 +18,6 @@ import useAuthStore from '@/features/auth/model/store';
 import {aiChatAdjustmentNotice, isAiChatAdjustmentAllowed} from '@/features/commercial/ai-chat-adjustment';
 import {commercialGet, useWardEntitlement} from '@/features/commercial/api';
 import {batchCellsForReview, type CommercialBatchResult} from '@/features/commercial/batch-result';
-import {AiPlanNotice} from '@/features/commercial/entry';
 import {TrialRegistrationContext} from '@/features/commercial/trial-registration-context';
 import {
     buildSaveSnapshotDTO,
@@ -42,7 +41,6 @@ import {WorkKeyInput} from '@/features/shift-editor/ui/work-key-input';
 import i18n from '@/i18n';
 import {useScheduleDisplay} from '@/pages/make-shift/model/use-schedule-display';
 import {useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
-import {AiUpgradeNotice} from '@/pages/workspace/ai-upgrade-notice';
 import {isScheduleRosterChangedApiError} from '@/shared/api/error';
 import WardAPI from '@/shared/api/ward';
 import purpleWarnIcon from '@/shared/assets/images/purple-warn-icon.webp?inline';
@@ -3032,20 +3030,6 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                         }
                     />
                 )}
-                <AiPlanNotice
-                    hasResult={hasCompletedAiFill}
-                    showUpgrade={!isConversationOpen}
-                    renderUpgrade={(reason) =>
-                        wardId ? (
-                            <AiUpgradeNotice
-                                wardId={wardId}
-                                reason={reason}
-                                beforeRegister={prepareTrialRegistration}
-                                onEditManually={() => setIsAdjustDialogOpen(false)}
-                            />
-                        ) : null
-                    }
-                />
                 {conversationEnabled && isAiExecutionDismissed && !isConversationOpen && (aiExecution !== null || isAiGenerating) && (
                     <AiExecutionDock
                         execution={aiExecution}

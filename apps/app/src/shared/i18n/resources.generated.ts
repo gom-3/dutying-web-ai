@@ -2735,6 +2735,12 @@ export const ko = {
                 "phoneInvalid": "국가번호를 포함하거나 지역 형식에 맞는 전화번호를 입력해 주세요.",
                 "phoneRequired": "전화번호를 입력해 주세요.",
                 "legacyNameInvalid": "이름은 문자·숫자와 공백, 하이픈, 가운데점, 아포스트로피로 입력해 주세요."
+            },
+            "tabs": {
+                "account": "내 정보",
+                "usage": "이용 현황",
+                "billing": "요금제·결제",
+                "navigationLabel": "마이페이지 메뉴"
             }
         },
         "refresh": {
@@ -6397,6 +6403,12 @@ export const en: TLocale = {
                 "phoneInvalid": "Enter a valid phone number for the selected language or region.",
                 "phoneRequired": "Enter your phone number.",
                 "legacyNameInvalid": "Use letters, numbers, spaces, hyphens, middle dots or apostrophes."
+            },
+            "tabs": {
+                "account": "My info",
+                "usage": "Usage",
+                "billing": "Plans & billing",
+                "navigationLabel": "Account navigation"
             }
         },
         "refresh": {
@@ -10057,6 +10069,12 @@ export const ja: TLocale = {
                 "phoneInvalid": "選択した言語または地域に合う電話番号を入力してください。",
                 "phoneRequired": "電話番号を入力してください。",
                 "legacyNameInvalid": "名前は文字・数字・空白・ハイフン・中黒・アポストロフィで入力してください。"
+            },
+            "tabs": {
+                "account": "アカウント情報",
+                "usage": "利用状況",
+                "billing": "プラン・お支払い",
+                "navigationLabel": "マイページメニュー"
             }
         },
         "refresh": {
@@ -13717,6 +13735,12 @@ export const zh: TLocale = {
                 "phoneInvalid": "请包含国家/地区代码或以正确的本地格式输入电话号码。",
                 "phoneRequired": "请输入您的电话号码。",
                 "legacyNameInvalid": "姓名可包含文字、数字、空格、连字符、间隔号和撇号。"
+            },
+            "tabs": {
+                "account": "个人信息",
+                "usage": "使用情况",
+                "billing": "套餐与付款",
+                "navigationLabel": "个人中心菜单"
             }
         },
         "refresh": {
@@ -17377,6 +17401,12 @@ export const zhTW: TLocale = {
                 "phoneInvalid": "請包含國家/地區程式碼或以正確的本地格式輸入電話號碼。",
                 "phoneRequired": "請輸入您的電話號碼。",
                 "legacyNameInvalid": "姓名可包含文字、數字、空格、連字號、間隔號和撇號。"
+            },
+            "tabs": {
+                "account": "個人資料",
+                "usage": "使用狀況",
+                "billing": "方案與付款",
+                "navigationLabel": "個人中心選單"
             }
         },
         "refresh": {
@@ -21037,6 +21067,12 @@ export const th: TLocale = {
                 "phoneInvalid": "ป้อนหมายเลขโทรศัพท์ที่ถูกต้องสำหรับภาษาหรือภูมิภาคที่เลือก",
                 "phoneRequired": "ป้อนหมายเลขโทรศัพท์ของคุณ",
                 "legacyNameInvalid": "ชื่อใช้ตัวอักษร ตัวเลข ช่องว่าง ยัติภังค์ จุดกลาง หรืออัญประกาศเดี่ยวได้"
+            },
+            "tabs": {
+                "account": "ข้อมูลของฉัน",
+                "usage": "การใช้งาน",
+                "billing": "แพ็กเกจและการชำระเงิน",
+                "navigationLabel": "เมนูบัญชี"
             }
         },
         "refresh": {
@@ -24697,6 +24733,12 @@ export const vi: TLocale = {
                 "phoneInvalid": "Nhập số điện thoại hợp lệ cho ngôn ngữ hoặc khu vực đã chọn.",
                 "phoneRequired": "Nhập số điện thoại của bạn.",
                 "legacyNameInvalid": "Tên có thể gồm chữ, số, khoảng trắng, dấu gạch nối, dấu chấm giữa hoặc dấu nháy đơn."
+            },
+            "tabs": {
+                "account": "Thông tin của tôi",
+                "usage": "Mức sử dụng",
+                "billing": "Gói dịch vụ và thanh toán",
+                "navigationLabel": "Điều hướng tài khoản"
             }
         },
         "refresh": {

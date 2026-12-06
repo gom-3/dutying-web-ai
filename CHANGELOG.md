@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.70 - 2026-12-06
+
+- `@dutying/app` (patch): Move ward usage and billing into My Page, remove billing notices from the schedule editor, and place AI quick replies below the assistant question. Add a subtle right-panel shadow while preserving the existing scheduling steps and payment return routes.
+
 ## 1.3.69 - 2026-12-06
 
 - `@dutying/app` (patch): Publish the reviewed Plus trial signup layout: distinguish the staff capacity input, align monthly usage and pricing, place paid-conversion guidance with the price, and keep the terms action quiet.

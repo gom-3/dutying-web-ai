@@ -3645,7 +3645,22 @@ export default function AiConversationSidebar({
                             </AssistantMessage>
                         )}
                         {preparation && <div aria-live="polite">{preparation}</div>}
-                        {showEntryQuestion && <AssistantMessage showTime>{entryQuestion}</AssistantMessage>}
+                        {(showEntryQuestion || showScheduleChoice || showInitialGeneration) && (
+                            <div className="flex min-w-0 flex-col gap-3">
+                                {showEntryQuestion && <AssistantMessage showTime>{entryQuestion}</AssistantMessage>}
+                                {(showScheduleChoice || showInitialGeneration) && (
+                                    <AiConversationEntry
+                                        choice={null}
+                                        hideIntro
+                                        inComposer
+                                        offerScheduleChoices={showScheduleChoice}
+                                        modifyDisabled={!adjustEnabled || !chatAdjustmentAllowed}
+                                        disabled={isAutofillBlocked || Boolean(text.trim())}
+                                        onChoose={chooseNextAction}
+                                    />
+                                )}
+                            </div>
+                        )}
                         {showComposerPrompt && <AssistantMessage>{t('aiAdjust.chat.welcome')}</AssistantMessage>}
                         {detail && (busy || awaitingAdjustment) && !executionBusy && !preparing && (
                             <AssistantMessage>
@@ -3818,17 +3833,6 @@ export default function AiConversationSidebar({
                         />
                     )}
                     <footer className={preparing ? 'hidden' : 'shrink-0 space-y-[6px] pt-[8px]'} inert={preparing}>
-                        {(showScheduleChoice || showInitialGeneration) && (
-                            <AiConversationEntry
-                                choice={null}
-                                hideIntro
-                                inComposer
-                                offerScheduleChoices={showScheduleChoice}
-                                modifyDisabled={!adjustEnabled || !chatAdjustmentAllowed}
-                                disabled={isAutofillBlocked || Boolean(text.trim())}
-                                onChoose={chooseNextAction}
-                            />
-                        )}
                         {pendingBranch && (
                             <button
                                 className={buttonClass}

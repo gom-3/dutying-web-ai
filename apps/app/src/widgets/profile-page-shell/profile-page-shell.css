@@ -1,0 +1,124 @@
+.profile-page-shell {
+    width: 100%;
+    max-width: 1040px;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 32px 32px 64px;
+    color: var(--color-sub-1, #242428);
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+}
+
+.profile-page-shell__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 20px;
+    margin-bottom: 24px;
+    padding-right: 52px;
+}
+
+.profile-page-shell__header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.04em;
+}
+
+.profile-page-shell__header p {
+    margin: 0;
+    color: #657084;
+    font-size: 14px;
+}
+
+.profile-page-shell__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    gap: 4px;
+    margin-bottom: 28px;
+    padding: 4px;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.profile-page-shell__tabs a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 18px;
+    border-radius: 10px;
+    color: #657084;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    transition:
+        background-color 150ms,
+        color 150ms;
+}
+
+.profile-page-shell__tabs a:hover {
+    background: #f7f9fb;
+    color: #242428;
+}
+
+.profile-page-shell__tabs a[aria-current='page'] {
+    background: #f0ecff;
+    color: #5530ce;
+}
+
+.profile-page-shell__tabs a:focus-visible {
+    background: #e9e2ff;
+    color: #4224b6;
+    outline: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.profile-page-shell__content {
+    min-width: 0;
+}
+
+.profile-page-shell .ward-billing-page.workspace-app {
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+@media (max-width: 640px) {
+    .profile-page-shell {
+        padding: 24px 16px 40px;
+    }
+
+    .profile-page-shell__header h1 {
+        font-size: 24px;
+    }
+
+    .profile-page-shell__tabs {
+        width: 100%;
+        margin-bottom: 20px;
+    }
+
+    .profile-page-shell__tabs a {
+        flex: 1;
+        padding: 10px 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .profile-page-shell__tabs a {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .profile-page-shell__tabs a:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+}
