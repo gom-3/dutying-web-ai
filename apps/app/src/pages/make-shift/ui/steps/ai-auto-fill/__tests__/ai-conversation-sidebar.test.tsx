@@ -580,6 +580,40 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.execute).not.toHaveBeenCalled();
     });
 
+    it('answers a standalone failure question without scheduling when no failure is recorded', async () => {
+        current.operations = [];
+        renderSidebar();
+
+        await selectScheduleChanges();
+
+        const input = await screen.findByRole('textbox');
+
+        await userEvent.type(input, '왜 실패했어?');
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
+
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+        expect(await screen.findByText(i18n.t('aiAdjust.preparation.failureEvidenceUnavailable'))).toBeVisible();
+        expect(input).toHaveValue('');
+    });
+
+    it('sends a compound failure question and scheduling request for interpretation', async () => {
+        current.operations = [];
+        mocks.interpret.mockResolvedValueOnce({interpretationId: 'compound:1'});
+        renderSidebar();
+
+        await selectScheduleChanges();
+
+        const request = '왜 실패했어? 휴무를 고르게 맞춰줘';
+
+        await userEvent.type(await screen.findByRole('textbox'), request);
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
+
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.interpret).toHaveBeenCalledWith(1, expect.objectContaining({text: request}));
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
     it('accepts a new ordinary request after the previous adjustment clears its interpretation ID', async () => {
         const firstText = '합성간호사 5일 E 빼줘';
         const nextText = '다른합성간호사 E 근무 줄여줘';

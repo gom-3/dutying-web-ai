@@ -203,6 +203,7 @@ export const aiAdjustKo = {
         interruptedHistory: '이전 요청 결과를 확인하지 못했어요.\n근무표에 반영됐는지 먼저 확인해 주세요.',
         interruptedHistoryLegacy: '화면을 떠나기 전 요청의 결과를 확인하지 못했어요. 근무표를 확인한 뒤 다음 작업을 선택해 주세요.',
         historyUnavailable: '이 브라우저에 대화 기록을 저장하지 못했어요. 화면을 떠나면 일부 기록이 사라질 수 있어요.',
+        failureEvidenceUnavailable: '이 대화에서 설명할 수 있는 실패 기록을 찾지 못했어요.',
         fixedHelp: '다시 누르면 고정이 풀려요.\n고정하지 않은 근무는 다시 채워요.',
     },
     welcome: '원하는 수정을\n편하게 알려 주세요',
@@ -713,6 +714,7 @@ export const aiAdjustEn = {
         interruptedHistoryLegacy:
             'The outcome of the request before you left was not confirmed. Check the schedule before choosing your next action.',
         historyUnavailable: 'Could not save chat history in this browser. Some messages may be lost when you leave.',
+        failureEvidenceUnavailable: 'There is no failure record to explain in this conversation.',
         fixedHelp: 'Click again to unfix a shift.\nOther shifts will be filled again.',
     },
     welcome: 'Tell us what\nyou would like to change',

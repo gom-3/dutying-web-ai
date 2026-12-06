@@ -1546,14 +1546,12 @@ export default function AiConversationSidebar({
         if (inquiry === 'explanation') {
             const failure = error ?? (latestOperation && operationFailure(latestOperation));
 
-            if (failure) {
-                setText('');
-                // Empty provider explanations must retain the failure message.
-                // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-                setNotice(failure.conflictDetails?.explanation || failure.message);
+            setText('');
+            // Empty provider explanations must retain the failure message.
+            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+            setNotice(failure?.conflictDetails?.explanation || failure?.message || t('aiAdjust.preparation.failureEvidenceUnavailable'));
 
-                return;
-            }
+            return;
         }
 
         const consent =

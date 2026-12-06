@@ -209,6 +209,7 @@ export const aiAdjustJa = {
         interruptedHistory: '前のリクエストの結果を確認できませんでした。\n勤務表に反映されているか、先に確認してください。',
         interruptedHistoryLegacy: '画面を離れる前のリクエストの結果を確認できませんでした。勤務表を確認してから次の操作を選んでください。',
         historyUnavailable: 'このブラウザーに会話履歴を保存できませんでした。画面を離れると一部の記録が失われる場合があります。',
+        failureEvidenceUnavailable: 'この会話には、原因を確認できる失敗の記録がありません。',
         fixedHelp: 'もう一度押すと固定を解除できます。\n固定していない勤務は入力し直します。',
     },
     welcome: '変更したい内容を\n気軽に教えてください',
