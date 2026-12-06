@@ -86,7 +86,7 @@ export const ko = {
             "shortNameHint": "공백 없이 최대 3자",
             "validation": {
                 "nameRequired": "근무명을 입력해 주세요.",
-                "shortNameFirstKey": "첫 글자는 일본어, 영문, 숫자 또는 기호(- . _ 등)로 입력해 주세요.",
+                "shortNameFirstKey": "약자는 한글·영문·숫자·일본어·기호로 시작해 주세요.",
                 "shortNameRequired": "근무 약자를 입력해 주세요.",
                 "timeRequired": "근무 시간을 입력해 주세요."
             },
@@ -2512,7 +2512,7 @@ export const ko = {
                     "nameDuplicate": "다른 근무명을 입력해 주세요.",
                     "nameRequired": "근무명을 입력해 주세요.",
                     "shortNameDuplicate": "같은 약자가 이미 있어요.",
-                    "shortNameFirstKey": "약자는 영문·숫자·일본어·기호로 시작해 주세요.",
+                    "shortNameFirstKey": "약자는 한글·영문·숫자·일본어·기호로 시작해 주세요.",
                     "shortNameLength": "약자는 공백 없이 3자까지 입력해 주세요.",
                     "shortNameRequired": "약자를 입력해 주세요.",
                     "timeFormat": "근무 시간은 07:00처럼 입력해 주세요.",
@@ -3148,7 +3148,7 @@ export const ko = {
                     "nameDuplicate": "다른 근무명을 입력해 주세요.",
                     "nameRequired": "근무명을 입력해 주세요.",
                     "shortNameDuplicate": "같은 약자가 이미 있어요.",
-                    "shortNameFirstKey": "첫 글자는 일본어, 영문, 숫자 또는 기호(- . _ 등)로 입력해 주세요.",
+                    "shortNameFirstKey": "약자는 한글·영문·숫자·일본어·기호로 시작해 주세요.",
                     "shortNameLength": "공백 없이 3글자까지 입력해 주세요.",
                     "shortNameRequired": "약자를 입력해 주세요.",
                     "timeFormat": "시간은 00:00 형식으로 입력해 주세요.",
@@ -3537,6 +3537,13 @@ export const ko = {
             "market": {
                 "freeAccess": "이 언어에서는 무료로 이용할 수 있어요.",
                 "legacyFree": "기존처럼 근무표를 만들고 AI로 조절할 수 있어요."
+            },
+            "freeSeparate": {
+                "automaticFill": "AI 자동 채우기",
+                "independentAllowances": "생성과 채팅 조절 횟수는 따로 차감돼요. 결과가 없거나 실패가 확정되면 차감하지 않아요.",
+                "remaining": "{{remaining}}회 남음",
+                "chatExhausted": "이번 달 채팅 AI 조절 횟수를 모두 사용했어요. 직접 수정은 계속 이용할 수 있어요.",
+                "generationExhausted": "이번 달 자동 채우기 횟수를 모두 사용했어요."
             }
         }
     },
@@ -3754,7 +3761,7 @@ export const en: TLocale = {
             "shortNameHint": "Up to 3 characters, no spaces",
             "validation": {
                 "nameRequired": "Enter a shift name.",
-                "shortNameFirstKey": "Start with a Japanese character, Latin letter, number, or symbol like -, ., _.",
+                "shortNameFirstKey": "Start the abbreviation with a Korean or Japanese character, a Latin letter, a number, or a symbol.",
                 "shortNameRequired": "Enter a shift abbreviation.",
                 "timeRequired": "Enter shift times."
             },
@@ -6180,7 +6187,7 @@ export const en: TLocale = {
                     "nameDuplicate": "Use a different shift name.",
                     "nameRequired": "Enter a shift name.",
                     "shortNameDuplicate": "This abbreviation is already in use.",
-                    "shortNameFirstKey": "Start the abbreviation with a Latin letter, number, Japanese character, or symbol.",
+                    "shortNameFirstKey": "Start the abbreviation with a Korean or Japanese character, a Latin letter, a number, or a symbol.",
                     "shortNameLength": "Use up to 3 characters for the abbreviation, without spaces.",
                     "shortNameRequired": "Enter an abbreviation.",
                     "timeFormat": "Enter shift times in HH:mm format, for example 07:00.",
@@ -6816,7 +6823,7 @@ export const en: TLocale = {
                     "nameDuplicate": "Use a different shift name.",
                     "nameRequired": "Enter a shift name.",
                     "shortNameDuplicate": "This abbreviation is already in use.",
-                    "shortNameFirstKey": "Start with a Japanese character, Latin letter, number, or symbol like -, ., _.",
+                    "shortNameFirstKey": "Start the abbreviation with a Korean or Japanese character, a Latin letter, a number, or a symbol.",
                     "shortNameLength": "Use up to 3 characters without spaces.",
                     "shortNameRequired": "Enter an abbreviation.",
                     "timeFormat": "Use the 00:00 time format.",
@@ -7205,6 +7212,13 @@ export const en: TLocale = {
             "market": {
                 "freeAccess": "Dutying is available for free in this language.",
                 "legacyFree": "Create schedules and adjust them with AI as before."
+            },
+            "freeSeparate": {
+                "automaticFill": "Automatic AI fill",
+                "independentAllowances": "Generation and chat adjustments use separate allowances. No applicable result or a confirmed failure does not consume a use.",
+                "remaining": "{{remaining}} uses remaining",
+                "chatExhausted": "You have used all chat AI adjustments for this month. You can still edit the schedule directly.",
+                "generationExhausted": "You have used all automatic fills for this month."
             }
         }
     },
@@ -7420,7 +7434,7 @@ export const ja: TLocale = {
             "shortNameHint": "スペースなしで3文字まで",
             "validation": {
                 "nameRequired": "勤務名を入力してください。",
-                "shortNameFirstKey": "最初の文字は日本語、英字、数字、記号（- . _ など）で入力してください。",
+                "shortNameFirstKey": "略称の先頭は韓国語・日本語・英字・数字・記号で入力してください。",
                 "shortNameRequired": "勤務略称を入力してください。",
                 "timeRequired": "勤務時間を入力してください。"
             },
@@ -9846,7 +9860,7 @@ export const ja: TLocale = {
                     "nameDuplicate": "別の勤務名を入力してください。",
                     "nameRequired": "勤務名を入力してください。",
                     "shortNameDuplicate": "同じ略称がすでに使われています。",
-                    "shortNameFirstKey": "略称の先頭は英字・数字・日本語・記号にしてください。",
+                    "shortNameFirstKey": "略称の先頭は韓国語・日本語・英字・数字・記号で入力してください。",
                     "shortNameLength": "略称はスペースなしで3文字まで入力してください。",
                     "shortNameRequired": "略称を入力してください。",
                     "timeFormat": "勤務時間は07:00のように入力してください。",
@@ -10482,7 +10496,7 @@ export const ja: TLocale = {
                     "nameDuplicate": "別の勤務名を入力してください。",
                     "nameRequired": "勤務名を入力してください。",
                     "shortNameDuplicate": "同じ略称がすでに使われています。",
-                    "shortNameFirstKey": "最初の文字は日本語、英字、数字、記号（- . _ など）で入力してください。",
+                    "shortNameFirstKey": "略称の先頭は韓国語・日本語・英字・数字・記号で入力してください。",
                     "shortNameLength": "スペースなしで3文字まで入力してください。",
                     "shortNameRequired": "略称を入力してください。",
                     "timeFormat": "時間は00:00形式で入力してください。",
@@ -10871,6 +10885,13 @@ export const ja: TLocale = {
             "market": {
                 "freeAccess": "この言語では無料でご利用いただけます。",
                 "legacyFree": "これまでどおり勤務表の作成とAIでの調整を利用できます。"
+            },
+            "freeSeparate": {
+                "automaticFill": "AI自動入力",
+                "independentAllowances": "生成とチャット調整の回数は別々に消費されます。適用できる結果が得られなかった場合や失敗が確定した場合は、回数を消費しません。",
+                "remaining": "残り{{remaining}}回",
+                "chatExhausted": "今月のチャットAI調整の回数をすべて使い切りました。手動編集は引き続き利用できます。",
+                "generationExhausted": "今月の自動入力の回数をすべて使い切りました。"
             }
         }
     },
@@ -11086,7 +11107,7 @@ export const zh: TLocale = {
             "shortNameHint": "最多3个字符，不含空格",
             "validation": {
                 "nameRequired": "请输入您的工作名称。",
-                "shortNameFirstKey": "首字符请输入日文、英文字母、数字或符号（如 -、.、_）。",
+                "shortNameFirstKey": "缩写请以韩文、日文、英文字母、数字或符号开头。",
                 "shortNameRequired": "请输入您的工作缩写。",
                 "timeRequired": "请输入您的工作时间。"
             },
@@ -13512,7 +13533,7 @@ export const zh: TLocale = {
                     "nameDuplicate": "请输入不同的职位名称。",
                     "nameRequired": "请输入您的工作名称。",
                     "shortNameDuplicate": "此缩写已被使用。",
-                    "shortNameFirstKey": "缩写请以英文字母、数字、日文或符号开头。",
+                    "shortNameFirstKey": "缩写请以韩文、日文、英文字母、数字或符号开头。",
                     "shortNameLength": "缩写最多3个字符，请勿输入空格。",
                     "shortNameRequired": "请输入缩写。",
                     "timeFormat": "请按07:00这样的格式填写工作时间。",
@@ -14148,7 +14169,7 @@ export const zh: TLocale = {
                     "nameDuplicate": "请输入不同的职位名称。",
                     "nameRequired": "请输入您的工作名称。",
                     "shortNameDuplicate": "此缩写已被使用。",
-                    "shortNameFirstKey": "首字符请输入日文、英文字母、数字或符号（如 -、.、_）。",
+                    "shortNameFirstKey": "缩写请以韩文、日文、英文字母、数字或符号开头。",
                     "shortNameLength": "请输入最多 3 个字符，不含空格。",
                     "shortNameRequired": "请输入缩写。",
                     "timeFormat": "请以 00:00 格式输入时间。",
@@ -14537,6 +14558,13 @@ export const zh: TLocale = {
             "market": {
                 "freeAccess": "您可以免费使用此语言版本。",
                 "legacyFree": "您可以像以前一样创建排班表，并通过AI进行调整。"
+            },
+            "freeSeparate": {
+                "automaticFill": "AI自动填充",
+                "independentAllowances": "生成和聊天调整分别扣除各自的使用次数。未产生可应用的结果或确认失败时，不扣次数。",
+                "remaining": "剩余{{remaining}}次",
+                "chatExhausted": "本月的聊天AI调整次数已用完。你仍可手动修改排班表。",
+                "generationExhausted": "本月的自动填充次数已用完。"
             }
         }
     },
@@ -14752,7 +14780,7 @@ export const zhTW: TLocale = {
             "shortNameHint": "最多3個字元，不含空格",
             "validation": {
                 "nameRequired": "請輸入您的工作名稱。",
-                "shortNameFirstKey": "首字元請輸入日文、英文字母、數字或符號（如 -、.、_）。",
+                "shortNameFirstKey": "縮寫請以韓文、日文、英文字母、數字或符號開頭。",
                 "shortNameRequired": "請輸入您的工作縮寫。",
                 "timeRequired": "請輸入您的工作時間。"
             },
@@ -17178,7 +17206,7 @@ export const zhTW: TLocale = {
                     "nameDuplicate": "請輸入不同的職位名稱。",
                     "nameRequired": "請輸入您的工作名稱。",
                     "shortNameDuplicate": "此縮寫已被使用。",
-                    "shortNameFirstKey": "縮寫請以英文字母、數字、日文或符號開頭。",
+                    "shortNameFirstKey": "縮寫請以韓文、日文、英文字母、數字或符號開頭。",
                     "shortNameLength": "縮寫最多3個字元，請勿輸入空格。",
                     "shortNameRequired": "請輸入縮寫。",
                     "timeFormat": "請依07:00這樣的格式填寫工作時間。",
@@ -17814,7 +17842,7 @@ export const zhTW: TLocale = {
                     "nameDuplicate": "請輸入不同的職位名稱。",
                     "nameRequired": "請輸入您的工作名稱。",
                     "shortNameDuplicate": "此縮寫已被使用。",
-                    "shortNameFirstKey": "首字元請輸入日文、英文字母、數字或符號（如 -、.、_）。",
+                    "shortNameFirstKey": "縮寫請以韓文、日文、英文字母、數字或符號開頭。",
                     "shortNameLength": "請輸入最多 3 個字元，不含空格。",
                     "shortNameRequired": "請輸入縮寫。",
                     "timeFormat": "請以 00:00 格式輸入時間。",
@@ -18203,6 +18231,13 @@ export const zhTW: TLocale = {
             "market": {
                 "freeAccess": "您可以免費使用此語言版本。",
                 "legacyFree": "您可以像以前一樣建立班表，並透過AI進行調整。"
+            },
+            "freeSeparate": {
+                "automaticFill": "AI自動填入",
+                "independentAllowances": "生成與聊天調整會分別扣除各自的使用次數。未產生可套用的結果或確認失敗時，不扣次數。",
+                "remaining": "剩餘{{remaining}}次",
+                "chatExhausted": "本月的聊天AI調整次數已用完。你仍可手動修改班表。",
+                "generationExhausted": "本月的自動填入次數已用完。"
             }
         }
     },
@@ -18418,7 +18453,7 @@ export const th: TLocale = {
             "shortNameHint": "ไม่เกิน 3 ตัวอักษร ไม่เว้นวรรค",
             "validation": {
                 "nameRequired": "ป้อนชื่อกะ",
-                "shortNameFirstKey": "ขึ้นต้นด้วยอักษรญี่ปุ่น อักษรละติน ตัวเลข หรือสัญลักษณ์ เช่น -, ., _",
+                "shortNameFirstKey": "คำย่อต้องขึ้นต้นด้วยอักษรเกาหลี ญี่ปุ่น ละติน ตัวเลข หรือสัญลักษณ์",
                 "shortNameRequired": "ป้อนคำย่อกะ",
                 "timeRequired": "ป้อนเวลากะ"
             },
@@ -20844,7 +20879,7 @@ export const th: TLocale = {
                     "nameDuplicate": "ใช้ชื่อกะอื่น",
                     "nameRequired": "ป้อนชื่อกะ",
                     "shortNameDuplicate": "มีการใช้ตัวย่อนี้แล้ว",
-                    "shortNameFirstKey": "คำย่อต้องขึ้นต้นด้วยอักษรละติน ตัวเลข อักษรญี่ปุ่น หรือสัญลักษณ์",
+                    "shortNameFirstKey": "คำย่อต้องขึ้นต้นด้วยอักษรเกาหลี ญี่ปุ่น ละติน ตัวเลข หรือสัญลักษณ์",
                     "shortNameLength": "คำย่อใช้ได้ไม่เกิน 3 ตัวอักษร โดยไม่เว้นวรรค",
                     "shortNameRequired": "ป้อนคำย่อ",
                     "timeFormat": "กรอกเวลาเวรในรูปแบบ เช่น 07:00",
@@ -21480,7 +21515,7 @@ export const th: TLocale = {
                     "nameDuplicate": "ใช้ชื่อกะอื่น",
                     "nameRequired": "ป้อนชื่อกะ",
                     "shortNameDuplicate": "มีการใช้ตัวย่อนี้แล้ว",
-                    "shortNameFirstKey": "ขึ้นต้นด้วยอักษรญี่ปุ่น อักษรละติน ตัวเลข หรือสัญลักษณ์ เช่น -, ., _",
+                    "shortNameFirstKey": "คำย่อต้องขึ้นต้นด้วยอักษรเกาหลี ญี่ปุ่น ละติน ตัวเลข หรือสัญลักษณ์",
                     "shortNameLength": "ใช้ได้ถึง 3 ตัวอักษรโดยไม่ต้องเว้นวรรค",
                     "shortNameRequired": "ป้อนคำย่อ",
                     "timeFormat": "ใช้รูปแบบเวลา 00:00",
@@ -21869,6 +21904,13 @@ export const th: TLocale = {
             "market": {
                 "freeAccess": "คุณสามารถใช้ Dutying ในภาษานี้ได้ฟรี",
                 "legacyFree": "คุณยังสร้างตารางเวรและปรับตารางด้วย AI ได้เหมือนเดิม"
+            },
+            "freeSeparate": {
+                "automaticFill": "จัดตารางเวรอัตโนมัติด้วย AI",
+                "independentAllowances": "การสร้างตารางเวรและการปรับผ่านแชตจะนับจำนวนครั้งแยกกัน หากไม่มีผลลัพธ์ที่นำไปใช้ได้หรือยืนยันว่าดำเนินการไม่สำเร็จ จะไม่นับจำนวนครั้ง",
+                "remaining": "เหลือ {{remaining}} ครั้ง",
+                "chatExhausted": "คุณใช้การปรับตารางเวรผ่านแชตด้วย AI ครบจำนวนครั้งของเดือนนี้แล้ว คุณยังแก้ไขตารางด้วยตนเองได้",
+                "generationExhausted": "คุณใช้การจัดตารางอัตโนมัติครบจำนวนครั้งของเดือนนี้แล้ว"
             }
         }
     },
@@ -22084,7 +22126,7 @@ export const vi: TLocale = {
             "shortNameHint": "Tối đa 3 ký tự, không dấu cách",
             "validation": {
                 "nameRequired": "Nhập tên ca.",
-                "shortNameFirstKey": "Bắt đầu bằng ký tự tiếng Nhật, chữ cái Latinh, số hoặc ký hiệu như -, ., _.",
+                "shortNameFirstKey": "Bắt đầu chữ viết tắt bằng ký tự tiếng Hàn, tiếng Nhật, chữ Latinh, số hoặc ký hiệu.",
                 "shortNameRequired": "Nhập tên viết nghỉ của ca.",
                 "timeRequired": "Nhập thời gian thay đổi."
             },
@@ -24510,7 +24552,7 @@ export const vi: TLocale = {
                     "nameDuplicate": "Sử dụng tên ca khác.",
                     "nameRequired": "Nhập tên ca.",
                     "shortNameDuplicate": "Chữ viết tắt này đã được sử dụng.",
-                    "shortNameFirstKey": "Bắt đầu viết tắt bằng chữ Latinh, số, ký tự tiếng Nhật hoặc ký hiệu.",
+                    "shortNameFirstKey": "Bắt đầu chữ viết tắt bằng ký tự tiếng Hàn, tiếng Nhật, chữ Latinh, số hoặc ký hiệu.",
                     "shortNameLength": "Nhập viết tắt tối đa 3 ký tự, không có dấu cách.",
                     "shortNameRequired": "Nhập một từ viết nghỉ.",
                     "timeFormat": "Nhập giờ ca theo dạng như 07:00.",
@@ -25146,7 +25188,7 @@ export const vi: TLocale = {
                     "nameDuplicate": "Sử dụng tên ca khác.",
                     "nameRequired": "Nhập tên ca.",
                     "shortNameDuplicate": "Chữ viết tắt này đã được sử dụng.",
-                    "shortNameFirstKey": "Bắt đầu bằng ký tự tiếng Nhật, chữ cái Latinh, số hoặc ký hiệu như -, ., _.",
+                    "shortNameFirstKey": "Bắt đầu chữ viết tắt bằng ký tự tiếng Hàn, tiếng Nhật, chữ Latinh, số hoặc ký hiệu.",
                     "shortNameLength": "Sử dụng tối đa 3 ký tự không có dấu cách.",
                     "shortNameRequired": "Nhập một từ viết nghỉ.",
                     "timeFormat": "Sử dụng định dạng thời gian 00:00.",
@@ -25535,6 +25577,13 @@ export const vi: TLocale = {
             "market": {
                 "freeAccess": "Bạn có thể sử dụng Dutying miễn phí bằng ngôn ngữ này.",
                 "legacyFree": "Bạn vẫn có thể tạo lịch và điều chỉnh bằng AI như trước."
+            },
+            "freeSeparate": {
+                "automaticFill": "Tự động điền bằng AI",
+                "independentAllowances": "Lượt tạo lịch và lượt điều chỉnh qua trò chuyện được trừ riêng. Không trừ lượt nếu không có kết quả áp dụng được hoặc đã xác nhận xử lý thất bại.",
+                "remaining": "Còn {{remaining}} lượt",
+                "chatExhausted": "Bạn đã dùng hết lượt điều chỉnh qua trò chuyện bằng AI trong tháng này. Bạn vẫn có thể chỉnh sửa lịch trực thủ công.",
+                "generationExhausted": "Bạn đã dùng hết lượt tự động điền trong tháng này."
             }
         }
     },

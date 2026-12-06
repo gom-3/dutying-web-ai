@@ -248,8 +248,8 @@ describe('request review actions', () => {
         const onEditSchedule = vi.fn();
         const props = renderReview({plan: {...conflictPlan, state: 'FAILED', reasonCodes: [reason]}, onEditSchedule});
 
-        expect(screen.getByText('요청을 처리하지 못했어요.')).toBeVisible();
-        expect(screen.getByText(/어떤 근무를 어떻게 바꿀지 확인하지 못했어요/)).toHaveTextContent('근무표는 변경되지 않았어요.');
+        expect(screen.getByText('이번 요청은 아직 근무표에 반영되지 않았어요.')).toBeVisible();
+        expect(screen.getByText('입력한 조건으로 반영할 변경안을 아직 확인하지 못했어요.')).toBeVisible();
         expect(screen.queryByRole('button', {name: '요청 다시 확인하기'})).not.toBeInTheDocument();
         expect(screen.queryByRole('list')).not.toBeInTheDocument();
         await user.click(screen.getByRole('button', {name: '요청 수정하기'}));

@@ -232,3 +232,20 @@ describe('workspace plans', () => {
         expect(mocks.get).not.toHaveBeenCalled();
     });
 });
+
+it('advertises monthly Free generation and chat independently while Plus keeps its shared allowance', async () => {
+    await i18n.changeLanguage('ko');
+    mocks.get.mockResolvedValue([
+        {id: 'FREE', config: policy('FREE', {generate: 1, adjust: 3, features: {AI_CHAT_ADJUST: true}})},
+        {id: 'PLUS', config: policy('PLUS', {generate: 30, adjust: 10})},
+    ]);
+    mount();
+    await screen.findByText('0원');
+
+    const [free, plus] = screen.getAllByRole('article');
+
+    expect(within(free).getByText('1회')).toBeInTheDocument();
+    expect(within(free).getByText('3회')).toBeInTheDocument();
+    expect(within(plus).getByText('30회')).toBeInTheDocument();
+    expect(within(plus).queryByText('10회')).not.toBeInTheDocument();
+});

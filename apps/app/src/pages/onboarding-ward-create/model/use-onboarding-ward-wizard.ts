@@ -18,6 +18,7 @@ import {captureRosterImportEvent} from '@/shared/util/abto';
 import {trackProductOutcome} from '@/shared/util/growth-analytics';
 import {
     applyParsedWardData,
+    buildCreateWardPayload,
     buildUploadedMonthlySchedulesFromParsedWardData,
     buildUploadedTeamSchedulesFromParsedWardData,
     buildOnboardingParseDraftInjection,
@@ -87,6 +88,7 @@ import {normalizeOnboardingScheduleFile, parseOnboardingScheduleTemplate} from '
 import {localizeOnboardingShiftNames} from './shift-type-labels';
 import {sortNursesByMode} from './sort';
 import {createOnboardingWardCreateExecutor, type TOnboardingWardCreateSubmission} from './submission';
+import {buildAssistedRules, seedAssistedDraft, type TAssistedOnboarding, type TAssistedRules} from './intake';
 import {getOnboardingSubmissionError} from './submission-error';
 import type {TSortMode} from './types';
 import {buildOnboardingWardIdentityPayload} from './ward-identity';
@@ -142,6 +144,7 @@ type TOnboardingWardWizardOptions = {
     initialHospitalName?: string;
     requireDraftRestore?: boolean;
     firstSaveOnly?: boolean;
+    assisted?: TAssistedOnboarding;
 };
 
 const parseScheduleTemplateSafely = async (file: File, options?: TOnboardingWardParseOptions) => {
@@ -319,6 +322,7 @@ const normalizeRestoredConstraintCandidates = (
 const normalizePersistedDraft = (draft: TOnboardingWardDraft, labels?: TOnboardingDraftLabels): TOnboardingWardDraft =>
     ensureOnboardingAnnualLeave(
         normalizeOnboardingDivisions({
+            assistedRules: draft.assistedRules,
             onboardingSignals: normalizeOnboardingSignals(draft.onboardingSignals),
             currentStep: draft.currentStep,
             uploadedFileName: draft.uploadedFileName,
@@ -852,9 +856,10 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
     );
     const draftTouchedRef = useRef(false);
     const skipNextAutosaveRef = useRef(false);
-    const shouldResetStepOnRestoreRef = useRef(shouldResetStepFromHistoryState());
+    const shouldResetStepOnRestoreRef = useRef(!options.assisted && shouldResetStepFromHistoryState());
     const [draft, setDraft] = useState<TOnboardingWardDraft>(() => {
         const initialDraft = createInitialDraft(onboardingDraftLabels);
+        if (options.assisted) return seedAssistedDraft(initialDraft, options.assisted.review, onboardingDraftLabels);
         const hospitalName = options.initialHospitalName?.trim();
 
         return hospitalName && isValidWardIdentityName(hospitalName, HOSPITAL_NAME_MAX_LENGTH)
@@ -1902,7 +1907,7 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                     (source) => {
                         const parsedDraft = applyParsedWardData(
                             {...source, importWarnings: [...new Set(warnings)]},
-                            parsedWardData,
+                            source.assistedRules ? {...parsedWardData, wardName: undefined, hospitalName: undefined} : parsedWardData,
                             onboardingDraftLabels,
                         );
 
@@ -2178,7 +2183,14 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
         setSubmissionStatus('submitting');
 
         try {
-            const submission = await onboardingWardCreateExecutor(nextDraft);
+            const submission = options.assisted
+                ? {
+                      ward: await options.assisted.complete(
+                          buildCreateWardPayload(nextDraft, fallbackWardName),
+                          buildAssistedRules(nextDraft),
+                      ),
+                  }
+                : await onboardingWardCreateExecutor(nextDraft);
 
             setCreatedWard(submission.ward ?? null);
             setSubmissionStatus('success');
@@ -2231,6 +2243,10 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
     };
 
     return {
+        updateAssistedRules: (update: (rules: TAssistedRules) => TAssistedRules) => {
+            markDraftTouched();
+            setDraft((current) => (current.assistedRules ? {...current, assistedRules: update(current.assistedRules)} : current));
+        },
         draft,
         activeTeamId,
         setSelectedTeamId,

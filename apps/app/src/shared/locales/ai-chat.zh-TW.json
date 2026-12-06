@@ -52,8 +52,8 @@
             "moreNurses": "{{count}}更多",
             "memberSettings": "檢視會員設定(新選項卡)",
             "offSettingsTitle": "檢查休假班別設定。",
-            "autofillTitle": "自動排班未完成",
-            "adjustTitle": "班表無法調整。",
+            "autofillTitle": "已保留目前的班表。",
+            "adjustTitle": "已保留目前的班表。",
             "retryConditions": "檢查條件並重新排班",
             "conflictDetailsMissing": "衝突細節不可用. 檢視設定或更改請求,然後再次填寫。",
             "conflictTitle": "某些條件不能合併",
@@ -73,7 +73,7 @@
             "input": "某些日程資訊是缺少或不一致的.\n檢視錶和您的請求. 您的前日程是無變的。",
             "unknown": "班表未能完成,準確原因未能找到.\n您的前班表未改變. 請再次嘗試。",
             "review": "審查班表",
-            "summary": "班表沒有改變。",
+            "summary": "已保留目前的班表。",
             "openChat": "開啟對話",
             "pairedNightStaffingEvidence": "依目前人數條件，{{date}} 的 {{night}} 至少需要 {{minimumNight}} 人，其中最多 {{maximumContinuation}} 人可在 {{nextDate}} 轉為 {{continuation}}。因此至少 {{minimumRepeats}} 人需要連續上 {{night}}。",
             "requestedStaffingFixedShortfall": "{{date}} · {{shift}}：保留固定排班時，指定人員中最多可安排 {{maximum}} 人，低於要求的最低人數 {{minimum}} 人。你想怎麼調整當日的人數下限？",
@@ -94,7 +94,7 @@
         "close": "關閉 AI 自動排班",
         "assistant": "Dutying AI",
         "failure": {
-            "title": "請求無法完成。",
+            "title": "請求狀態",
             "waitSeconds": "請在大約{{count}}秒內再次嘗試。",
             "waitMinutes": "請在約{{count}}分鐘內再次嘗試。",
             "waitHours": "請在大約{{count}}小時內再次嘗試。",
@@ -172,6 +172,7 @@
             "reviewAdjustmentAgain": "在繼續之前,再審查以前的變更請求。",
             "interruptedHistory": "我們無法確認您最後的請求結果.\n檢視是否在您的班表中出現更改。",
             "interruptedHistoryLegacy": "在您離開之前的請求結果未被確認. 在您選擇下一個行動之前,請檢查班表。",
+            "failureEvidenceUnavailable": "這段對話中沒有可供說明的失敗紀錄。",
             "historyUnavailable": "無法在這個瀏覽器中儲存聊天曆史,當你離開時可能會失去一些訊息。",
             "fixedHelp": "點選再次,以刪除更改.\n其他更改將再次填寫。"
         },
@@ -358,7 +359,7 @@
         "previous": "上一筆 談話",
         "replaced": "被修訂的請求取代",
         "regenerating": "自動化再次",
-        "failed": "未能處理請求，請重試。",
+        "failed": "這項請求尚未套用至班表。",
         "unexpectedOperation": "答案不是更改調整,班表已儲存,請再試一次。",
         "invalidCell": "護理師、日期或班別不能在此日程中找到,請審查請求。",
         "lockedCell": "請求與固定或請求的轉換相矛盾. 重新嘗試之前檢查儲存格。",
@@ -528,9 +529,9 @@
             "description": "描述你想改變什麼,如“減少隔離日期”。\n固定轉換保持在位置. 編輯在您的請求審查時停止。\n審查結果,如果需要,請放棄,然後儲存或確認班表。",
             "confirm": "得到它"
         },
-        "interpretFailureTitle": "我們無法處理您的請求。",
-        "interpretRejected": "我們無法確定哪些更改或如何更改它們.\n您的班表沒有改變. 請隨時更改一個,或者直接編輯班表。",
-        "interpretUnavailable": "審查您的請求時出現錯誤阻止了工作開始.\n您的班表沒有改變. 您可以直接編輯。",
+        "interpretFailureTitle": "這項請求尚未套用至班表。",
+        "interpretRejected": "尚未確認符合請求條件的調整方案。",
+        "interpretUnavailable": "請求確認已中斷，稍後可以重試同一項請求。",
         "resultSatisfaction": {
             "addReason": "新增一個理由",
             "close": "關閉",
@@ -654,7 +655,7 @@
             "adjustmentTaskLabel": "日程更新任務",
             "adjustmentProgressConversation": "班表更新進展對話",
             "adjustmentResultReady": "您的日程更新已準備好",
-            "adjustmentFailed": "班表更新無法完成,檢視結果。",
+            "adjustmentFailed": "已保留目前的班表，可在對話中查看詳情。",
             "queued": "被告",
             "computing": "計算",
             "validating": "檢查結果",
@@ -666,7 +667,7 @@
             "viewResult": "檢查結果",
             "resultReady": "您的 自動排班 結果已準備好",
             "sourceChanged": "計算結束了,您的編輯已儲存。",
-            "failed": "自動排班 未能完成 檢視結果"
+            "failed": "已保留目前的班表，可在對話中查看詳情。"
         },
         "autofillLoadingOverlay": {
             "yourScheduleIsReady": "你的日程已準備好",
@@ -688,7 +689,7 @@
             "adjustment": "調整",
             "attempt": "嘗試",
             "completed": "完成",
-            "failed": "失敗",
+            "failed": "未套用",
             "outcomeNeedsChecking": "結果需要檢查"
         },
         "semanticReview": {
@@ -708,7 +709,7 @@
             "reviewYourRequest": "檢視您的請求",
             "fixedShiftConflict": "固定轉型衝突",
             "reviewNeeded": "需要審查",
-            "requestReviewFailed": "請求審查失敗",
+            "requestReviewFailed": "未套用",
             "calculationCompleted": "計算完成",
             "previousRequest2": "上一條請求",
             "reviewRequestConditions": "審查請求條件",
@@ -1010,7 +1011,7 @@
         "reviseUnsentRequest": "編輯我的請求",
         "reviewSavedRequest": "恢復請求",
         "reviewSavedRequestHint": "您可以在輸入框中檢視請求並重新傳送。",
-        "previousRequestFailed": "我們無法處理以前的請求。",
+        "previousRequestFailed": "上一項請求尚未套用",
         "editScheduleDirectly": "直接編輯班表",
         "adjustCurrentSchedule": "調整當前班表",
         "saveRequest": "儲存請求",

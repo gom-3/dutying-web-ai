@@ -4,8 +4,7 @@ import {Link} from 'react-router';
 import useAuth from '@/features/auth';
 import useAuthStore from '@/features/auth/model/store';
 import ROUTE from '@/shared/constant/path';
-import {isAiChatAdjustmentAllowed} from './ai-chat-adjustment';
-import {aiFillRemainingLabel, aiFillUsage} from './ai-fill-usage';
+import {aiFillUsage} from './ai-fill-usage';
 import {getOnlyWardScope, scopePath, useCommercialContext, useWardEntitlement} from './api';
 import {HospitalEntry} from './hospital-entry';
 import {useKoreanBillingLanguage} from './locale-policy';
@@ -78,58 +77,22 @@ export function CommercialEntry({compact = false, showBilling = true}: {compact?
     );
 }
 export function AiPlanNotice({
-    hasResult = false,
     showUpgrade = true,
     renderUpgrade,
 }: {
-    hasResult?: boolean;
     showUpgrade?: boolean;
     renderUpgrade?: (reason: 'quota' | 'chat-adjust') => ReactNode;
 }) {
     const billingLanguage = useKoreanBillingLanguage();
     const q = useWardEntitlement();
     const ward = useAuthStore((s) => s.wardId);
-    const {i18n} = useTranslation();
-    const ko = i18n.language.startsWith('ko');
 
-    if (!billingLanguage || !q.data || !ward) return null;
+    if (!billingLanguage || q.isError || !q.data || !ward || !showUpgrade || q.data.separateAiAllowances === true) return null;
 
-    const e = q.data;
-    const usage = aiFillUsage(e);
+    const usage = aiFillUsage(q.data);
     const exhausted = usage?.enforced !== false && usage?.remaining === 0;
-    const chatRestricted = !isAiChatAdjustmentAllowed(e);
 
-    return (
-        <>
-            <aside
-                className="flex flex-wrap items-center gap-3 rounded-xl bg-gray-7 px-4 py-3 text-sm"
-                aria-label={ko ? 'AI 사용량' : 'AI allowance'}
-            >
-                <span>
-                    {e.plan} · {ko ? 'AI 채우기' : 'AI fill'} {aiFillRemainingLabel(usage, ko)}
-                </span>
-                {e.capacity.overLimit ? (
-                    <span>
-                        {ko
-                            ? '편성 인원을 조정하면 새 월과 AI를 이용할 수 있습니다.'
-                            : 'Review staff capacity to start a new month or use AI.'}
-                    </span>
-                ) : null}
-                <Link to={wardBillingPath(ward)}>
-                    {e.canManageBilling
-                        ? ko
-                            ? '요금제·추가 횟수'
-                            : 'Plan & additional uses'
-                        : ko
-                          ? 'OWNER에게 요청'
-                          : 'Request from owner'}
-                </Link>
-            </aside>
-            {showUpgrade &&
-                (exhausted || (e.plan === 'FREE' && hasResult && chatRestricted)) &&
-                renderUpgrade?.(exhausted ? 'quota' : 'chat-adjust')}
-        </>
-    );
+    return exhausted ? renderUpgrade?.('quota') : null;
 }
 
 export function PlanFeatureNotice({action}: {action: 'BOARD_CREATE' | 'REQUEST_SUBMIT'}) {

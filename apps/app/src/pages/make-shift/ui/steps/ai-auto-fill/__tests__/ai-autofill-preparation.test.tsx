@@ -28,7 +28,7 @@ describe('interrupted request history', () => {
     it('shows an unconfirmed adjustment as a neutral notice instead of a failed-request alert', () => {
         render(<AiFailureMessage message={i18n.t('aiAdjust.preparation.interruptedHistory')} />);
         expect(screen.getByText('이전 요청 결과를 확인하지 못했어요.')).toBeVisible();
-        expect(screen.queryByText('요청을 처리하지 못했어요.')).not.toBeInTheDocument();
+        expect(screen.queryByText('요청 상태 확인')).not.toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 });

@@ -5,11 +5,9 @@ export const aiAutofillUiKo = {
             'AI 채우기로 만든 근무표에서 바꾸고 싶은 내용을 적어 주세요. 예: “하루만 쉬는 날을 줄여줘”.\n고정한 근무는 유지하고 나머지 근무를 수정해요. 요청을 확인하는 동안에는 근무표를 편집할 수 없어요.\n바뀐 내용을 확인하고 필요하면 되돌린 뒤 저장·확정해 주세요.',
         confirm: '확인했어요',
     },
-    interpretFailureTitle: '요청을 처리하지 못했어요.',
-    interpretRejected:
-        '어떤 근무를 어떻게 바꿀지 확인하지 못했어요.\n근무표는 변경되지 않았어요. 바꾸고 싶은 내용을 한 가지씩 나눠 요청하거나 표에서 직접 수정해 주세요.',
-    interpretUnavailable:
-        '요청을 확인하는 중 오류가 생겨 작업을 시작하지 못했어요.\n근무표는 변경되지 않았어요. 표에서 직접 수정할 수 있어요. 문제가 계속되면 고객지원에 알려 주세요.',
+    interpretFailureTitle: '이번 요청은 아직 근무표에 반영되지 않았어요.',
+    interpretRejected: '입력한 조건으로 반영할 변경안을 아직 확인하지 못했어요.',
+    interpretUnavailable: '요청 확인이 중단됐어요. 잠시 후 같은 요청으로 다시 시도할 수 있어요.',
     resultSatisfaction: {
         addReason: '이유 남기기',
         close: '닫기',
@@ -132,7 +130,7 @@ export const aiAutofillUiKo = {
         adjustmentTaskLabel: '근무표 수정 작업',
         adjustmentProgressConversation: '근무표 수정 진행 대화',
         adjustmentResultReady: '근무표 수정 결과가 준비됐어요',
-        adjustmentFailed: '아직 요청을 반영하지 않았어요. 아래 이유와 다음 방법을 확인해 주세요.',
+        adjustmentFailed: '현재 근무표를 유지했어요. 대화에서 이유를 확인할 수 있어요.',
         queued: '대기 중',
         computing: '계산 중',
         validating: '결과 확인 중',
@@ -145,7 +143,7 @@ export const aiAutofillUiKo = {
         viewResult: '결과 확인',
         resultReady: 'AI 채우기 결과가 준비됐어요',
         sourceChanged: '계산이 끝났어요. 수정한 근무표는 유지했어요.',
-        failed: 'AI 채우기를 마치지 못했어요. 결과를 확인해 주세요.',
+        failed: '현재 근무표를 유지했어요. 대화에서 이유를 확인할 수 있어요.',
     },
     autofillLoadingOverlay: {
         yourScheduleIsReady: '근무표가 준비됐어요',
@@ -167,7 +165,7 @@ export const aiAutofillUiKo = {
         adjustment: '수정',
         attempt: '회차',
         completed: '완료',
-        failed: '실패',
+        failed: '미반영',
         outcomeNeedsChecking: '결과 확인 필요',
     },
     semanticReview: {
@@ -187,7 +185,7 @@ export const aiAutofillUiKo = {
         reviewYourRequest: '요청 내용을 확인해 주세요',
         fixedShiftConflict: '고정한 근무와 맞지 않음',
         reviewNeeded: '다시 확인 필요',
-        requestReviewFailed: '요청 확인 오류',
+        requestReviewFailed: '미반영',
         calculationCompleted: '요청 계산 완료',
         previousRequest2: '이전 요청',
         reviewRequestConditions: '요청 조건 확인',
@@ -393,11 +391,9 @@ export const aiAutofillUiEn = {
             'Describe what you want to change, such as “Reduce isolated days off.”\nFixed shifts stay in place. Editing is paused while your request is reviewed.\nReview the result, undo if needed, then save or confirm the schedule.',
         confirm: 'Got it',
     },
-    interpretFailureTitle: 'We could not process your request.',
-    interpretRejected:
-        'We could not determine which shifts to change or how to change them.\nYour schedule has not changed. Request one change at a time, or edit the schedule directly.',
-    interpretUnavailable:
-        'An error while reviewing your request prevented the work from starting.\nYour schedule has not changed. You can edit it directly. Contact support if the problem continues.',
+    interpretFailureTitle: 'This request has not been applied to the schedule.',
+    interpretRejected: 'We could not verify a change that meets your request.',
+    interpretUnavailable: 'The request check was interrupted. You can retry the same request shortly.',
     resultSatisfaction: {
         addReason: 'Add a reason',
         close: 'Close',
@@ -520,7 +516,7 @@ export const aiAutofillUiEn = {
         adjustmentTaskLabel: 'Schedule update task',
         adjustmentProgressConversation: 'Schedule update progress conversation',
         adjustmentResultReady: 'Your schedule update is ready',
-        adjustmentFailed: 'The schedule update could not be completed. Check the result.',
+        adjustmentFailed: 'The current schedule was kept. See the conversation for details.',
         queued: 'Queued',
         computing: 'Calculating',
         validating: 'Checking the result',
@@ -533,7 +529,7 @@ export const aiAutofillUiEn = {
         viewResult: 'Check result',
         resultReady: 'Your autofill result is ready',
         sourceChanged: 'Calculation finished. Your edits were preserved.',
-        failed: 'Autofill could not finish. Check the result.',
+        failed: 'The current schedule was kept. See the conversation for details.',
     },
     autofillLoadingOverlay: {
         yourScheduleIsReady: 'Your schedule is ready',
@@ -555,7 +551,7 @@ export const aiAutofillUiEn = {
         adjustment: 'Adjustment',
         attempt: ' attempt',
         completed: 'Completed',
-        failed: 'Failed',
+        failed: 'Not applied',
         outcomeNeedsChecking: 'Outcome needs checking',
     },
     semanticReview: {
@@ -575,7 +571,7 @@ export const aiAutofillUiEn = {
         reviewYourRequest: 'Review your request',
         fixedShiftConflict: 'Fixed shift conflict',
         reviewNeeded: 'Review needed',
-        requestReviewFailed: 'Request review failed',
+        requestReviewFailed: 'Not applied',
         calculationCompleted: 'Calculation completed',
         previousRequest2: 'Previous request',
         reviewRequestConditions: 'Review request conditions',
@@ -784,11 +780,9 @@ export const aiAutofillUiJa = {
             '「単発の休みを減らして」など、変更したい内容を入力してください。\n固定した勤務は維持されます。リクエストの確認中は勤務表を編集できません。\n結果を確認し、必要なら元に戻してから保存・確定してください。',
         confirm: '確認しました',
     },
-    interpretFailureTitle: 'リクエストを処理できませんでした。',
-    interpretRejected:
-        'どの勤務をどのように変更するか確認できませんでした。\n勤務表は変更されていません。変更したい内容を一つずつリクエストするか、勤務表を直接編集してください。',
-    interpretUnavailable:
-        'リクエストの確認中にエラーが発生し、処理を開始できませんでした。\n勤務表は変更されていません。直接編集することもできます。問題が続く場合はサポートにお知らせください。',
+    interpretFailureTitle: '今回の依頼はまだ勤務表に反映されていません。',
+    interpretRejected: '依頼の条件に合う変更案をまだ確認できていません。',
+    interpretUnavailable: '依頼の確認が中断されました。しばらくしてから同じ依頼で再試行できます。',
     resultSatisfaction: {
         addReason: '理由を添える',
         close: '閉じる',
@@ -911,7 +905,7 @@ export const aiAutofillUiJa = {
         adjustmentTaskLabel: '勤務表の修正タスク',
         adjustmentProgressConversation: '勤務表修正の進捗会話',
         adjustmentResultReady: '勤務表の修正結果ができました',
-        adjustmentFailed: '勤務表を修正できませんでした。結果を確認してください。',
+        adjustmentFailed: '現在の勤務表を維持しました。詳細は会話で確認できます。',
         queued: '待機中',
         computing: '計算中',
         validating: '結果を確認中',
@@ -924,7 +918,7 @@ export const aiAutofillUiJa = {
         viewResult: '結果を確認',
         resultReady: '自動作成の結果ができました',
         sourceChanged: '計算が完了しました。編集内容は維持されています。',
-        failed: '自動作成を完了できませんでした。結果を確認してください。',
+        failed: '現在の勤務表を維持しました。詳細は会話で確認できます。',
     },
     autofillLoadingOverlay: {
         yourScheduleIsReady: '勤務表ができました',
@@ -946,7 +940,7 @@ export const aiAutofillUiJa = {
         adjustment: '修正',
         attempt: '回目',
         completed: '完了',
-        failed: '失敗',
+        failed: '未反映',
         outcomeNeedsChecking: '結果の確認が必要',
     },
     semanticReview: {
@@ -966,7 +960,7 @@ export const aiAutofillUiJa = {
         reviewYourRequest: 'リクエスト内容を確認してください',
         fixedShiftConflict: '固定勤務との競合',
         reviewNeeded: '再確認が必要',
-        requestReviewFailed: 'リクエストの確認エラー',
+        requestReviewFailed: '未反映',
         calculationCompleted: 'リクエストの計算完了',
         previousRequest2: '以前のリクエスト',
         reviewRequestConditions: 'リクエスト条件の確認',

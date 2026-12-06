@@ -6,6 +6,7 @@ import {Link, useLocation} from 'react-router';
 import useAuth from '@/features/auth';
 import {getIsDemoSignupLoginReason} from '@/features/auth/model/demo-session';
 import {buildSocialSignupRegisterPath} from '@/features/auth/model/social-signup';
+import {isWardIntakePath, rememberWardIntake} from '@/features/auth/model/ward-intake-return';
 import i18n from '@/i18n';
 import {AuthAPI} from '@/shared/api';
 import {AppleIcon, KakaoIcon, LineIcon} from '@/shared/assets/svg';
@@ -149,6 +150,8 @@ function LoginPage() {
     } = useAuth();
     const params = new URLSearchParams(search);
     const nextPath = sanitizeInternalPath(params.get('next'), ROUTE.HOME);
+    const intakeNext = isWardIntakePath(nextPath) ? `?next=${encodeURIComponent(nextPath)}` : '';
+    useEffect(() => rememberWardIntake(nextPath), [nextPath]);
     const isDemoSignupFlow = getIsDemoSignupLoginReason(search);
     const isSignupPage = pathname === ROUTE.SIGN_UP;
     const isQaLogin = !isSignupPage && params.get('qa') === '1';
@@ -699,7 +702,7 @@ function LoginPage() {
             });
 
             trackProductOutcome('sign_up', 'password');
-            handleLogin(response.accessToken, ROUTE.REGISTER);
+            handleLogin(response.accessToken, intakeNext ? nextPath : ROUTE.REGISTER);
         } catch (error) {
             setSignupError(error instanceof Error ? error.message : t('page.login.feedback.signupFailed'));
         } finally {
@@ -852,7 +855,10 @@ function LoginPage() {
                             </button>
                             <p className="text-center text-sm text-gray-3">
                                 {t('page.login.noAccountPrompt')}{' '}
-                                <Link to={ROUTE.SIGN_UP} className="font-semibold text-main-1 underline underline-offset-[3px]">
+                                <Link
+                                    to={ROUTE.SIGN_UP + intakeNext}
+                                    className="font-semibold text-main-1 underline underline-offset-[3px]"
+                                >
                                     {t('page.login.signupLink')}
                                 </Link>
                             </p>
@@ -1157,7 +1163,10 @@ function LoginPage() {
                             </button>
                             <p className="text-center text-sm text-gray-3">
                                 {t('page.login.hasAccountPrompt')}{' '}
-                                <Link to={ROUTE.SIGN_IN} className="font-semibold text-main-1 underline underline-offset-[3px]">
+                                <Link
+                                    to={ROUTE.SIGN_IN + intakeNext}
+                                    className="font-semibold text-main-1 underline underline-offset-[3px]"
+                                >
                                     {t('page.login.loginLink')}
                                 </Link>
                             </p>
