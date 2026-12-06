@@ -6,6 +6,13 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.71 - 2026-12-07
+
+- `@dutying/app` (patch): Clarify trial capacity and pricing, simplify editor usage displays, and keep AI loading failures separate from plan upgrade prompts.
+- `@dutying/app` (patch): Show independent monthly Free generation and chat adjustment allowances while preserving shared Plus usage and existing result recovery.
+- `@dutying/app` (patch): 근무표 조건을 확인하는 질문에 채팅 안에서 답할 수 있습니다. AI 요청을 다시 시도할 때 이전 결과와 사유를 확인할 수 있습니다. 병동 설정을 이어서 진행할 때 기존 근무유형 약어를 보존합니다.
+- `@dutying/app` (patch): Keep ward hospital connection requests hidden until the connection rollout is explicitly enabled.
+
 ## 1.3.70 - 2026-12-06
 
 - `@dutying/app` (patch): Move ward usage and billing into My Page, remove billing notices from the schedule editor, and place AI quick replies below the assistant question. Add a subtle right-panel shadow while preserving the existing scheduling steps and payment return routes.

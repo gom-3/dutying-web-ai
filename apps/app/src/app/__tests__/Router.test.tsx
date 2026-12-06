@@ -41,6 +41,7 @@ vi.mock('@/widgets/layouts/auth-layout', async () => {
 });
 vi.mock('@/pages/onboarding-ward-create', () => ({default: () => <div>ward onboarding route</div>}));
 vi.mock('@/pages/ward-intake-review', () => ({default: () => <div>prepared ward review route</div>}));
+vi.mock('@/pages/error', () => ({NotFoundPage: () => <div>not found route</div>}));
 vi.mock('@/widgets/layouts/main-layout', async () => {
     const {Outlet} = await import('react-router-dom');
 
@@ -97,6 +98,7 @@ describe('Router', () => {
     });
 
     afterEach(() => {
+        vi.unstubAllEnvs();
         Object.defineProperty(window, 'location', {
             configurable: true,
             value: originalLocation,
@@ -160,11 +162,26 @@ describe('Router', () => {
         expect(await screen.findByText('commercial login route')).toBeInTheDocument();
     });
 
+    it('keeps prepared ward review disabled when the web app uses the production API', async () => {
+        const path = '/onboarding/ward-intake/8f2fc277-2564-4247-8fcf-436d632b6bd8';
+        vi.stubEnv('VITE_SERVER_URL', 'https://api.dutying.ai');
+
+        render(
+            <MemoryRouter initialEntries={[path]}>
+                <Router />
+            </MemoryRouter>,
+        );
+
+        expect(await screen.findByText('not found route')).toBeInTheDocument();
+        expect(screen.queryByText('prepared ward review route')).not.toBeInTheDocument();
+    });
+
     it.each([
         [ROUTE.ONBOARDING_WARD_CREATE, 'ward onboarding route'],
         ['/onboarding/ward-intake/8f2fc277-2564-4247-8fcf-436d632b6bd8', 'prepared ward review route'],
     ])('keeps the phone ward onboarding route %s inside the auth layout', async (path, heading) => {
         setPhoneDevice(true);
+        vi.stubEnv('VITE_SERVER_URL', 'https://dev.api.dutying.ai');
 
         render(
             <MemoryRouter initialEntries={[path]}>

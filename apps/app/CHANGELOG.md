@@ -1,5 +1,17 @@
 # @dutying/app
 
+## 1.3.71
+
+### Patch Changes
+
+- Clarify trial capacity and pricing, simplify editor usage displays, and keep AI loading failures separate from plan upgrade prompts.
+- Show independent monthly Free generation and chat adjustment allowances while preserving shared Plus usage and existing result recovery.
+- 근무표 조건을 확인하는 질문에 채팅 안에서 답할 수 있습니다. AI 요청을 다시 시도할 때 이전 결과와 사유를 확인할 수 있습니다. 병동 설정을 이어서 진행할 때 기존 근무유형 약어를 보존합니다.
+- Keep ward hospital connection requests hidden until the connection rollout is explicitly enabled.
+    - @dutying/api@1.3.71
+    - @dutying/domain@1.3.71
+    - @dutying/utils@1.3.71
+
 ## 1.3.70
 
 ### Patch Changes

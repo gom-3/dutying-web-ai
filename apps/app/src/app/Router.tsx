@@ -1,6 +1,6 @@
 import {Suspense, lazy} from 'react';
 import {matchPath, Navigate, Route, Routes, useLocation} from 'react-router-dom';
-import {isWardIntakePath} from '@/features/auth/model/ward-intake-return';
+import {isWardIntakeEnabled, isWardIntakePath} from '@/features/auth/model/ward-intake-return';
 import ROUTE from '@/shared/constant/path.ts';
 import {usePhoneDevice} from '@/shared/hook/use-phone-device';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
@@ -157,7 +157,9 @@ export const Router = () => {
                 </Route>
                 {/* 인증되지 않은 사용자가 접근할 수 없는 페이지 */}
                 <Route element={<AuthLayout />}>
-                    <Route path="/onboarding/ward-intake/:id" element={<WardIntakeReviewPage />} />
+                    {isWardIntakeEnabled() && (
+                        <Route path="/onboarding/ward-intake/:id" element={<WardIntakeReviewPage />} />
+                    )}
                     <Route path="/workspace/*" element={<WorkspacePage />} />
                     <Route element={<ProfileLayout />}>
                         <Route path={ROUTE.PROFILE} element={<ProfilePage />} />

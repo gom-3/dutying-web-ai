@@ -301,6 +301,7 @@ describe('LoginPage', () => {
     it.each([null, '/onboarding/ward-intake/8f2fc277-2564-4247-8fcf-436d632b6bd8'])(
         'verifies the signup email and resumes the requested flow (%s)',
         async (intakePath) => {
+            if (intakePath) vi.stubEnv('VITE_SERVER_URL', 'https://dev.api.dutying.ai');
             const user = userEvent.setup();
 
             mockSendAdminEmailVerification.mockResolvedValueOnce({email: 'admin@example.com'});
