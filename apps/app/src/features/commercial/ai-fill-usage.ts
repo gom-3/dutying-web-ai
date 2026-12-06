@@ -9,8 +9,12 @@ export function aiFillRemainingLabel(usage: Usage | undefined, ko: boolean): str
 }
 
 /** The v2 server is authoritative. Legacy cached payloads never turn 30 + 10 into 40. */
-export function aiFillUsage(e: Pick<Entitlement, 'usage' | 'restrictionStates'> | undefined): Usage | undefined {
+export function aiFillUsage(e: Pick<Entitlement, 'usage' | 'restrictionStates' | 'separateAiAllowances'> | undefined): Usage | undefined {
     const usage = e?.usage ?? [];
+
+    // This additive capability takes precedence even if a stale unified row is also cached.
+    if (e?.separateAiAllowances === true) return usage.find((entry) => entry.meter === 'FULL_GENERATE');
+
     const unified = usage.find((usage) => usage.meter === 'AI_FILL');
 
     if (unified) return unified;
@@ -51,4 +55,12 @@ export function aiFillUsage(e: Pick<Entitlement, 'usage' | 'restrictionStates'> 
             extra.reduce((sum, lot) => sum + lot.available, 0),
         lots,
     };
+}
+
+export function aiChatUsage(e: Pick<Entitlement, 'usage' | 'restrictionStates' | 'separateAiAllowances'> | undefined): Usage | undefined {
+    return e?.separateAiAllowances === true ? e.usage.find((entry) => entry.meter === 'PARTIAL_ADJUST') : aiFillUsage(e);
+}
+
+export function isAiAllowanceExhausted(usage: Usage | undefined): boolean {
+    return usage?.enforced !== false && usage?.remaining === 0;
 }

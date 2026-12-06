@@ -52,8 +52,8 @@
             "moreNurses": "{{count}}更多",
             "memberSettings": "查看会员设置(新选项卡)",
             "offSettingsTitle": "检查休息转换设置。",
-            "autofillTitle": "自动排班未完成",
-            "adjustTitle": "排班表无法调整。",
+            "autofillTitle": "已保留当前排班表。",
+            "adjustTitle": "已保留当前排班表。",
             "retryConditions": "检查条件并重新排班",
             "conflictDetailsMissing": "冲突细节不可用. 查看设置或更改请求,然后再次填写。",
             "conflictTitle": "某些条件不能合并",
@@ -73,7 +73,7 @@
             "input": "某些日程信息是缺少或不一致的.\n查看表和您的请求. 您的前日程是无变的。",
             "unknown": "排班表未能完成,准确原因未能找到.\n您的前排班表未改变. 请再次尝试。",
             "review": "审查排班表",
-            "summary": "排班表没有改变。",
+            "summary": "已保留当前排班表。",
             "openChat": "打开对话",
             "pairedNightStaffingEvidence": "按当前人数条件，{{date}} 的 {{night}} 至少需要 {{minimumNight}} 人，其中最多 {{maximumContinuation}} 人可在 {{nextDate}} 转为 {{continuation}}。因此至少 {{minimumRepeats}} 人需要连续上 {{night}}。",
             "requestedStaffingFixedShortfall": "{{date}} · {{shift}}：保留固定排班时，指定人员中最多可安排 {{maximum}} 人，少于要求的最低人数 {{minimum}} 人。你想怎样调整当天的人数下限？",
@@ -94,7 +94,7 @@
         "close": "关闭 AI 自动排班",
         "assistant": "Dutying AI",
         "failure": {
-            "title": "请求无法完成。",
+            "title": "请求状态",
             "waitSeconds": "请在大约{{count}}秒内再次尝试。",
             "waitMinutes": "请在约{{count}}分钟内再次尝试。",
             "waitHours": "请在大约{{count}}小时内再次尝试。",
@@ -172,6 +172,7 @@
             "reviewAdjustmentAgain": "在继续之前,再审查以前的变更请求。",
             "interruptedHistory": "我们无法确认您最后的请求结果.\n查看是否在您的排班表中出现更改。",
             "interruptedHistoryLegacy": "在您离开之前的请求结果未被确认. 在您选择下一个行动之前,请检查排班表。",
+            "failureEvidenceUnavailable": "这段对话中没有可供说明的失败记录。",
             "historyUnavailable": "无法在这个浏览器中保存聊天历史,当你离开时可能会失去一些消息。",
             "fixedHelp": "点击再次,以删除更改.\n其他更改将再次填写。"
         },
@@ -358,7 +359,7 @@
         "previous": "上一条 谈话",
         "replaced": "被修订的请求取代",
         "regenerating": "自动化再次",
-        "failed": "未能处理请求，请重试。",
+        "failed": "此请求尚未应用到排班表。",
         "unexpectedOperation": "答案不是更改调整,排班表已保存,请再试一次。",
         "invalidCell": "护士、日期或班次不能在此日程中找到,请审查请求。",
         "lockedCell": "请求与固定或请求的转换相矛盾. 重新尝试之前检查单元格。",
@@ -528,9 +529,9 @@
             "description": "描述你想改变什么,如“减少隔离日期”。\n固定转换保持在位置. 编辑在您的请求审查时停止。\n审查结果,如果需要,请放弃,然后保存或确认排班表。",
             "confirm": "得到它"
         },
-        "interpretFailureTitle": "我们无法处理您的请求。",
-        "interpretRejected": "我们无法确定哪些更改或如何更改它们.\n您的排班表没有改变. 请随时更改一个,或者直接编辑排班表。",
-        "interpretUnavailable": "审查您的请求时出现错误阻止了工作开始.\n您的排班表没有改变. 您可以直接编辑。",
+        "interpretFailureTitle": "此请求尚未应用到排班表。",
+        "interpretRejected": "尚未确认符合请求条件的调整方案。",
+        "interpretUnavailable": "请求检查已中断。稍后可以重试同一请求。",
         "resultSatisfaction": {
             "addReason": "添加一个理由",
             "close": "关闭",
@@ -654,7 +655,7 @@
             "adjustmentTaskLabel": "日程更新任务",
             "adjustmentProgressConversation": "排班表更新进展对话",
             "adjustmentResultReady": "您的日程更新已准备好",
-            "adjustmentFailed": "排班表更新无法完成,查看结果。",
+            "adjustmentFailed": "已保留当前排班表。可在对话中查看详情。",
             "queued": "被告",
             "computing": "计算",
             "validating": "检查结果",
@@ -666,7 +667,7 @@
             "viewResult": "检查结果",
             "resultReady": "您的 自动排班 结果已准备好",
             "sourceChanged": "计算结束了,您的编辑已保存。",
-            "failed": "自动排班 未能完成 查看结果"
+            "failed": "已保留当前排班表。可在对话中查看详情。"
         },
         "autofillLoadingOverlay": {
             "yourScheduleIsReady": "你的日程已准备好",
@@ -688,7 +689,7 @@
             "adjustment": "调整",
             "attempt": "尝试",
             "completed": "完成",
-            "failed": "失败",
+            "failed": "未应用",
             "outcomeNeedsChecking": "结果需要检查"
         },
         "semanticReview": {
@@ -708,7 +709,7 @@
             "reviewYourRequest": "查看您的请求",
             "fixedShiftConflict": "固定转型冲突",
             "reviewNeeded": "需要审查",
-            "requestReviewFailed": "请求审查失败",
+            "requestReviewFailed": "未应用",
             "calculationCompleted": "计算完成",
             "previousRequest2": "上一条请求",
             "reviewRequestConditions": "审查请求条件",
@@ -1010,7 +1011,7 @@
         "reviseUnsentRequest": "编辑我的请求",
         "reviewSavedRequest": "恢复请求",
         "reviewSavedRequestHint": "您可以在输入框中查看请求并重新发送。",
-        "previousRequestFailed": "我们无法处理以前的请求。",
+        "previousRequestFailed": "上一个请求尚未应用",
         "editScheduleDirectly": "直接编辑排班表",
         "adjustCurrentSchedule": "调整当前排班表",
         "saveRequest": "保存请求",

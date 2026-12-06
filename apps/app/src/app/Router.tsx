@@ -1,5 +1,6 @@
 import {Suspense, lazy} from 'react';
 import {matchPath, Navigate, Route, Routes, useLocation} from 'react-router-dom';
+import {isWardIntakeEnabled, isWardIntakePath} from '@/features/auth/model/ward-intake-return';
 import ROUTE from '@/shared/constant/path.ts';
 import {usePhoneDevice} from '@/shared/hook/use-phone-device';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
@@ -28,6 +29,7 @@ const EnterWard = lazy(() => import('@/pages/register/enter-ward-page.tsx'));
 const RegisterWard = lazy(() => import('@/pages/register/register-ward-page.tsx'));
 const OnboardingPage = lazy(() => import('@/pages/onboarding'));
 const OnboardingWardCreatePage = lazy(() => import('@/pages/onboarding-ward-create'));
+const WardIntakeReviewPage = lazy(() => import('@/pages/ward-intake-review'));
 const HomePage = lazy(() => import('@/pages/home'));
 const MakeShiftPage = lazy(() => import('@/pages/make-shift'));
 const DutyPage = lazy(() => import('@/pages/duty'));
@@ -55,6 +57,7 @@ export const Router = () => {
     if (
         isPhoneDevice &&
         !matchPath(ROUTE.ONBOARDING_WARD_CREATE, location.pathname) &&
+        !isWardIntakePath(location.pathname) &&
         ![
             '/billing',
             '/workspace',
@@ -154,6 +157,9 @@ export const Router = () => {
                 </Route>
                 {/* 인증되지 않은 사용자가 접근할 수 없는 페이지 */}
                 <Route element={<AuthLayout />}>
+                    {isWardIntakeEnabled() && (
+                        <Route path="/onboarding/ward-intake/:id" element={<WardIntakeReviewPage />} />
+                    )}
                     <Route path="/workspace/*" element={<WorkspacePage />} />
                     <Route element={<ProfileLayout />}>
                         <Route path={ROUTE.PROFILE} element={<ProfilePage />} />

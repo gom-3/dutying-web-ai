@@ -7,10 +7,12 @@ export function isAiChatAdjustmentAllowed(entitlement: Pick<Entitlement, 'policy
     return entitlement?.policy?.features?.AI_CHAT_ADJUST !== false;
 }
 
-export function aiChatAdjustmentNotice(ko: boolean): string {
+export function aiChatAdjustmentNotice(ko: boolean, quotaExhausted = false): string {
     const currentLanguage = normalizeWebLanguage(i18n.resolvedLanguage ?? i18n.language) ?? 'en';
     // Retain callers that explicitly request the old English fallback while the app is Korean.
     const language = ko ? 'ko' : currentLanguage === 'ko' ? 'en' : currentLanguage;
+
+    if (quotaExhausted) return i18n.getFixedT(language)('page.plusBilling.freeSeparate.chatExhausted');
 
     return i18n.getFixedT(language)('page.plusBilling.aiUpgrade.chatAdjustmentUnavailable', {
         defaultValue: ko

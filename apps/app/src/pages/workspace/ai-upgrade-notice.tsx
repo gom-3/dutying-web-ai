@@ -18,7 +18,7 @@ import './ai-upgrade-notice.css';
 
 type TUpgradeProps = {
     wardId: number;
-    reason: 'quota' | 'chat-adjust';
+    reason: 'quota' | 'chat-adjust' | 'generation-quota' | 'chat-quota';
     beforeRegister?: TBeforeTrialRegistration;
     onEditManually?: () => void;
     fallback?: ReactNode;
@@ -97,11 +97,18 @@ function RoutedAiUpgradeNotice({wardId, reason, beforeRegister, onEditManually, 
         <AssistantMessage plain fullWidth>
             <aside className="ai-upgrade-notice" role="note" aria-label={t('AI 사용량 확인', 'View AI usage')}>
                 <h3 className="ai-upgrade-notice__title">
-                    {eligible
-                        ? t('이어서 근무표를 AI로 원하는 대로 조절해 보세요.', 'Keep adjusting your schedule with AI.')
-                        : free && reason === 'chat-adjust'
-                          ? t('Plus에서 AI 조절을 이어서 이용해 보세요.', 'Keep adjusting your schedule with Plus.')
-                          : t('이번 이용기간의 AI 사용량을 모두 사용했어요.', 'You have used all AI fills for this period.')}
+                    {reason === 'generation-quota'
+                        ? t('이번 달 자동 채우기 횟수를 모두 사용했어요.', 'You have used all automatic fills for this month.')
+                        : reason === 'chat-quota'
+                          ? t(
+                                '이번 달 채팅 AI 조절 횟수를 모두 사용했어요. 직접 수정은 계속 이용할 수 있어요.',
+                                'You have used all chat AI adjustments for this month. You can still edit the schedule directly.',
+                            )
+                          : eligible
+                            ? t('이어서 근무표를 AI로 원하는 대로 조절해 보세요.', 'Keep adjusting your schedule with AI.')
+                            : free && reason === 'chat-adjust'
+                              ? t('Plus에서 AI 조절을 이어서 이용해 보세요.', 'Keep adjusting your schedule with Plus.')
+                              : t('이번 이용기간의 AI 사용량을 모두 사용했어요.', 'You have used all AI fills for this period.')}
                 </h3>
                 {eligible ? (
                     <div className="ai-upgrade-notice__description">

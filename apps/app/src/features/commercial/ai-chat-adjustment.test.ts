@@ -51,3 +51,27 @@ describe('AI chat adjustment entitlement', () => {
             );
     });
 });
+
+it.each(['ko', 'en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('localizes only the exhausted chat allowance in %s', async (language) => {
+    await i18n.changeLanguage(language);
+
+    for (const suffix of ['automaticFill', 'independentAllowances', 'remaining', 'chatExhausted', 'generationExhausted']) {
+        const resourceKey = `page.plusBilling.freeSeparate.${suffix}`;
+        const result = i18n.getFixedT(language)(resourceKey, {remaining: 3});
+
+        expect(i18n.exists(resourceKey, {lng: language, fallbackLng: false})).toBe(true);
+        expect(result).not.toContain('{{');
+        expect(result).not.toBe(resourceKey);
+    }
+
+    const key = 'page.plusBilling.freeSeparate.chatExhausted';
+    const notice = aiChatAdjustmentNotice(language === 'ko', true);
+
+    expect(notice).toBe(i18n.getFixedT(language)(key));
+    expect(notice).not.toBe(key);
+    expect(notice).not.toContain('{{');
+
+    if (language !== 'ko') expect(notice).not.toMatch(/[가-힣]/);
+
+    if (language !== 'ko' && language !== 'en') expect(notice).not.toBe(i18n.getFixedT('en')(key));
+});

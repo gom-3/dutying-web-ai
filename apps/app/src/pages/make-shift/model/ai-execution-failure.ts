@@ -1,6 +1,11 @@
 import type {TAutofillResponse} from '@dutying/api/ward';
 import i18n from '@/i18n';
-import {aiConversationFailure, type TAiConversationFailure, type TPersonalRestConflict} from './ai-conversation-failure';
+import {
+    aiConversationFailure,
+    withAiQuotaContext,
+    type TAiConversationFailure,
+    type TPersonalRestConflict,
+} from './ai-conversation-failure';
 import {authoringOutcome, canApplyAuthoringResult, authoringMessageKey} from './intent-first-authoring';
 import {readScheduleConflicts} from './schedule-conflicts';
 import type {TConversationOperation} from './schedule-conversation-api';
@@ -114,8 +119,11 @@ export function nightRunConflictMessages(response: TAutofillResponse): string[] 
     });
 }
 
-export function conversationOperationFailure(operation: TConversationOperation): TAiConversationFailure | null {
-    const failure =
+export function conversationOperationFailure(
+    operation: TConversationOperation,
+    separateAiAllowances = false,
+): TAiConversationFailure | null {
+    const original =
         (operation.result ? aiExecutionFailure(operation.result) : null) ??
         (operation.executionStatus === 'FAILED'
             ? aiConversationFailure(
@@ -123,6 +131,8 @@ export function conversationOperationFailure(operation: TConversationOperation):
                   i18n.t('aiAdjust.executionFailure.unknown'),
               )
             : null);
+
+    const failure = original ? withAiQuotaContext(original, operation.operationType, separateAiAllowances) : null;
 
     if (failure && operation.rateLimitedAdjustmentRetry) return {...failure, blocked: false, recovery: 'retry'};
 

@@ -3,6 +3,7 @@ import {Helmet} from 'react-helmet';
 import {Outlet, useLocation, useNavigate} from 'react-router';
 import useAuth from '@/features/auth';
 import {getDemoSessionInfo, isDemoSessionExpired} from '@/features/auth/model/demo-session';
+import {isWardIntakePath, rememberWardIntake} from '@/features/auth/model/ward-intake-return';
 import {useCommercialContext} from '@/features/commercial/api';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
@@ -33,6 +34,7 @@ export const AuthLayout = () => {
         }
 
         if (!isAuth || !accessToken) {
+            rememberWardIntake(pathname);
             navigate(`${ROUTE.LOGIN}?next=${encodeURIComponent(`${pathname}${search}`)}`, {replace: true});
 
             return;
@@ -44,6 +46,7 @@ export const AuthLayout = () => {
          * explicitly allowed here to avoid bouncing back to /register.
          */
         if (
+            isWardIntakePath(pathname) ||
             pathname.startsWith('/workspace') ||
             pathname.startsWith(ROUTE.BILLING + '/') ||
             pathname === ROUTE.BILLING ||

@@ -52,8 +52,8 @@
             "moreNurses": "và {{count}} nhiều hơn",
             "memberSettings": "Kiểm tra cài đặt thành viên (tiếng tab mới)",
             "offSettingsTitle": "Kiểm tra các cài đặt thay đổi.",
-            "autofillTitle": "Chưa thể xếp lịch tự động",
-            "adjustTitle": "Lịch không thể được điều chỉnh.",
+            "autofillTitle": "Lịch trực hiện tại được giữ nguyên.",
+            "adjustTitle": "Lịch trực hiện tại được giữ nguyên.",
             "retryConditions": "Kiểm tra điều kiện và xếp lịch lại",
             "conflictDetailsMissing": "Chi tiết xung đột không sẵn dùng. xem lại cài đặt của bạn hoặc thay đổi yêu cầu của bạn, sau đó điền lại. kết quả này đã không được áp dụng.",
             "conflictTitle": "Một số điều kiện không thể được đáp ứng cùng nhau",
@@ -73,7 +73,7 @@
             "input": "Một số thông tin lịch trực bị thiếu hoặc không phù hợp.\nXem bảng và yêu cầu của bạn. lịch trực trước của bạn không thay đổi.",
             "unknown": "Chương trình không thể hoàn thành, và nguyên nhân chính xác không có sẵn.\nChương trình trước của bạn không thay đổi.",
             "review": "Lập trình review",
-            "summary": "Lập trình không thay đổi.",
+            "summary": "Lịch trực hiện tại được giữ nguyên.",
             "openChat": "Mở cuộc trò chuyện",
             "pairedNightStaffingEvidence": "Với yêu cầu nhân sự hiện tại, ca {{night}} ngày {{date}} cần ít nhất {{minimumNight}} người, nhưng tối đa {{maximumContinuation}} người có thể chuyển sang ca {{continuation}} ngày {{nextDate}}. Vì vậy, ít nhất {{minimumRepeats}} người phải làm ca {{night}} liên tiếp.",
             "requestedStaffingFixedShortfall": "{{date}} · {{shift}}: Nếu giữ nguyên các ca đã cố định, chỉ có thể xếp tối đa {{maximum}} người trong nhóm được chỉ định, thấp hơn mức tối thiểu {{minimum}} người. Bạn muốn điều chỉnh mức tối thiểu của ngày này thế nào?",
@@ -94,7 +94,7 @@
         "close": "Đóng AI xếp lịch trực",
         "assistant": "Dutying AI",
         "failure": {
-            "title": "Yêu cầu không thể hoàn thành được.",
+            "title": "Trạng thái yêu cầu",
             "waitSeconds": "Xin vui lòng thử lại trong khoảng {{count}} giây.",
             "waitMinutes": "Xin vui lòng thử lại trong khoảng {{count}} phút.",
             "waitHours": "Xin vui lòng thử lại trong khoảng {{count}} giờ.",
@@ -172,6 +172,7 @@
             "reviewAdjustmentAgain": "Xem lại yêu cầu thay đổi trước đó một lần nữa trước khi tiếp tục.",
             "interruptedHistory": "Chúng tôi không thể xác nhận kết quả yêu cầu cuối cùng của bạn.\nKiểm tra xem các thay đổi có xuất hiện trong lịch trực của bạn hay không.",
             "interruptedHistoryLegacy": "Kết quả của yêu cầu trước khi bạn rời đi không được xác nhận. kiểm tra lịch trực trước khi chọn hành động tiếp theo của bạn.",
+            "failureEvidenceUnavailable": "Không tìm thấy bản ghi lỗi nào trong cuộc trò chuyện này để giải thích.",
             "historyUnavailable": "Bạn không thể lưu lịch sử trò chuyện trong trình duyệt này. một số tin nhắn có thể bị mất khi bạn rời đi.",
             "fixedHelp": "Nhấp lại một lần nữa để tắt thay đổi.\nCác thay đổi khác sẽ được điền lại."
         },
@@ -358,7 +359,7 @@
         "previous": "Cuộc trò chuyện trước",
         "replaced": "Thay thế bằng yêu cầu được sửa đổi",
         "regenerating": "Xếp lịch tự động lần nữa",
-        "failed": "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+        "failed": "Yêu cầu này chưa được áp dụng vào lịch trực.",
         "unexpectedOperation": "Câu trả lời không phải là một điều chỉnh thay đổi. lịch trực đã được lưu giữ. xin vui lòng thử lại.",
         "invalidCell": "Một điều dưỡng, ngày hoặc chuyển đổi không thể được tìm thấy trong lịch trực này. xin vui lòng xem lại yêu cầu.",
         "lockedCell": "Yêu cầu xung đột với một ca cố định hoặc được yêu cầu. xem lại ô trước khi thử lại.",
@@ -528,9 +529,9 @@
             "description": "Mô tả những gì bạn muốn thay đổi, chẳng hạn như “Hãy giảm yêu cầu.”\nCa cố định vẫn giữ vị trí. chỉnh sửa bị đình chỉ trong khi yêu cầu của bạn được xem xét.\nXem xét kết quả, undo nếu cần thiết, sau đó lưu hoặc xác nhận lịch trực.",
             "confirm": "Nhận nó"
         },
-        "interpretFailureTitle": "Chúng tôi không thể xử lý yêu cầu của bạn.",
-        "interpretRejected": "Chúng tôi không thể xác định những thay đổi nào để thay đổi hoặc làm thế nào để thay đổi chúng.\nLịch của bạn đã không thay đổi. yêu cầu một thay đổi tại một thời điểm, hoặc chỉnh sửa lịch trực tiếp.",
-        "interpretUnavailable": "Một sai lầm trong khi xem xét yêu cầu của bạn ngăn chặn công việc bắt đầu.\nLịch của bạn không thay đổi. bạn có thể chỉnh sửa nó trực tiếp.",
+        "interpretFailureTitle": "Yêu cầu này chưa được áp dụng vào lịch trực.",
+        "interpretRejected": "Chưa xác nhận được thay đổi nào đáp ứng các điều kiện trong yêu cầu.",
+        "interpretUnavailable": "Quá trình kiểm tra yêu cầu bị gián đoạn. Bạn có thể thử lại yêu cầu này sau.",
         "resultSatisfaction": {
             "addReason": "Thêm một lý do",
             "close": "Đóng",
@@ -654,7 +655,7 @@
             "adjustmentTaskLabel": "Thời gian cập nhật nhiệm vụ",
             "adjustmentProgressConversation": "Lịch cập nhật tiến trình cuộc trò chuyện",
             "adjustmentResultReady": "Bản cập nhật lịch trực của bạn đã sẵn sàng",
-            "adjustmentFailed": "Bản cập nhật lịch trực không thể hoàn thành. kiểm tra kết quả.",
+            "adjustmentFailed": "Lịch trực hiện tại được giữ nguyên. Xem chi tiết trong cuộc trò chuyện.",
             "queued": "Quả",
             "computing": "tính toán",
             "validating": "Kiểm tra kết quả",
@@ -666,7 +667,7 @@
             "viewResult": "Kiểm tra kết quả",
             "resultReady": "Kết quả xếp lịch tự động của bạn đã sẵn sàng",
             "sourceChanged": "Kết thúc tính toán, các bản chỉnh sửa của bạn đã được giữ lại.",
-            "failed": "Xếp lịch tự động không thể hoàn thành. kiểm tra kết quả."
+            "failed": "Lịch trực hiện tại được giữ nguyên. Xem chi tiết trong cuộc trò chuyện."
         },
         "autofillLoadingOverlay": {
             "yourScheduleIsReady": "Lịch trực của bạn đã sẵn sàng",
@@ -688,7 +689,7 @@
             "adjustment": "điều chỉnh",
             "attempt": "Cố gắng",
             "completed": "hoàn thành",
-            "failed": "thất bại",
+            "failed": "Chưa áp dụng",
             "outcomeNeedsChecking": "Kết quả cần kiểm tra"
         },
         "semanticReview": {
@@ -708,7 +709,7 @@
             "reviewYourRequest": "Đánh giá yêu cầu của bạn",
             "fixedShiftConflict": "Chiến tranh ca cố định",
             "reviewNeeded": "Đánh giá cần thiết",
-            "requestReviewFailed": "Yêu cầu đánh giá thất bại",
+            "requestReviewFailed": "Chưa áp dụng",
             "calculationCompleted": "tính toán hoàn thành",
             "previousRequest2": "Yêu cầu trước",
             "reviewRequestConditions": "Đánh giá yêu cầu điều kiện",
@@ -1010,7 +1011,7 @@
         "reviseUnsentRequest": "Edit yêu cầu của tôi",
         "reviewSavedRequest": "Đặt lại yêu cầu",
         "reviewSavedRequestHint": "Bạn có thể xem xét yêu cầu trong hộp nhập và gửi lại.",
-        "previousRequestFailed": "Không thể xử lý yêu cầu trước",
+        "previousRequestFailed": "Yêu cầu trước chưa được áp dụng",
         "editScheduleDirectly": "Sửa trực tiếp lịch trực",
         "adjustCurrentSchedule": "Điều chỉnh lịch trực hiện tại",
         "saveRequest": "Save request yêu cầu",

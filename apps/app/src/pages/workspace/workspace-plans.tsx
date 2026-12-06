@@ -112,6 +112,15 @@ function PlanCard({policy, displayName}: {policy: Policy; displayName?: string})
                         {t('회', ' uses')}
                     </dd>
                 </div>
+                {free && policy.features?.AI_CHAT_ADJUST !== false && policy.adjust > 0 ? (
+                    <div>
+                        <dt>{t('채팅 AI 조절', 'Chat AI adjustments')}</dt>
+                        <dd>
+                            {quantity(policy.adjust, t)}
+                            {t('회', ' uses')}
+                        </dd>
+                    </div>
+                ) : null}
             </dl>
             <p className="workspace-plans-card-note">
                 {hospital

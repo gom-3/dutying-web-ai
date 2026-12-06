@@ -73,7 +73,9 @@ describe('ongoing autofill entry', () => {
         );
         expect(screen.getByRole('region', {name: '근무표 수정 작업'})).toBeVisible();
         expect(screen.getByRole('status')).toHaveTextContent(
-            executionStatus === 'SUCCEEDED' ? '근무표 수정 결과가 준비됐어요' : '아직 요청을 반영하지 않았어요. 아래 이유와 다음 방법을 확인해 주세요.',
+            executionStatus === 'SUCCEEDED'
+                ? '근무표 수정 결과가 준비됐어요'
+                : '현재 근무표를 유지했어요. 대화에서 이유를 확인할 수 있어요.',
         );
         expect(screen.getByRole('status')).not.toHaveTextContent('AI 채우기');
     });
@@ -81,7 +83,7 @@ describe('ongoing autofill entry', () => {
         ['SUCCEEDED', 'APPLIED', 'AI 채우기 결과가 준비됐어요'],
         ['SUCCEEDED', 'NOT_APPLIED_SOURCE_CHANGED', '계산이 끝났어요. 수정한 근무표는 유지했어요.'],
         ['CANCELLED', 'NOT_APPLIED', '계산을 취소했어요. 근무표는 그대로예요.'],
-        ['FAILED', 'NOT_APPLIED', 'AI 채우기를 마치지 못했어요. 결과를 확인해 주세요.'],
+        ['FAILED', 'NOT_APPLIED', '현재 근무표를 유지했어요. 대화에서 이유를 확인할 수 있어요.'],
     ] as const)('keeps %s results reachable after closing the loader', (executionStatus, applyStatus, label) => {
         render(
             <AiExecutionDock

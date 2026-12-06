@@ -25,8 +25,11 @@ import {
     resolveOnboardingRotationSystem,
     useOnboardingWardWizard,
 } from './model';
+import {getOriginalImportDate, type TAssistedOnboarding} from './model/intake';
+import type {TOnboardingWardWizardActions} from './model/use-onboarding-ward-wizard';
 import {useHospitalOnboardingActions} from './model/use-hospital-onboarding-actions';
 import HeaderLogo from './ui/header-logo';
+import {IntakeOriginalFiles, IntakeRuleFields} from './ui/assisted-setup';
 import OnboardingNurseOrderTutorial from './ui/onboarding-nurse-order-tutorial';
 import OnboardingStepLayout from './ui/onboarding-step-layout';
 import SectionHeader from './ui/section-header';
@@ -45,11 +48,20 @@ const WARD_CREATED_GUIDE_STORAGE_KEY = 'dutying:onboardingWardCreatedGuide';
 
 type THospitalOnboardingContext = {organizationId: string; name: string};
 
-function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospitalOnboardingContext}) {
+export function OnboardingWardWizardPage({
+    hospitalContext,
+    assisted,
+    assistedActions,
+}: {
+    hospitalContext?: THospitalOnboardingContext;
+    assisted?: TAssistedOnboarding;
+    assistedActions?: TOnboardingWardWizardActions;
+}) {
     const {t} = useTypedTranslation();
     const {i18n} = useTranslation();
     const navigate = useNavigate();
-    const firstSaveOnly = usePhoneDevice();
+    const phone = usePhoneDevice();
+    const firstSaveOnly = phone && !assisted;
     const {
         state: {accountMe},
         actions: {handleGetAccountMe},
@@ -62,6 +74,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
         getStoredServiceRegion() ??
         getDefaultServiceRegionForLanguage(accountMe?.preferredLanguage ?? i18n.resolvedLanguage ?? i18n.language);
     const {
+        updateAssistedRules,
         draft,
         activeTeamId,
         setSelectedTeamId,
@@ -115,10 +128,11 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
         currentStepValidation,
         completionValidationIssues,
     } = useOnboardingWardWizard({
-        actions: hospitalActions,
+        actions: assistedActions ?? hospitalActions,
         initialHospitalName: hospitalContext?.name,
-        requireDraftRestore: !!hospitalContext || firstSaveOnly,
+        requireDraftRestore: !!hospitalContext || firstSaveOnly || !!assisted,
         firstSaveOnly,
+        assisted,
     });
     const [showDeleteTeamModal, setShowDeleteTeamModal] = useState(false);
     const [showIdentityNameError, setShowIdentityNameError] = useState(false);
@@ -390,7 +404,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
     };
 
     useEffect(() => {
-        if (hospitalContext) return;
+        if (hospitalContext || assisted) return;
 
         if (isOnboardingWardCreatePreviewAllowed()) return;
 
@@ -407,7 +421,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
         if (accountMe && !['INITIAL', 'NURSE_INFO_PENDING', 'WARD_SELECT_PENDING', 'WORKSPACE_SETUP_PENDING'].includes(accountMe.status)) {
             navigate(ROUTE.REGISTER);
         }
-    }, [accountMe, hospitalContext, isSubmitting, isSuccess, navigate]);
+    }, [accountMe, hospitalContext, assisted, isSubmitting, isSuccess, navigate]);
 
     useEffect(() => {
         if (!isSuccess) {
@@ -504,54 +518,74 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
                 );
             case 3:
                 return (
-                    <ScheduleInputStep
-                        key={scheduleImportCount}
-                        showUploadIntro={isScheduleUploadIntro}
-                        isReloadingFile={isReplacingSchedule}
-                        onClearUploadFeedback={clearUploadFeedback}
-                        onResetImport={async (target) => {
-                            const cleared = await resetScheduleMonth(activeTeamId, target);
+                    <>
+                        {assisted && assisted.review.originals.length > 0 && (
+                            <IntakeOriginalFiles
+                                files={assisted.review.originals}
+                                disabled={actionsDisabled}
+                                onImport={async (original, month) => {
+                                    const file = await assisted.downloadOriginal(original);
+                                    if (
+                                        await applyUploadedFiles(
+                                            [file],
+                                            month ? getOriginalImportDate(month) : undefined,
+                                            isReplacingSchedule,
+                                        )
+                                    ) {
+                                        openImportedSchedule();
+                                    }
+                                }}
+                            />
+                        )}
+                        <ScheduleInputStep
+                            key={scheduleImportCount}
+                            showUploadIntro={isScheduleUploadIntro}
+                            isReloadingFile={isReplacingSchedule}
+                            onClearUploadFeedback={clearUploadFeedback}
+                            onResetImport={async (target) => {
+                                const cleared = await resetScheduleMonth(activeTeamId, target);
 
-                            if (cleared) returnToScheduleEditor();
+                                if (cleared) returnToScheduleEditor();
 
-                            return cleared;
-                        }}
-                        onReplaceCode={(target, code, replacement) => replaceScheduleCode(activeTeamId, target, code, replacement)}
-                        photoConflicts={pendingPhotoAppend?.conflicts}
-                        photoConflictMonth={pendingPhotoAppend?.input}
-                        onResolvePhotoConflicts={(usePhoto) => {
-                            if (resolvePhotoAppend(usePhoto)) setScheduleView('editor');
-                        }}
-                        onCancelPhotoConflicts={cancelPhotoAppend}
-                        chooseFileButtonRef={chooseFileButtonRef}
-                        isEntryDisabled={actionsDisabled}
-                        onManualEntry={returnToScheduleEditor}
-                        draft={getScheduleInputDraft(draft)}
-                        selectedTeamId={activeTeamId}
-                        onSelectTeam={setSelectedTeamId}
-                        onAddTeam={addTeam}
-                        canAddTeam={canAddTeam}
-                        onTeamNameChange={updateTeamName}
-                        onDivisionNameChange={updateTeamDivisionName}
-                        onAddDivisionAfterRow={addScheduleDivisionAfterRow}
-                        onDeleteDivision={deleteScheduleDivision}
-                        onScheduleChange={updateScheduleInput}
-                        onUploadFile={async (files, options) => {
-                            if (!isReplacingSchedule) setScheduleView('upload');
+                                return cleared;
+                            }}
+                            onReplaceCode={(target, code, replacement) => replaceScheduleCode(activeTeamId, target, code, replacement)}
+                            photoConflicts={pendingPhotoAppend?.conflicts}
+                            photoConflictMonth={pendingPhotoAppend?.input}
+                            onResolvePhotoConflicts={(usePhoto) => {
+                                if (resolvePhotoAppend(usePhoto)) setScheduleView('editor');
+                            }}
+                            onCancelPhotoConflicts={cancelPhotoAppend}
+                            chooseFileButtonRef={chooseFileButtonRef}
+                            isEntryDisabled={actionsDisabled}
+                            onManualEntry={returnToScheduleEditor}
+                            draft={getScheduleInputDraft(draft)}
+                            selectedTeamId={activeTeamId}
+                            onSelectTeam={setSelectedTeamId}
+                            onAddTeam={addTeam}
+                            canAddTeam={canAddTeam}
+                            onTeamNameChange={updateTeamName}
+                            onDivisionNameChange={updateTeamDivisionName}
+                            onAddDivisionAfterRow={addScheduleDivisionAfterRow}
+                            onDeleteDivision={deleteScheduleDivision}
+                            onScheduleChange={updateScheduleInput}
+                            onUploadFile={async (files, options) => {
+                                if (!isReplacingSchedule) setScheduleView('upload');
 
-                            if (await applyUploadedFiles(files, options, isReplacingSchedule)) {
-                                openImportedSchedule();
-                            }
-                        }}
-                        photoBatch={photoBatch}
-                        onRetryPhotoBatch={async () => {
-                            if (await retryPhotoBatch()) openImportedSchedule();
-                        }}
-                        uploadStatus={uploadStatus}
-                        uploadError={uploadError}
-                        onDeleteTeam={handleDeleteTeamClick}
-                        isDeleteTeamDisabled={actionsDisabled || !activeTeam}
-                    />
+                                if (await applyUploadedFiles(files, options, isReplacingSchedule)) {
+                                    openImportedSchedule();
+                                }
+                            }}
+                            photoBatch={photoBatch}
+                            onRetryPhotoBatch={async () => {
+                                if (await retryPhotoBatch()) openImportedSchedule();
+                            }}
+                            uploadStatus={uploadStatus}
+                            uploadError={uploadError}
+                            onDeleteTeam={handleDeleteTeamClick}
+                            isDeleteTeamDisabled={actionsDisabled || !activeTeam}
+                        />
+                    </>
                 );
             case 4:
                 return (
@@ -568,23 +602,26 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
                 );
             case 5:
                 return (
-                    <NurseStep
-                        draft={draft}
-                        selectedTeamId={activeTeamId}
-                        sortMode={sortMode}
-                        onSortModeChange={setSortMode}
-                        onSelectTeam={setSelectedTeamId}
-                        onAddTeam={addTeam}
-                        canAddTeam={canAddTeam}
-                        onAddNurse={addNurse}
-                        onDeleteNurse={deleteNurse}
-                        onNurseChange={updateNurse}
-                        onTeamNameChange={updateTeamName}
-                        onDivisionNameChange={updateTeamDivisionName}
-                        onAddDivisionAfterNurse={addDivisionAfterNurse}
-                        onDeleteDivision={deleteDivision}
-                        onDragEnd={handleNurseDragEnd}
-                    />
+                    <>
+                        <NurseStep
+                            draft={draft}
+                            selectedTeamId={activeTeamId}
+                            sortMode={sortMode}
+                            onSortModeChange={setSortMode}
+                            onSelectTeam={setSelectedTeamId}
+                            onAddTeam={addTeam}
+                            canAddTeam={canAddTeam}
+                            onAddNurse={addNurse}
+                            onDeleteNurse={deleteNurse}
+                            onNurseChange={updateNurse}
+                            onTeamNameChange={updateTeamName}
+                            onDivisionNameChange={updateTeamDivisionName}
+                            onAddDivisionAfterNurse={addDivisionAfterNurse}
+                            onDeleteDivision={deleteDivision}
+                            onDragEnd={handleNurseDragEnd}
+                        />
+                        {assisted && <IntakeRuleFields draft={draft} onChange={updateAssistedRules} note={assisted.review.note} />}
+                    </>
                 );
             default:
                 return null;
@@ -592,7 +629,7 @@ function OnboardingWardWizardPage({hospitalContext}: {hospitalContext?: THospita
     })();
     const modalRoot = document.getElementById('modal-root') ?? document.body;
 
-    if ((hospitalContext || firstSaveOnly) && draftRestoreStatus !== 'ready') {
+    if ((hospitalContext || firstSaveOnly || assisted) && draftRestoreStatus !== 'ready') {
         return (
             <div className="min-h-screen bg-main-bg">
                 <HeaderLogo />

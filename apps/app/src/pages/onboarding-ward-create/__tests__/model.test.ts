@@ -582,7 +582,13 @@ describe('OnboardingWardCreatePage model', () => {
             expect.arrayContaining([{code: 'invalid-shift-short-name', step: 4, targetId: firstShift.id}]),
         );
 
-        const invalidFirstKeyDraft = updateShiftTypeDraft(symbolDraft, firstShift.id, {shortName: '교육'});
+        const koreanDraft = updateShiftTypeDraft(symbolDraft, firstShift.id, {shortName: '교육'});
+
+        expect(getStepValidation(koreanDraft, 4).issues).not.toEqual(
+            expect.arrayContaining([{code: 'invalid-shift-short-name', step: 4, targetId: firstShift.id}]),
+        );
+
+        const invalidFirstKeyDraft = updateShiftTypeDraft(symbolDraft, firstShift.id, {shortName: '💡'});
 
         expect(getStepValidation(invalidFirstKeyDraft, 4).issues).toEqual(
             expect.arrayContaining([{code: 'invalid-shift-short-name', step: 4, targetId: firstShift.id}]),

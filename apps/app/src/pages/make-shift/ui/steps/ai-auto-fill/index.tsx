@@ -16,8 +16,10 @@ import {useAnnualLeaveScheduleColumns} from '@/features/annual-leave/schedule-co
 import useAuth from '@/features/auth';
 import useAuthStore from '@/features/auth/model/store';
 import {aiChatAdjustmentNotice, isAiChatAdjustmentAllowed} from '@/features/commercial/ai-chat-adjustment';
+import {aiChatUsage, aiFillUsage, isAiAllowanceExhausted} from '@/features/commercial/ai-fill-usage';
 import {commercialGet, useWardEntitlement} from '@/features/commercial/api';
 import {batchCellsForReview, type CommercialBatchResult} from '@/features/commercial/batch-result';
+import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
 import {TrialRegistrationContext} from '@/features/commercial/trial-registration-context';
 import {
     buildSaveSnapshotDTO,
@@ -61,7 +63,7 @@ import {
     type TAiAutofillStatus,
 } from '../../../model/ai-autofill-state';
 import {carryOverOptions} from '../../../model/ai-carry-over';
-import {aiConversationFailure, type TAiConversationFailure} from '../../../model/ai-conversation-failure';
+import {aiConversationFailure, withAiQuotaContext, type TAiConversationFailure} from '../../../model/ai-conversation-failure';
 import {aiExecutionFailure, isGenerateReviewDraft} from '../../../model/ai-execution-failure';
 import {requestAiSchedule} from '../../../model/ai-schedule-provider';
 import {INTENT_FIRST_CONTRACT} from '../../../model/intent-first-authoring';
@@ -325,8 +327,12 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const {t} = useTypedTranslation();
     const language = i18n.resolvedLanguage ?? i18n.language;
     const entitlement = useWardEntitlement();
-    const chatAdjustmentAllowed = isAiChatAdjustmentAllowed(entitlement.data);
-    const chatAdjustmentNotice = aiChatAdjustmentNotice(language?.startsWith('ko') !== false);
+    const billingLanguage = useKoreanBillingLanguage();
+    const separateAiAllowances = billingLanguage && entitlement.data?.separateAiAllowances === true;
+    const generationQuotaExhausted = separateAiAllowances && isAiAllowanceExhausted(aiFillUsage(entitlement.data));
+    const chatQuotaExhausted = separateAiAllowances && isAiAllowanceExhausted(aiChatUsage(entitlement.data));
+    const chatAdjustmentAllowed = !billingLanguage || (isAiChatAdjustmentAllowed(entitlement.data) && !chatQuotaExhausted);
+    const chatAdjustmentNotice = aiChatAdjustmentNotice(language?.startsWith('ko') !== false, chatQuotaExhausted);
     const queryClient = useQueryClient();
     const {
         state: {wardId},
@@ -574,6 +580,14 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     // The conversation keeps examples and revisions in the same input.
     const adjustTextInputRef = useRef<TAdjustTextInputHandle>(null);
     const adjustActionRef = useRef<{fingerprint: string; key: string} | null>(null);
+    const submittedAiActions = useRef(new Map<string, string>());
+    const aiActionContext = JSON.stringify([accountId, wardId, currentShiftTeamId, year, month]);
+
+    useEffect(() => {
+        submittedAiActions.current.clear();
+        adjustActionRef.current = null;
+    }, [aiActionContext]);
+
     const interpretedRevisionRef = useRef<number | null>(null);
     const interpretSeqRef = useRef(0);
 
@@ -1570,12 +1584,22 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         let shouldKeepAiEffectVisible = false;
 
         try {
+            const actionScope = `${aiActionContext}:${action?.idempotencyKey ?? ''}`;
+            const actionPayload = JSON.stringify({doc: action?.doc, adjust, prompt});
+            const replaying = !!action?.idempotencyKey && submittedAiActions.current.get(actionScope) === actionPayload;
+
+            if (!replaying && ((!adjust && generationQuotaExhausted) || (adjust && chatQuotaExhausted)))
+                throw Object.assign(new Error('AI quota exhausted'), {serverCode: 'AI_QUOTA_EXHAUSTED'});
+
             const stateBeforeRequest = useShiftEditorStore.getState();
             const requestDoc = action?.doc ?? stateBeforeRequest.doc;
             // 조절은 고정·신청 근무와 자동완성 이후의 수동 편집을 보호한다.
             const adjustLocked = adjust
                 ? adjustLockedCellKeys(requestDoc, getEditedFilledCellsSinceBaseline(stateBeforeRequest.doc, lastAiGeneratedDocRef.current))
                 : undefined;
+
+            if (action?.idempotencyKey) submittedAiActions.current.set(actionScope, actionPayload);
+
             const result = await requestAiSchedule({
                 wardId: requestContext.wardId,
                 shiftTeamId: requestContext.shiftTeamId,
@@ -1633,12 +1657,13 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     });
                 }
 
-                const failure =
+                const originalFailure =
                     result.failure ??
                     aiConversationFailure(
                         result.notAllowed ? {serverCode: 'SCHEDULE_AUTOFILL_ADJUST_NOT_ALLOWED'} : {message: result.message},
                         t(adjust ? 'page.makeShift.aiRefill.adjust.failed' : 'page.makeShift.aiRefill.requestFailed'),
                     );
+                const failure = withAiQuotaContext(originalFailure, adjust ? 'ADJUST' : 'GENERATE', separateAiAllowances);
 
                 setAiStatus('error');
 
@@ -1849,7 +1874,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         } catch (error) {
             if (abortController.signal.aborted || aiRequestSeqRef.current !== requestSeq) return;
 
-            const failure = aiConversationFailure(error);
+            const failure = withAiQuotaContext(aiConversationFailure(error), adjust ? 'ADJUST' : 'GENERATE', separateAiAllowances);
 
             setAiStatus('error');
             setIsAdjustDialogOpen(true);
@@ -1958,7 +1983,10 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         void disableMonthRequests([request], readyContext);
     };
     const interpretAdjustText = async (text: string) => {
-        if (!chatAdjustmentAllowed) throw Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'});
+        if (!chatAdjustmentAllowed)
+            throw Object.assign(new Error(chatAdjustmentNotice), {
+                serverCode: chatQuotaExhausted ? 'AI_QUOTA_EXHAUSTED' : 'AI_CHAT_ADJUST_NOT_ALLOWED',
+            });
 
         if (wardId == null || currentShiftTeamId == null) throw new Error(t('aiAdjust.failed'));
 
@@ -2560,7 +2588,11 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const prepareAdjustment = (kind: 'generation' | 'adjustment' = 'adjustment') =>
         new Promise<void>((resolve, reject) => {
             if (kind === 'adjustment' && !chatAdjustmentAllowed) {
-                reject(Object.assign(new Error(chatAdjustmentNotice), {serverCode: 'AI_CHAT_ADJUST_NOT_ALLOWED'}));
+                reject(
+                    Object.assign(new Error(chatAdjustmentNotice), {
+                        serverCode: chatQuotaExhausted ? 'AI_QUOTA_EXHAUSTED' : 'AI_CHAT_ADJUST_NOT_ALLOWED',
+                    }),
+                );
 
                 return;
             }
@@ -3259,6 +3291,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     shift={orderedShift}
                     adjustEnabled={isAdjustEnabled}
                     chatAdjustmentAllowed={chatAdjustmentAllowed}
+                    separateAiAllowances={separateAiAllowances}
+                    generationQuotaExhausted={generationQuotaExhausted}
+                    chatQuotaExhausted={chatQuotaExhausted}
                     beforeTrialRegister={prepareTrialRegistration}
                     generationRequest={conversationGenerationRequest}
                     rebuildRequest={0}

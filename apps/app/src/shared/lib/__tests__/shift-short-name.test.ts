@@ -51,6 +51,11 @@ describe('shift short-name normalization', () => {
         expect(hasInvalidShiftShortNameEntryKey(input)).toBe(false);
     });
 
+    it.each(['주', '초번', '밤', '쉼'])('accepts the Korean roster abbreviation %s', (input) => {
+        expect(hasInvalidShiftShortNameEntryKey(input)).toBe(false);
+        expect(normalizeShiftShortNameInput(input)).toBe(input);
+    });
+
     it('normalizes width before counting characters or checking duplicate entry keys', () => {
         expect(normalizeShiftShortNameInput('ｎ１')).toBe('N1');
         expect(normalizeShiftShortNameInput('ﾊﾞﾝ')).toBe('バン');
