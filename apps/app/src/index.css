@@ -247,6 +247,9 @@
     --text-xl: 1.125rem;
     container: ai-chat / size;
     font-size: var(--text-base);
+    box-shadow:
+        -2px 0 6px rgb(24 32 47 / 4%),
+        -8px 0 24px -12px rgb(24 32 47 / 16%);
     visibility: hidden;
     transform: translate3d(calc(100% + 40px), 0, 0);
 }

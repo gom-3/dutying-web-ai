@@ -57,7 +57,8 @@ const NavigationBarItem = ({
 }: INavigationBarItemProps) => {
     const navigate = useNavigate();
     const {pathname} = useLocation();
-    const isSelected = Boolean(path) && (activePaths ?? [path]).some((activePath) => activePath === pathname);
+    const isSelected =
+        Boolean(path) && (activePaths ?? [path]).some((activePath) => activePath === pathname || pathname.startsWith(`${activePath}/`));
     const isDisabled = disabled || (!path && !onActivate);
     const [isPressedPreview, setIsPressedPreview] = useState(false);
     const [isNavigationPreview, setIsNavigationPreview] = useState(false);

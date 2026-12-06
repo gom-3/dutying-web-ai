@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.70
+
+### Patch Changes
+
+- Move ward usage and billing into My Page, remove billing notices from the schedule editor, and place AI quick replies below the assistant question. Add a subtle right-panel shadow while preserving the existing scheduling steps and payment return routes.
+    - @dutying/api@1.3.70
+    - @dutying/domain@1.3.70
+    - @dutying/utils@1.3.70
+
 ## 1.3.69
 
 ### Patch Changes

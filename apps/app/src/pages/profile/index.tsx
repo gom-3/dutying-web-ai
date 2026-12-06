@@ -45,6 +45,7 @@ import ConfirmActionDialog from '@/shared/ui/ConfirmActionDialog';
 import PageState from '@/shared/ui/PageState';
 import PhoneCountrySelect from '@/shared/ui/PhoneCountrySelect';
 import {Button} from '@/shared/ui/primitives/button';
+import {ProfilePageShell} from '@/widgets/profile-page-shell';
 import {findProfileNurse, getCurrentProfileImage, getProfileDisplayName, getProfilePhoneNum, isProfileFormDirty} from './model';
 
 type TProfileField = 'name' | 'phoneNum';
@@ -52,7 +53,7 @@ type TProfileErrors = Partial<Record<TProfileField, string>>;
 type TProfileTouched = Partial<Record<TProfileField, boolean>>;
 type TConfirmAction = 'logout' | 'deleteAccount';
 type TProfileContentProps = {
-    layout?: 'page' | 'modal';
+    layout?: 'page' | 'modal' | 'embedded';
 };
 
 const FIELD_CLASS =
@@ -184,6 +185,7 @@ export function ProfileContent({layout = 'page'}: TProfileContentProps = {}) {
     const {t} = useTypedTranslation();
     const {i18n} = useTranslation();
     const isModalLayout = layout === 'modal';
+    const isEmbeddedLayout = layout === 'embedded';
     const {
         state: {accountMe, accountMeStatus, _loaded, accessToken},
         actions: {handleGetAccountMe, handleLogout},
@@ -546,7 +548,14 @@ export function ProfileContent({layout = 'page'}: TProfileContentProps = {}) {
         'mx-auto flex w-full items-center justify-center px-8',
         isModalLayout ? 'min-h-[360px] max-w-[560px] py-8' : 'h-full max-w-306',
     );
-    const rootClassName = cn('mx-auto w-full', isModalLayout ? 'max-w-none px-6 pt-8 pb-5 sm:px-8' : 'max-w-[560px] px-4 py-8 md:px-0');
+    const rootClassName = cn(
+        'w-full',
+        isModalLayout
+            ? 'mx-auto max-w-none px-6 pt-8 pb-5 sm:px-8'
+            : isEmbeddedLayout
+              ? 'max-w-[640px]'
+              : 'mx-auto max-w-[560px] px-4 py-8 md:px-0',
+    );
     const headerClassName = cn('mx-auto flex items-start justify-between gap-4', isModalLayout ? 'max-w-none pr-10' : 'max-w-[480px]');
     const titleClassName = cn(
         'font-apple font-semibold text-sub-1',
@@ -554,7 +563,10 @@ export function ProfileContent({layout = 'page'}: TProfileContentProps = {}) {
     );
     const title = t('page.profile.title');
     const descriptionText = hasUnsavedChanges ? t('page.profile.unsavedDescription') : null;
-    const contentClassName = cn('mx-auto', isModalLayout ? 'mt-6 max-w-none space-y-6' : 'mt-6 max-w-[480px] space-y-4');
+    const contentClassName = cn(
+        'mx-auto',
+        isModalLayout ? 'mt-6 max-w-none space-y-6' : isEmbeddedLayout ? 'space-y-4' : 'mt-6 max-w-[480px] space-y-4',
+    );
     const profileSectionClassName = isModalLayout ? 'rounded-none border-0 bg-white p-0' : 'rounded-[24px] border-transparent p-6';
     const basicInfoSectionClassName = isModalLayout
         ? 'rounded-none border-0 border-t border-[#F2F4F6] bg-white px-0 pt-6 pb-0'
@@ -652,12 +664,18 @@ export function ProfileContent({layout = 'page'}: TProfileContentProps = {}) {
 
     return (
         <div className={rootClassName}>
-            <div className={headerClassName}>
-                <div>
-                    <h1 className={titleClassName}>{title}</h1>
-                    {descriptionText ? <p className="mt-1.5 font-apple text-sm text-gray-3">{descriptionText}</p> : null}
+            {isEmbeddedLayout ? (
+                descriptionText ? (
+                    <p className="mb-4 font-apple text-sm text-gray-3">{descriptionText}</p>
+                ) : null
+            ) : (
+                <div className={headerClassName}>
+                    <div>
+                        <h1 className={titleClassName}>{title}</h1>
+                        {descriptionText ? <p className="mt-1.5 font-apple text-sm text-gray-3">{descriptionText}</p> : null}
+                    </div>
                 </div>
-            </div>
+            )}
 
             <div className={contentClassName}>
                 <Card className={profileSectionClassName}>
@@ -872,7 +890,11 @@ export function ProfileContent({layout = 'page'}: TProfileContentProps = {}) {
 }
 
 function ProfilePage() {
-    return <ProfileContent />;
+    return (
+        <ProfilePageShell section="account">
+            <ProfileContent layout="embedded" />
+        </ProfilePageShell>
+    );
 }
 
 export default ProfilePage;
