@@ -1515,12 +1515,10 @@ export default function AiConversationSidebar({
             removeConditionId,
             retry = false,
             reviewBeforeExecution = false,
-            answerFor,
         }: {
             removeConditionId?: string;
             retry?: boolean;
             reviewBeforeExecution?: boolean;
-            answerFor?: {interpretationId: string | null; stateVersion?: number};
         } = {},
     ) => {
         const message = request.trim();
@@ -1658,9 +1656,6 @@ export default function AiConversationSidebar({
                     const invalidatedReference = !state && Boolean(reference) && !latestInterpretationId;
 
                     if (before && before.conversation.conversationId !== current.conversation.conversationId)
-                        throw new AiConversationInputError('staleRequest');
-
-                    if (answerFor && (latestInterpretationId !== answerFor.interpretationId || state?.version !== answerFor.stateVersion))
                         throw new AiConversationInputError('staleRequest');
 
                     if ((retry || !state) && reference && latestInterpretationId && reference !== latestInterpretationId)
@@ -2453,17 +2448,6 @@ export default function AiConversationSidebar({
     const answeringClarification = !editingRequest && (Boolean(pendingQuestion) || Boolean(clarificationTurn));
     const chatInputAllowed = chatAdjustmentAllowed || canContinueGeneration(detail);
     const question = clarificationQuestion(pendingQuestion, clarificationTurn?.semanticPlan?.summary);
-    const reasonCodes = clarificationTurn?.semanticPlan?.reasonCodes;
-    const answerOptions =
-        !answeringClarification || !question || text.trim()
-            ? []
-            : conversationState?.pendingQuestion?.answerField === 'STAFFING_SCOPE'
-              ? [t('aiConversationSidebar.answerWholeRoster')]
-              : (!pendingQuestion || pendingQuestion === clarificationTurn?.semanticPlan?.summary.trim()) &&
-                  reasonCodes?.length === 1 &&
-                  reasonCodes[0] === 'AGGREGATION_NOT_GROUNDED'
-                ? [t('aiConversationSidebar.answerCountEach'), t('aiConversationSidebar.answerCountTotal')]
-                : [];
     const composerPlaceholder = answeringClarification
         ? question
             ? t('aiConversationSidebar.clarificationAnswerPlaceholder')
@@ -4048,30 +4032,6 @@ export default function AiConversationSidebar({
                             inert={composerHidden}
                             aria-hidden={composerHidden}
                         >
-                            {!composerHidden && open && adjustEnabled && !running && detail && answerOptions.length > 0 && (
-                                <div className="flex flex-wrap gap-2" role="group" aria-describedby={clarificationId}>
-                                    {answerOptions.map((answer) => (
-                                        <button
-                                            key={answer}
-                                            type="button"
-                                            className={buttonClass}
-                                            onClick={() => {
-                                                setText(answer);
-                                                const {latestInterpretationId} = detail.conversation;
-                                                void interpret(answer, latestInterpretationId ?? undefined, {
-                                                    reviewBeforeExecution: true,
-                                                    answerFor: {
-                                                        interpretationId: latestInterpretationId,
-                                                        stateVersion: conversationState?.version,
-                                                    },
-                                                });
-                                            }}
-                                        >
-                                            {answer}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
                             {requestExamples.length > 0 && (
                                 <AiConversationRequestExamples
                                     examples={requestExamples}

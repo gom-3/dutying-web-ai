@@ -8,7 +8,7 @@ export const aiAdjustKo = {
     close: 'AI 채우기 닫기',
     assistant: '듀팅 AI',
     failure: {
-        title: '요청을 처리하지 못했어요.',
+        title: '요청 상태 확인',
         waitSeconds: '약 {{count}}초 후 다시 시도해 주세요.',
         waitMinutes: '약 {{count}}분 후 다시 시도해 주세요.',
         waitHours: '약 {{count}}시간 후 다시 시도해 주세요.',
@@ -105,8 +105,8 @@ export const aiAdjustKo = {
         moreNurses: ' 외 {{count}}명',
         memberSettings: '구성원 설정 확인 (새 탭)',
         offSettingsTitle: '휴무 설정을 확인해 주세요.',
-        autofillTitle: 'AI 채우기를 마치지 못했어요.',
-        adjustTitle: '근무표를 수정하지 못했어요.',
+        autofillTitle: '현재 근무표를 유지했어요.',
+        adjustTitle: '현재 근무표를 유지했어요.',
         retryConditions: '조건 확인하고 다시 계산하기',
         conflictDetailsMissing:
             '함께 지키기 어려운 조건의 자세한 내용을 확인하지 못했어요.\n근무 조건과 요청을 확인해 주세요. 계산 결과는 반영하지 않았어요.',
@@ -135,7 +135,7 @@ export const aiAdjustKo = {
         unknown:
             '요청을 마치지 못했지만 정확한 원인은 확인하지 못했어요.\n근무표는 변경되지 않았어요. 같은 문제가 계속되면 고객지원에 알려 주세요.',
         review: '근무표로 돌아가기',
-        summary: '근무표를 바꾸지 못했어요.',
+        summary: '현재 근무표를 유지했어요.',
         openChat: '대화에서 확인하기',
     },
     issue: {
@@ -356,7 +356,7 @@ export const aiAdjustKo = {
     previous: '이전 대화',
     replaced: '새 요청으로 수정했어요',
     regenerating: '다시 AI 채우기',
-    failed: '아직 요청을 반영하지 않았어요. 아래 안내를 확인해 주세요.',
+    failed: '이번 요청은 아직 근무표에 반영되지 않았어요.',
     unexpectedOperation: '요청한 수정 내용을 확인하지 못해 반영하지 않았어요. 요청 내용을 확인해 주세요.',
     invalidCell: '수정할 날짜나 간호사를 근무표에서 확인하지 못했어요. 요청 내용을 확인해 주세요.',
     lockedCell: '고정한 근무나 신청 근무와 맞지 않아 변경하지 않았어요. 해당 근무를 확인해 주세요.',
@@ -591,8 +591,8 @@ export const aiAdjustEn = {
         moreNurses: ' and {{count}} more',
         memberSettings: 'Check member settings (new tab)',
         offSettingsTitle: 'Check rest shift settings.',
-        autofillTitle: 'Autofill could not be completed.',
-        adjustTitle: 'The schedule could not be adjusted.',
+        autofillTitle: 'The current schedule was kept.',
+        adjustTitle: 'The current schedule was kept.',
         retryConditions: 'Review conditions and refill',
         conflictDetailsMissing:
             'Conflict details are unavailable. Review your settings or change your request, then fill again. This result has not been applied.',
@@ -620,7 +620,7 @@ export const aiAdjustEn = {
         unknown:
             'The schedule could not be completed, and the exact cause is not available.\nYour previous schedule is unchanged. Please try again.',
         review: 'Review schedule',
-        summary: 'The schedule was not changed.',
+        summary: 'The current schedule was kept.',
         openChat: 'Open conversation',
     },
     title: 'AI Fill',
@@ -632,7 +632,7 @@ export const aiAdjustEn = {
     close: 'Close AI fill',
     assistant: 'Dutying AI',
     failure: {
-        title: 'The request could not be completed.',
+        title: 'Request status',
         waitSeconds: 'Please try again in about {{count}} seconds.',
         waitMinutes: 'Please try again in about {{count}} minutes.',
         waitHours: 'Please try again in about {{count}} hours.',
@@ -877,7 +877,7 @@ export const aiAdjustEn = {
     previous: 'Previous conversation',
     replaced: 'Replaced by a revised request',
     regenerating: 'Autofill again',
-    failed: 'Could not process the request. Please try again.',
+    failed: 'This request has not been applied to the schedule.',
     unexpectedOperation: 'The response was not a shift adjustment. The schedule was preserved. Please try again.',
     invalidCell: 'A nurse, date or shift could not be found in this schedule. Please revise the request.',
     lockedCell: 'The request conflicts with a fixed or requested shift. Review the cell before trying again.',

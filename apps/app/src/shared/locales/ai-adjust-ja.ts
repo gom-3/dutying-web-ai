@@ -12,7 +12,7 @@ export const aiAdjustJa = {
     close: 'AI自動入力を閉じる',
     assistant: 'Dutying AI',
     failure: {
-        title: 'リクエストを処理できませんでした。',
+        title: '依頼の状況',
         waitSeconds: '約{{count}}秒後にもう一度お試しください。',
         waitMinutes: '約{{count}}分後にもう一度お試しください。',
         waitHours: '約{{count}}時間後にもう一度お試しください。',
@@ -122,8 +122,8 @@ export const aiAdjustJa = {
         moreNurses: ' ほか{{count}}名',
         memberSettings: 'スタッフ設定を確認（新しいタブ）',
         offSettingsTitle: '休みの設定を確認してください。',
-        autofillTitle: '自動入力を完了できませんでした。',
-        adjustTitle: '勤務表を変更できませんでした。',
+        autofillTitle: '現在の勤務表を維持しました。',
+        adjustTitle: '現在の勤務表を維持しました。',
         infeasible:
             '現在の条件では勤務表を作成できません。\nリクエストや固定した勤務を変更してください。現在の勤務表は変更されていません。',
         unavailable:
@@ -141,7 +141,7 @@ export const aiAdjustJa = {
         unknown:
             'リクエストを完了できませんでしたが、原因を特定できませんでした。\n現在の勤務表は変更されていません。再試行しても続く場合は、サポートにご連絡ください。',
         review: '勤務表に戻る',
-        summary: '勤務表を変更できませんでした。',
+        summary: '現在の勤務表を維持しました。',
         openChat: 'チャットで確認',
     },
     issue: {
@@ -367,7 +367,7 @@ export const aiAdjustJa = {
     previous: '前のチャット',
     replaced: '新しいリクエストで変更しました',
     regenerating: 'もう一度自動入力',
-    failed: 'リクエストを処理できませんでした。もう一度お試しください。',
+    failed: '今回の依頼はまだ勤務表に反映されていません。',
     unexpectedOperation: '勤務変更の応答ではないため、反映しませんでした。もう一度リクエストしてください。',
     invalidCell: '指定した看護師・日付・勤務が現在の勤務表に見つかりません。リクエストを確認してください。',
     lockedCell: '固定した勤務や勤務希望と矛盾する指定があります。そのマスを確認してから、もう一度リクエストしてください。',
