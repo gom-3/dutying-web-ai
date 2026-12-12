@@ -62,7 +62,7 @@
             "restTargetExcess": "{{name}}: {{fixed}} ngày tạm thời / mục tiêu hàng tháng tối đa {{target}}",
             "restTargetShortage": "{{name}}: {{available}} ngày có sẵn cho nghỉ ngơi / tối thiểu yêu cầu {{target}}",
             "verifiedNightCap": "Chưa thể xếp lịch tự động với cài đặt hiện tại.\nCó thể xếp lịch nếu tăng giới hạn ca đêm mỗi tháng của {{name}} từ {{current}} lên {{proposed}}. Các ca đã xếp và cài đặt khác vẫn được giữ.\nNếu có thể tăng ca đêm, hãy cập nhật giới hạn của điều dưỡng này rồi xếp lịch lại.\nCài đặt và lịch trực hiện tại vẫn được giữ.",
-            "infeasible": "Một lịch trực không thể được thực hiện với các điều kiện này.\nChúng tôi chưa xác định sự xung đột cụ thể hoặc giải pháp được xác minh. Xem xét các điều kiện cần thiết cùng với các ca cố định. lịch trực của bạn không thay đổi.",
+            "infeasible": "Có thể điều chỉnh điều kiện nào? Hãy cho biết những phân công cần giữ và những ngày hoặc ca có thể thay đổi.",
             "unavailable": "Không có lịch trực đáp ứng các điều kiện đã được tìm thấy trong thời hạn.\nLịch trực trước của bạn không thay đổi. thử lại hoặc điều chỉnh các điều kiện.",
             "validation": "Có một vấn đề kiểm tra lịch trực.\nlịch trực trước của bạn không thay đổi. xin vui lòng thử lại.",
             "resultCheck": "Chương trình được tạo ra bởi AI không vượt qua các kiểm tra cho yêu cầu của bạn, vì vậy nó không được áp dụng.\nChúng tôi không xác định rằng yêu cầu của bạn xung đột. Chương trình trước của bạn không thay đổi.",

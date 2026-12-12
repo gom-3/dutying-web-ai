@@ -1588,6 +1588,35 @@ describe('persistent schedule sidebar', () => {
         expect(retry).toBeEnabled();
     });
 
+    it('opens assignment review for a completed generation with no applicable draft', async () => {
+        current.operations = [
+            {
+                ...operation,
+                executionStatus: 'SUCCEEDED',
+                applyStatus: 'NOT_APPLIED_REVIEW',
+                resultVersionId: null,
+                result: intentResponse({
+                    operationType: 'GENERATE',
+                    applicable: false,
+                    changedCells: [],
+                    engineResult: {status: 'INFEASIBLE'},
+                    authoringOutcome: intentOutcome({
+                        solveState: 'INFEASIBLE_PROVEN',
+                        draftState: 'NONE',
+                        requestState: 'NEEDS_REVIEW',
+                        reasonCodes: ['SEARCH_MODEL_INFEASIBLE'],
+                    }),
+                }),
+            },
+        ];
+        const onRecoverGeneration = vi.fn();
+        renderSidebar({onRecoverGeneration});
+        expect(await screen.findByText(i18n.t('aiAdjust.executionFailure.conflictTitle'))).toBeVisible();
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.preparation.reviewFixed')}));
+        expect(onRecoverGeneration).toHaveBeenCalledOnce();
+        expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
+    });
+
     it('opens fixed review only when chosen and preserves its failure history', async () => {
         current.operations = [
             {

@@ -203,6 +203,16 @@ describe('verified generation alternatives', () => {
         expect(failure?.message).not.toContain('traceback');
         expect(failure?.recovery).toBe('revise');
     });
+    it('keeps the verified alternative visible for a generation awaiting condition review', () => {
+        const response = rejected();
+        response.authoringOutcome = authoringOutcome({
+            solveState: 'INFEASIBLE_PROVEN',
+            draftState: 'NONE',
+            reasonCodes: ['SEARCH_MODEL_INFEASIBLE'],
+        });
+        expect(aiExecutionFailure(response)?.message).toContain('2회에서 4회');
+        expect(aiExecutionFailure(response)?.recovery).toBe('revise');
+    });
     it('does not show stale alternatives for timeouts', () => {
         const response = rejected();
 
