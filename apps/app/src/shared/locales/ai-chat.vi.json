@@ -915,6 +915,10 @@
         "batchReview": "Tải về kết quả cho đánh giá · Không sử dụng thêm"
     },
     "aiConversationSidebar": {
+        "rosterReference": "Ưu tiên của nhóm khi xếp lịch",
+        "autoRosterReference": "Dùng mẫu lặp lại từ các lịch đã xác nhận gần đây",
+        "previousRosterReference": "Chọn lịch đã xác nhận tháng trước làm cơ sở",
+        "skipTeamPreference": "Bỏ qua ưu tiên của nhóm",
         "useTeamPreference": "Dùng ưu tiên của nhóm từ lịch trực đã xác nhận tháng {{month}}/{{year}}",
         "teamPreferenceEvidence": "Khi so sánh các phương án, hệ thống đã dùng ưu tiên của nhóm gắn với lịch trực đã xác nhận #{{snapshot}} tháng {{month}}/{{year}}.",
         "authoring": {

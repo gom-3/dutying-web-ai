@@ -915,6 +915,10 @@
         "batchReview": "收取評論結果 · 沒有額外使用"
     },
     "aiConversationSidebar": {
+        "rosterReference": "自動排班使用的團隊偏好",
+        "autoRosterReference": "參考近期已確認班表中重複出現的安排",
+        "previousRosterReference": "指定上月已確認的班表為參考",
+        "skipTeamPreference": "不使用團隊偏好",
         "useTeamPreference": "使用 {{year}} 年 {{month}} 月已確認班表的團隊偏好",
         "teamPreferenceEvidence": "比較候選方案時採用了與 {{year}} 年 {{month}} 月已確認班表 #{{snapshot}} 關聯的團隊偏好。",
         "authoring": {

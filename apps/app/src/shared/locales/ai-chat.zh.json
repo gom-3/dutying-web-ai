@@ -915,6 +915,10 @@
         "batchReview": "收取评论结果 · 没有额外使用"
     },
     "aiConversationSidebar": {
+        "rosterReference": "自动排班使用的团队偏好",
+        "autoRosterReference": "参考近期已确认排班中重复出现的安排",
+        "previousRosterReference": "指定上月已确认的排班为参考",
+        "skipTeamPreference": "不使用团队偏好",
         "useTeamPreference": "使用 {{year}} 年 {{month}} 月已确认排班表的团队偏好",
         "teamPreferenceEvidence": "比较候选方案时采用了与 {{year}} 年 {{month}} 月已确认排班表 #{{snapshot}} 关联的团队偏好。",
         "authoring": {

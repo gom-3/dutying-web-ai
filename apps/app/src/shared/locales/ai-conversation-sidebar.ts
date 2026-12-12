@@ -1,4 +1,8 @@
 export const aiConversationSidebarKo = {
+    rosterReference: '자동완성에 사용할 팀 선호',
+    autoRosterReference: '최근 확정표의 반복 패턴 사용',
+    previousRosterReference: '지난달 확정표를 기준으로 지정',
+    skipTeamPreference: '팀 선호 사용 안 함',
     useTeamPreference: '{{year}}년 {{month}}월 확정표의 팀 선호 사용',
     teamPreferenceEvidence: '같은 팀의 {{year}}년 {{month}}월 확정표 #{{snapshot}}에 연결된 선호를 후보 비교에 사용했어요.',
     authoring: {
@@ -176,6 +180,10 @@ export const aiConversationSidebarKo = {
 } as const;
 
 export const aiConversationSidebarEn = {
+    rosterReference: 'Team preferences for autofill',
+    autoRosterReference: 'Use recurring patterns from recent confirmed schedules',
+    previousRosterReference: 'Use last month’s confirmed schedule as the reference',
+    skipTeamPreference: 'Skip team preferences',
     useTeamPreference: 'Use team preferences from {{year}}/{{month}}',
     teamPreferenceEvidence: 'Candidate comparison used team preferences linked to confirmed schedule #{{snapshot}} for {{year}}/{{month}}.',
     authoring: {
@@ -354,6 +362,10 @@ export const aiConversationSidebarEn = {
 } as const;
 
 export const aiConversationSidebarJa = {
+    rosterReference: '自動入力に使うチームの希望',
+    autoRosterReference: '最近の確定表で繰り返されたパターンを使う',
+    previousRosterReference: '先月の確定表を基準に指定',
+    skipTeamPreference: 'チームの希望を使わない',
     useTeamPreference: '{{year}}年{{month}}月の確定表のチームの希望を使う',
     teamPreferenceEvidence: '候補の比較に{{year}}年{{month}}月の確定表 #{{snapshot}} に紐づくチームの希望を使いました。',
     authoring: {
