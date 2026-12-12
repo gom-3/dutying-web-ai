@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.72
+
+### Patch Changes
+
+- 자동완성에서 지난달 확정표를 선택하고, 초안을 적용하기 전에 조정할 조건을 확인할 수 있습니다.
+    - @dutying/api@1.3.72
+    - @dutying/domain@1.3.72
+    - @dutying/utils@1.3.72
+
 ## 1.3.71
 
 ### Patch Changes

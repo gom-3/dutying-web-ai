@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.72 - 2026-12-12
+
+- `@dutying/app` (patch): 자동완성에서 지난달 확정표를 선택하고, 초안을 적용하기 전에 조정할 조건을 확인할 수 있습니다.
+
 ## 1.3.71 - 2026-12-07
 
 - `@dutying/app` (patch): Clarify trial capacity and pricing, simplify editor usage displays, and keep AI loading failures separate from plan upgrade prompts.

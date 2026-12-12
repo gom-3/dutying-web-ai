@@ -1060,6 +1060,24 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.execute.mock.calls[0]![1]).not.toHaveProperty('conflictReviewToken');
     });
 
+    it.each(['auto', 'previous', 'skip'])('sends only the selected reference mode on generation (%s)', async (mode) => {
+        useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
+        current.operations = [];
+        const shift = {...sidebarElement().props.shift, previousConfirmedSnapshotId: 321} as TShift;
+        const sidebar = renderSidebar({shift, preparation: <span>준비</span>});
+        const picker = await screen.findByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')});
+        expect(picker).toHaveValue('auto');
+        await waitFor(() => expect(picker).toBeEnabled());
+        fireEvent.change(screen.getByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')}), {target: {value: mode}});
+        expect(screen.getByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')})).toHaveValue(mode);
+        mocks.sync.mockImplementation(async () => current);
+        sidebar.rerender(sidebarElement({shift, generationRequest: 1}));
+        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+        const request = mocks.execute.mock.calls[0]![1];
+        expect(request.referenceSnapshotId).toBe(mode === 'previous' ? 321 : undefined);
+        expect(request.ignoreTeamPreferences).toBe(mode === 'skip' ? true : undefined);
+    });
+
     it('answers a question about the last failed execution without sending another schedule request', async () => {
         current.operations = [{...operation, executionStatus: 'FAILED', resultVersionId: null, failureReason: 'AI_QUOTA_EXHAUSTED'}];
         renderSidebar();
@@ -1586,6 +1604,35 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.execute).not.toHaveBeenCalled();
         await act(async () => finishRecheck(current));
         expect(retry).toBeEnabled();
+    });
+
+    it('opens assignment review for a completed generation with no applicable draft', async () => {
+        current.operations = [
+            {
+                ...operation,
+                executionStatus: 'SUCCEEDED',
+                applyStatus: 'NOT_APPLIED_REVIEW',
+                resultVersionId: null,
+                result: intentResponse({
+                    operationType: 'GENERATE',
+                    applicable: false,
+                    changedCells: [],
+                    engineResult: {status: 'INFEASIBLE'},
+                    authoringOutcome: intentOutcome({
+                        solveState: 'INFEASIBLE_PROVEN',
+                        draftState: 'NONE',
+                        requestState: 'NEEDS_REVIEW',
+                        reasonCodes: ['SEARCH_MODEL_INFEASIBLE'],
+                    }),
+                }),
+            },
+        ];
+        const onRecoverGeneration = vi.fn();
+        renderSidebar({onRecoverGeneration});
+        expect(await screen.findByText(i18n.t('aiAdjust.executionFailure.conflictTitle'))).toBeVisible();
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.preparation.reviewFixed')}));
+        expect(onRecoverGeneration).toHaveBeenCalledOnce();
+        expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
     });
 
     it('opens fixed review only when chosen and preserves its failure history', async () => {
