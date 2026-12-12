@@ -157,6 +157,7 @@ export type TConversationClientContext = {
     typedText?: string;
 };
 export type TConversationExecute = {
+    referenceSnapshotId?: number;
     ignoreTeamPreferences?: boolean;
     clientContext?: TConversationClientContext;
     authoringContractVersion?: 'intent-first-v1';

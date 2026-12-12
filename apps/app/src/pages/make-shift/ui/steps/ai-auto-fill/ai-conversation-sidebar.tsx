@@ -304,6 +304,10 @@ export default function AiConversationSidebar({
     const preferenceScope = `${chatOwner}:${wardId}:${teamId}:${year}:${month}`;
     const [ignoredPreferenceScope, setIgnoredPreferenceScope] = useState<string | null>(null);
     const ignoreTeamPreferences = ignoredPreferenceScope === preferenceScope;
+    const previousSnapshotId = shift.previousConfirmedSnapshotId;
+    const [rosterChoice, setRosterChoice] = useState<{scope: string; mode: 'auto' | 'skip' | number} | null>(null);
+    const rosterMode = rosterChoice?.scope === preferenceScope ? rosterChoice.mode : ignoreTeamPreferences ? 'skip' : 'auto';
+    const designatedSnapshotId = typeof rosterMode === 'number' && rosterMode === previousSnapshotId ? rosterMode : null;
     const transcriptKey = chatKey ? `${chatKey}:server-transcript` : null;
     const {
         text,
@@ -967,7 +971,12 @@ export default function AiConversationSidebar({
                 if (saved) throw new AiConversationInputError('pendingExecution');
 
                 const request: TConversationExecute = {
-                    ...(ignoreTeamPreferences ? {ignoreTeamPreferences: true} : {}),
+                    ...((operationType === 'GENERATE' ? rosterMode === 'skip' : ignoreTeamPreferences)
+                        ? {ignoreTeamPreferences: true}
+                        : {}),
+                    ...(intentFirstEnabled && operationType === 'GENERATE' && designatedSnapshotId !== null && !conflict
+                        ? {referenceSnapshotId: designatedSnapshotId}
+                        : {}),
                     clientContext: {
                         surfaceVersion: 'conversation-minimal-v1',
                         entryChoice: operationType === 'GENERATE' ? 'regenerate' : 'modify',
@@ -3776,6 +3785,34 @@ export default function AiConversationSidebar({
                             <AssistantMessage fullWidth>
                                 <AiClarificationText text={question} id={clarificationId} />
                             </AssistantMessage>
+                        )}
+                        {preparation && autofillFlow?.kind !== 'adjustment' && intentFirstEnabled && (
+                            <label className="grid gap-1 text-sm">
+                                {t('aiConversationSidebar.rosterReference')}
+                                <select
+                                    className="min-h-11 rounded-lg border px-2"
+                                    value={rosterMode === 'skip' ? 'skip' : designatedSnapshotId !== null ? 'previous' : 'auto'}
+                                    disabled={executionBusy}
+                                    onChange={(event) => {
+                                        const value = event.target.value;
+                                        setRosterChoice({
+                                            scope: preferenceScope,
+                                            mode:
+                                                value === 'previous' && previousSnapshotId
+                                                    ? previousSnapshotId
+                                                    : value === 'skip'
+                                                      ? 'skip'
+                                                      : 'auto',
+                                        });
+                                    }}
+                                >
+                                    <option value="auto">{t('aiConversationSidebar.autoRosterReference')}</option>
+                                    {previousSnapshotId != null && (
+                                        <option value="previous">{t('aiConversationSidebar.previousRosterReference')}</option>
+                                    )}
+                                    <option value="skip">{t('aiConversationSidebar.skipTeamPreference')}</option>
+                                </select>
+                            </label>
                         )}
                         {preparation && <div aria-live="polite">{preparation}</div>}
                         {(showEntryQuestion || showScheduleChoice || showInitialGeneration) && (
