@@ -119,7 +119,7 @@ export const aiAdjustKo = {
         verifiedNightCap:
             '지금 설정으로는 AI 채우기를 완료할 수 없어요.\n{{name}}의 야간근무를 월 최대 {{current}}회에서 {{proposed}}회로 조정하면 근무표를 만들 수 있어요. 미리 정한 근무와 다른 설정은 그대로 유지할 수 있어요.\n야간근무 횟수를 늘려도 괜찮은지 확인해 주세요. 조정하려면 해당 간호사의 야간근무 횟수 설정을 바꾼 뒤 다시 AI 채우기를 눌러 주세요.\n아직 설정이나 근무표가 변경되지는 않았어요.',
         infeasible:
-            '현재 조건을 함께 지키는 근무표를 만들 수 없어요.\n어떤 조건을 바꾸면 가능한지는 아직 확인하지 못했어요. 근무 인원, 휴무, 고정한 근무를 확인해 주세요. 근무표는 변경되지 않았어요.',
+            '어느 조건을 조정할 수 있을까요?\n현재 입력으로 적용할 초안을 찾지 못했어요. 그대로 지켜야 할 배정과 조정 가능한 날짜·근무를 알려 주세요.',
         unavailable:
             '시간 안에 조건에 맞는 근무표를 찾지 못했어요.\n근무표는 변경되지 않았어요. 조건을 확인해 바꾸거나 다시 계산할 수 있어요.',
         validation:
@@ -605,7 +605,7 @@ export const aiAdjustEn = {
         verifiedNightCap:
             'Autofill could not be completed with your current settings.\nA schedule can be made if {{name}}’s monthly night shift limit is increased from {{current}} to {{proposed}}. Shifts you have already set and all other settings can stay as they are.\nPlease check whether more night shifts are acceptable. To make this change, update this nurse’s night shift limit and run autofill again.\nYour settings and schedule have not been changed.',
         infeasible:
-            'A schedule cannot be made with these conditions.\nWe have not yet identified the specific conflict or a verified solution. Review the required conditions together with fixed shifts. Your schedule is unchanged.',
+            'Which conditions can be adjusted?\nWe could not produce a draft for these inputs. Specify the assignments to keep and the dates or shifts that can change.',
         unavailable:
             'No schedule meeting the conditions was found within the time limit.\nYour previous schedule is unchanged. Try again or adjust the conditions.',
         validation: 'There was a problem checking the schedule.\nYour previous schedule is unchanged. Please try again.',

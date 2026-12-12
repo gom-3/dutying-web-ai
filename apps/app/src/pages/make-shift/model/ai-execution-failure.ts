@@ -136,6 +136,9 @@ export function conversationOperationFailure(
 
     if (failure && operation.rateLimitedAdjustmentRetry) return {...failure, blocked: false, recovery: 'retry'};
 
+    if (failure && operation.operationType === 'GENERATE' && operation.applyStatus === 'NOT_APPLIED_REVIEW')
+        return {...failure, title: i18n.t('aiAdjust.executionFailure.conflictTitle')};
+
     return failure && (operation.executionStatus === 'FAILED' || operation.result?.applicable === false)
         ? {
               ...failure,
@@ -388,10 +391,14 @@ function readExecutionFailure(response: TAutofillResponse): TAiConversationFailu
                 (outcome.solveState === 'INFEASIBLE_PROVEN' && engine?.solver?.reason === 'infeasible')
             ) {
                 const detail = outcome.solveState === 'INFEASIBLE_PROVEN' ? monthlyRestTargetMessage(response) : null;
+                if (!detail && response.failure && outcome.solveState === 'INFEASIBLE_PROVEN' && engine?.status === 'INFEASIBLE') {
+                    const recovery = readEngineFailure(response);
+                    if (recovery) return recovery;
+                }
                 return {
                     message: detail ?? i18n.t('aiAdjust.executionFailure.infeasible'),
                     blocked: false,
-                    ...(detail ? {conditionConflict: true} : {}),
+                    ...(detail ? {conditionConflict: true} : {reviewFixed: true}),
                     recovery: 'revise',
                 };
             }
@@ -430,6 +437,10 @@ function readExecutionFailure(response: TAutofillResponse): TAiConversationFailu
     if (response.authoringOutcome || response.engineResult?.authoringOutcome)
         return {message: i18n.t('aiAdjust.executionFailure.validation'), blocked: false, recovery: 'retry'};
 
+    return readEngineFailure(response);
+}
+
+function readEngineFailure(response: TAutofillResponse): TAiConversationFailure | null {
     const conflicts =
         response.engineResult?.status === 'INFEASIBLE' && response.applicable === false
             ? readScheduleConflicts(response.failure?.conflicts)
