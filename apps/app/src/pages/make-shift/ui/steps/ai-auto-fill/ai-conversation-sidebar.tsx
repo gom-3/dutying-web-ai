@@ -2435,6 +2435,8 @@ export default function AiConversationSidebar({
     const pendingQuestion = conversationState?.pendingQuestion?.question.trim();
     const pendingConditionId = conversationState?.pendingQuestion?.conditionId;
     const clarificationId = useId();
+    const rosterPreferenceDescriptionId = useId();
+    const rosterPreferenceLabelId = useId();
     const clarificationTurn = activeTurns.find(
         (turn) =>
             turn.actor === 'ASSISTANT' &&
@@ -3787,12 +3789,14 @@ export default function AiConversationSidebar({
                             </AssistantMessage>
                         )}
                         {preparation && autofillFlow?.kind !== 'adjustment' && intentFirstEnabled && (
-                            <label className="grid gap-1 text-sm">
-                                {t('aiConversationSidebar.rosterReference')}
+                            <div className="grid gap-1 text-sm">
+                                <label htmlFor={rosterPreferenceLabelId}>{t('aiConversationSidebar.rosterReference')}</label>
                                 <select
+                                    id={rosterPreferenceLabelId}
                                     className="min-h-11 rounded-lg border px-2"
                                     value={rosterMode === 'skip' ? 'skip' : designatedSnapshotId !== null ? 'previous' : 'auto'}
                                     disabled={executionBusy}
+                                    aria-describedby={previousSnapshotId != null ? rosterPreferenceDescriptionId : undefined}
                                     onChange={(event) => {
                                         const value = event.target.value;
                                         setRosterChoice({
@@ -3812,7 +3816,12 @@ export default function AiConversationSidebar({
                                     )}
                                     <option value="skip">{t('aiConversationSidebar.skipTeamPreference')}</option>
                                 </select>
-                            </label>
+                                {previousSnapshotId != null && (
+                                    <span id={rosterPreferenceDescriptionId} className="text-xs text-[#596579]">
+                                        {t('aiConversationSidebar.previousRosterPreferenceDetails')}
+                                    </span>
+                                )}
+                            </div>
                         )}
                         {preparation && <div aria-live="polite">{preparation}</div>}
                         {(showEntryQuestion || showScheduleChoice || showInitialGeneration) && (
