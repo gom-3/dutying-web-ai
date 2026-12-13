@@ -1067,6 +1067,10 @@ describe('persistent schedule sidebar', () => {
         const sidebar = renderSidebar({shift, preparation: <span>준비</span>});
         const picker = await screen.findByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')});
         expect(picker).toHaveValue('auto');
+        expect(screen.getByText(i18n.t('aiConversationSidebar.previousRosterPreferenceDetails'))).toHaveAttribute(
+            'id',
+            picker.getAttribute('aria-describedby'),
+        );
         await waitFor(() => expect(picker).toBeEnabled());
         fireEvent.change(screen.getByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')}), {target: {value: mode}});
         expect(screen.getByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')})).toHaveValue(mode);

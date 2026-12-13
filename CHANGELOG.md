@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.73 - 2026-12-14
+
+- `@dutying/app` (patch): 지난달 확정표 선택 시 최근 3개월의 반복 요일 근무가 선호로 반영될 수 있음을 7개 언어로 안내합니다. 고정 근무와 필수 조건은 유지됩니다.
+
 ## 1.3.72 - 2026-12-12
 
 - `@dutying/app` (patch): 자동완성에서 지난달 확정표를 선택하고, 초안을 적용하기 전에 조정할 조건을 확인할 수 있습니다.
