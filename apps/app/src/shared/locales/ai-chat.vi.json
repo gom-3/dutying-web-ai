@@ -918,6 +918,7 @@
         "rosterReference": "Ưu tiên của nhóm khi xếp lịch",
         "autoRosterReference": "Dùng mẫu lặp lại từ các lịch đã xác nhận gần đây",
         "previousRosterReference": "Chọn lịch đã xác nhận tháng trước làm cơ sở",
+        "previousRosterPreferenceDetails": "Khi bạn chọn lịch trực đã xác nhận của tháng trước, hệ thống có thể dùng các ca lặp lại theo thứ trong tuần của từng người trong 3 tháng qua làm ưu tiên xếp lịch. Các ca cố định và điều kiện bắt buộc vẫn được giữ nguyên.",
         "skipTeamPreference": "Bỏ qua ưu tiên của nhóm",
         "useTeamPreference": "Dùng ưu tiên của nhóm từ lịch trực đã xác nhận tháng {{month}}/{{year}}",
         "teamPreferenceEvidence": "Khi so sánh các phương án, hệ thống đã dùng ưu tiên của nhóm gắn với lịch trực đã xác nhận #{{snapshot}} tháng {{month}}/{{year}}.",
