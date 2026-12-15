@@ -89,6 +89,8 @@
         "allFixed": "Tất cả các thay đổi đều được cố định.Unfix một thay đổi và thử lại.",
         "autofill": "Xếp lịch tự động",
         "generationCompleted": "Lịch trực đã sẵn sàng!",
+        "fillEmptyTitle": "Chỉ điền các ô trống?",
+        "fillEmptyDescription": "Giữ nguyên các ca đã nhập và chỉ điền các ô trống.",
         "regenerateTitle": "Xếp lịch tự động lại?",
         "regenerateDescription": "Ca trực đã cố định sẽ được giữ nguyên. Các ca khác có thể thay đổi.",
         "close": "Đóng AI xếp lịch trực",

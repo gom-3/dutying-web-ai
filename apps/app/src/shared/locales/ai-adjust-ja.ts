@@ -7,6 +7,8 @@ export const aiAdjustJa = {
     autofill: '自動入力',
     allFixed: 'すべての勤務が固定されています。固定を解除して、もう一度押してください。',
     generationCompleted: '勤務表を作成しました！',
+    fillEmptyTitle: '空欄だけを埋めますか？',
+    fillEmptyDescription: '入力済みの勤務は変更せず、空欄だけを埋めます。',
     regenerateTitle: 'もう一度自動入力しますか？',
     regenerateDescription: '固定した勤務は維持され、その他の勤務は変更される場合があります。',
     close: 'AI自動入力を閉じる',

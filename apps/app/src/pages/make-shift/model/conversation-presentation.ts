@@ -1,5 +1,13 @@
 import type {TConversationDetail, TConversationOperation, TConversationTurn, TSemanticPlan} from './schedule-conversation-api';
 
+export function semanticFillPolicy(intent: TSemanticPlan['generationIntent']) {
+    if (!intent) return undefined;
+
+    return /^(?:나머지\s+|남은\s+)?빈\s*칸만\s*채워\s*(?:줘(?:요)?|주세요)[.!]?$/.test(intent.quote.trim())
+        ? 'EMPTY_ONLY'
+        : 'REBUILD_UNLOCKED';
+}
+
 const serverCopyKeys = new Map([
     ['대상 간호사를 확인하지 못했어요. 표에 있는 이름을 알려 주세요', 'aiChatServerCopy.checkPeople'],
     ['대상 간호사를 이 근무팀에서 찾지 못했어요', 'aiChatServerCopy.checkPeople'],
@@ -50,6 +58,7 @@ export function localizeConversationServerCopy<T extends string | null | undefin
     )?.[1];
 
     if (names) return t('aiChatServerCopy.confirmSpelling', {names});
+
     return key ? t(key) : text;
 }
 
@@ -154,6 +163,7 @@ export function requestTextForTurn(detail: TConversationDetail, turn: TConversat
 /** Restore the dialogue that produced a now-expired calculation. Stored conditions include resolved short replies. */
 export function requestTextForAdjustmentRetry(detail: TConversationDetail, turn: TConversationTurn): string {
     const selection = turn.semanticPlan?.selectionAudit;
+
     if (selection) {
         return selection.conditionGroups
             .filter(({conditionId}) => selection.selectedConditionIds.includes(conditionId))
@@ -162,24 +172,37 @@ export function requestTextForAdjustmentRetry(detail: TConversationDetail, turn:
     }
 
     const conditions = detail.conversationState?.conditions.map(({text}) => text.trim()).filter(Boolean) ?? [];
+
     if (conditions.length) return [...new Set(conditions)].join('\n');
 
     const turns = detail.turns.filter((entry) => entry.sequence < turn.sequence).sort((a, b) => b.sequence - a.sequence);
+
     let text = requestTextForTurn(detail, turn);
+
     const newestMessage = turns.find((entry) => entry.actor === 'USER' && entry.text);
+
     if (!newestMessage) return text;
 
     let before = newestMessage.sequence;
+
     for (const entry of turns) {
         if (entry.sequence >= before || !entry.semanticPlan) continue;
+
         if (entry.semanticPlan.state !== 'NEEDS_CLARIFICATION') break;
+
         const original = requestTextForTurn(detail, entry);
+
         if (!original || text.includes(original)) break;
+
         text = `${original}\n추가 답변: ${text}`;
+
         const previousMessage = turns.find((candidate) => candidate.actor === 'USER' && candidate.sequence < entry.sequence);
+
         if (!previousMessage) break;
+
         before = previousMessage.sequence;
     }
+
     return text;
 }
 

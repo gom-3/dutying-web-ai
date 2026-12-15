@@ -1,7 +1,12 @@
 import {MinusCircle, PencilLine} from 'lucide-react';
 import {useState} from 'react';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
-import {clarificationQuestion, localizeConversationServerCopy, semanticRecovery} from '../../../model/conversation-presentation';
+import {
+    clarificationQuestion,
+    localizeConversationServerCopy,
+    semanticFillPolicy,
+    semanticRecovery,
+} from '../../../model/conversation-presentation';
 import type {TSemanticPlan} from '../../../model/schedule-conversation-api';
 import {AiConditionPriority} from './ai-condition-priority';
 import {AiConversationLoading} from './ai-conversation-loading';
@@ -192,6 +197,7 @@ export function AiSemanticReview({
         !failed &&
         ['UNSUPPORTED', 'NEEDS_CLARIFICATION'].includes(plan.state) &&
         Boolean(plan.conditionGroups?.length);
+    const blankOnly = semanticFillPolicy(plan.generationIntent) === 'EMPTY_ONLY';
     const title = ready
         ? complete
             ? t('aiAutofillUi.semanticReview.theCalculationForTheseConditionsIsComplete')
@@ -200,7 +206,7 @@ export function AiSemanticReview({
               : plan.state === 'CONFIRMED'
                 ? t('aiAutofillUi.semanticReview.yourConfirmedConditions')
                 : plan.generationIntent
-                  ? t('aiAdjust.regenerateTitle')
+                  ? t(blankOnly ? 'aiAdjust.fillEmptyTitle' : 'aiAdjust.regenerateTitle')
                   : t('aiAutofillUi.semanticReview.shallWeAdjustItThisWay')
         : conflict
           ? t('aiAutofillUi.semanticReview.yourRequestConflictsWithFixedShifts')
@@ -242,7 +248,7 @@ export function AiSemanticReview({
                   : t('aiAutofillUi.semanticReview.moreDetailNeeded');
     const description =
         ready && plan.generationIntent && !complete
-            ? t('aiAdjust.regenerateDescription')
+            ? t(blankOnly ? 'aiAdjust.fillEmptyDescription' : 'aiAdjust.regenerateDescription')
             : ready || conflict
               ? null
               : failed

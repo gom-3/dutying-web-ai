@@ -46,6 +46,7 @@ import {
     requestTextForTurn,
     semanticRecovery,
     unexecutedRequestForRecovery,
+    semanticFillPolicy,
 } from '../../../model/conversation-presentation';
 import {isConversationSuggestionCurrent, isFailureSuggestionAvailable} from '../../../model/conversation-suggestion';
 import {INTENT_FIRST_CONTRACT, canApplyAuthoringResult, canSelectAuthoringCandidate} from '../../../model/intent-first-authoring';
@@ -1301,11 +1302,7 @@ export default function AiConversationSidebar({
                 reviewedPreparation.current = null;
                 preparationReviewTurn.current = null;
 
-                await execute(
-                    plan.generationIntent ? 'GENERATE' : 'ADJUST',
-                    plan.generationIntent ? 'REBUILD_UNLOCKED' : undefined,
-                    confirmedId,
-                );
+                await execute(plan.generationIntent ? 'GENERATE' : 'ADJUST', semanticFillPolicy(plan.generationIntent), confirmedId);
             }
         } catch (cause) {
             if (mounted.current && sidebarOpen.current) setError(aiConversationFailure(cause));
@@ -1415,7 +1412,7 @@ export default function AiConversationSidebar({
                 reviewedPreparation.current = null;
                 await execute(
                     confirmed.generationIntent ? 'GENERATE' : 'ADJUST',
-                    confirmed.generationIntent ? 'REBUILD_UNLOCKED' : undefined,
+                    semanticFillPolicy(confirmed.generationIntent),
                     interpretationId,
                 );
             }

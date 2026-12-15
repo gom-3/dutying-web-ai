@@ -5468,12 +5468,20 @@ describe('intent-first sidebar integration', () => {
         };
     };
 
-    it('routes an explicit rewrite through existing preparation and confirmed GENERATE, once', async () => {
+    it.each([
+        [
+            '고정한 것만 남기고 다시 짜줘',
+            'REBUILD_UNLOCKED',
+            '근무표를 다시 채울까요?',
+            '고정한 근무는 유지하고 나머지 근무를 다시 채워요.',
+        ],
+        ['빈칸만 채워줘', 'EMPTY_ONLY', '빈칸만 채울까요?', '이미 입력한 근무는 그대로 두고 빈칸만 채워요.'],
+    ])('routes %s through existing preparation and confirmed GENERATE, once', async (quote, policy, title, description) => {
         enable();
 
         const turn = autoTurn();
 
-        turn.semanticPlan!.generationIntent = {start: 0, end: 19, quote: '고정한 것만 남기고 다시 짜줘'};
+        turn.semanticPlan!.generationIntent = {start: 0, end: quote.length, quote};
         turn.semanticPlan!.deadlineAt = new Date(Date.now() - 30000).toISOString();
         installPlan(turn);
 
@@ -5496,8 +5504,8 @@ describe('intent-first sidebar integration', () => {
             return confirmed;
         });
         renderSidebar({onPrepareAdjustment: prepare, chatAdjustmentAllowed: false});
-        expect(await screen.findByText('근무표를 다시 채울까요?')).toBeVisible();
-        expect(screen.getByText('고정한 근무는 유지하고 나머지 근무를 다시 채워요.')).toBeVisible();
+        expect(await screen.findByText(title)).toBeVisible();
+        expect(screen.getByText(description)).toBeVisible();
         expect(mocks.execute).not.toHaveBeenCalled();
         await userEvent.dblClick(screen.getByRole('button', {name: 'AI 채우기'}));
         await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
@@ -5505,8 +5513,8 @@ describe('intent-first sidebar integration', () => {
         expect(mocks.confirmPlan).toHaveBeenCalledOnce();
         expect(mocks.execute.mock.calls[0]?.[1]).toMatchObject({
             operationType: 'GENERATE',
-            fillPolicy: 'REBUILD_UNLOCKED',
-            rebuildConfirmed: true,
+            fillPolicy: policy,
+            rebuildConfirmed: policy === 'REBUILD_UNLOCKED',
             interpretationId: 'rewrite:confirmed',
             planHash: 'plan-hash',
             sourceVersionId: source.versionId,

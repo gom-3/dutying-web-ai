@@ -89,6 +89,8 @@
         "allFixed": "所有更改都已固定,不修復更改,然後再試一次。",
         "autofill": "自動排班",
         "generationCompleted": "班表已生成！",
+        "fillEmptyTitle": "只填入空白儲存格嗎？",
+        "fillEmptyDescription": "保留現有排班，只填入空白儲存格。",
         "regenerateTitle": "又是自動化?",
         "regenerateDescription": "固定班次會保留，其他班次可能調整。",
         "close": "關閉 AI 自動排班",
