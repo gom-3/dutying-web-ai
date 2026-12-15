@@ -36,6 +36,7 @@ import {conversationOperationFailure as readOperationFailure, isRetryableAdjustm
 import {conversationDraftSignature as signature} from '../../../model/conversation-draft-signature';
 import {isExecutionFinished, readPendingExecution, isDefinitiveExecutionConflict} from '../../../model/conversation-pending-execution';
 import {
+    clarificationDraft,
     clarificationQuestion,
     conversationTurnText,
     currentConversationTurns,
@@ -1680,17 +1681,12 @@ export default function AiConversationSidebar({
                         setChange('ADD');
                     }
 
-                    // A reply to a question that disappeared during sync needs its original context before resubmission.
-                    if (!state && !latestInterpretationId && !editingRequest && before?.conversation.latestInterpretationId) {
-                        const question = before.turns.find(
-                            (turn) =>
-                                turn.interpretationId === before.conversation.latestInterpretationId &&
-                                turn.semanticPlan?.state === 'NEEDS_CLARIFICATION',
-                        );
-                        const originalRequest = question ? requestTextForTurn(before, question) : '';
+                    // A reply to a question that disappeared during sync needs its full context before resubmission.
+                    if (!state?.pendingQuestion && !latestInterpretationId && !editingRequest && !retry && before) {
+                        const recovered = clarificationDraft(before, message);
 
-                        if (originalRequest && message !== originalRequest) {
-                            setText(`${originalRequest}\n추가 답변: ${message}`);
+                        if (recovered) {
+                            setText(recovered);
                             throw new AiConversationInputError('staleRequest');
                         }
                     }

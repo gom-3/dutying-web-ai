@@ -160,6 +160,31 @@ export function requestTextForTurn(detail: TConversationDetail, turn: TConversat
     );
 }
 
+/** Preserve the latest answer in the composer when a draft change invalidates the server question. */
+export function clarificationDraft(detail: TConversationDetail, reply: string): string | undefined {
+    const pending = detail.conversationState?.pendingQuestion;
+    const prior = detail.turns.find(
+        (turn) =>
+            turn.interpretationId === detail.conversation.latestInterpretationId && turn.semanticPlan?.state === 'NEEDS_CLARIFICATION',
+    );
+    const condition = detail.conversationState?.conditions.find(({conditionId}) => conditionId === pending?.conditionId);
+    const original = pending?.originalText ?? condition?.text ?? (prior && requestTextForTurn(detail, prior));
+
+    if (!original || reply === original) return undefined;
+
+    const answers = pending?.acceptedAnswers ?? [];
+    const questions = pending?.acceptedQuestions ?? [];
+    const questionOffset = answers.length - questions.length;
+    const withQuestion = (answer: string, question?: string) =>
+        [question ? `확인 질문: ${question}` : '', `추가 답변: ${answer}`].filter(Boolean).join('\n');
+
+    return [
+        original,
+        ...answers.map((answer, index) => withQuestion(answer, questions[index - questionOffset])),
+        withQuestion(reply, pending?.question),
+    ].join('\n');
+}
+
 /** Restore the dialogue that produced a now-expired calculation. Stored conditions include resolved short replies. */
 export function requestTextForAdjustmentRetry(detail: TConversationDetail, turn: TConversationTurn): string {
     const selection = turn.semanticPlan?.selectionAudit;

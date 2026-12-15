@@ -4920,6 +4920,51 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.confirmPlan).not.toHaveBeenCalled();
         expect(mocks.execute).not.toHaveBeenCalled();
     });
+    it('keeps all acknowledged answers editable when syncing a changed draft removes the outstanding question', async () => {
+        const {raw, proposal} = semanticRequest('NEEDS_CLARIFICATION');
+
+        current.conversationState = {
+            version: 7,
+            sourceVersionId: current.conversation.currentVersionId,
+            contextHash: current.contextHash,
+            expiresAt: null,
+            conditions: [],
+            pendingQuestion: {
+                conditionId: '',
+                question: '나이트만 바꿀까요?',
+                originalText: raw,
+                acceptedAnswers: ['네', '네'],
+                acceptedQuestions: ['전체 간호사인가요?', '월말부터 적용할까요?'],
+            },
+        };
+        proposal.semanticPlan!.summary = '나이트만 바꿀까요?';
+        mocks.sync.mockImplementationOnce(async (_id, request) => {
+            current = {
+                ...current,
+                conversationState: null,
+                conversation: {...current.conversation, revision: current.conversation.revision + 1, latestInterpretationId: null},
+                draft: {...current.draft, cells: request.cells},
+            };
+
+            return current;
+        });
+        renderSidebar();
+
+        const input = await screen.findByRole('textbox', {name: '바꾸고 싶은 내용'});
+
+        await userEvent.type(input, '네');
+        mocks.draftShiftTypeId = 1;
+        await userEvent.click(screen.getByRole('button', {name: /요청 보내기|Send request/}));
+        await screen.findByRole('alert');
+        expect(input).toHaveValue(
+            raw +
+                '\n확인 질문: 전체 간호사인가요?\n추가 답변: 네\n확인 질문: 월말부터 적용할까요?\n추가 답변: 네' +
+                '\n확인 질문: 나이트만 바꿀까요?\n추가 답변: 네',
+        );
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
     it('keeps a failed clarification answer editable and resends it with the refreshed state', async () => {
         const {raw, proposal} = semanticRequest('NEEDS_CLARIFICATION');
         const question = '전체 간호사에게 적용할까요?';
