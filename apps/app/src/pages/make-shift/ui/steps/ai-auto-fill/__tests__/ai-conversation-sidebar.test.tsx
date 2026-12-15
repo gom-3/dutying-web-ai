@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
     create: vi.fn(),
     detail: vi.fn(),
     sync: vi.fn(),
+    operation: vi.fn(),
     interpret: vi.fn(),
     execute: vi.fn(),
     cancelOperation: vi.fn(),
@@ -394,6 +395,7 @@ beforeEach(() => {
     });
     mocks.list.mockResolvedValue([current.conversation]);
     mocks.detail.mockImplementation(async () => current);
+    mocks.operation.mockImplementation(async (id: string) => current.operations.find((op) => op.operationId === id));
     mocks.preferences.mockResolvedValue([]);
     mocks.version.mockResolvedValue({...source, versionId: 'result:1', cells: [{...cell, wardShiftTypeId: 1, shiftCode: 'D'}]});
     mocks.execute.mockResolvedValue({...operation, executionStatus: 'FAILED', resultVersionId: null});
@@ -1063,9 +1065,11 @@ describe('persistent schedule sidebar', () => {
     it.each(['auto', 'previous', 'skip'])('sends only the selected reference mode on generation (%s)', async (mode) => {
         useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
         current.operations = [];
+
         const shift = {...sidebarElement().props.shift, previousConfirmedSnapshotId: 321} as TShift;
         const sidebar = renderSidebar({shift, preparation: <span>준비</span>});
         const picker = await screen.findByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')});
+
         expect(picker).toHaveValue('auto');
         expect(screen.getByText(i18n.t('aiConversationSidebar.previousRosterPreferenceDetails'))).toHaveAttribute(
             'id',
@@ -1077,7 +1081,9 @@ describe('persistent schedule sidebar', () => {
         mocks.sync.mockImplementation(async () => current);
         sidebar.rerender(sidebarElement({shift, generationRequest: 1}));
         await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+
         const request = mocks.execute.mock.calls[0]![1];
+
         expect(request.referenceSnapshotId).toBe(mode === 'previous' ? 321 : undefined);
         expect(request.ignoreTeamPreferences).toBe(mode === 'skip' ? true : undefined);
     });
@@ -1631,7 +1637,9 @@ describe('persistent schedule sidebar', () => {
                 }),
             },
         ];
+
         const onRecoverGeneration = vi.fn();
+
         renderSidebar({onRecoverGeneration});
         expect(await screen.findByText(i18n.t('aiAdjust.executionFailure.conflictTitle'))).toBeVisible();
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.preparation.reviewFixed')}));
@@ -4622,7 +4630,11 @@ describe('persistent schedule sidebar', () => {
         await userEvent.click(screen.getByRole('button', {name: '수정한 요청 확인'}));
 
         await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
-        expect(mocks.sync).toHaveBeenCalledWith(1, expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}));
+        expect(mocks.sync).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}),
+            expect.objectContaining({conversation: expect.objectContaining({conversationId: 1})}),
+        );
 
         const [, request] = mocks.interpret.mock.calls[0]!;
 
@@ -5541,7 +5553,11 @@ describe('intent-first sidebar integration', () => {
         await userEvent.type(screen.getByRole('textbox'), '김 선생님 나이트를 줄여줘');
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
         await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
-        expect(mocks.sync).toHaveBeenCalledWith(1, expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}));
+        expect(mocks.sync).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}),
+            expect.objectContaining({conversation: expect.objectContaining({conversationId: 1})}),
+        );
         expect(mocks.interpret).toHaveBeenCalledWith(1, expect.objectContaining({expectedRevision: 1, text: '김 선생님 나이트를 줄여줘'}));
         expect(useShiftEditorStore.getState().doc.fixedCells).toEqual(fixedBefore);
         expect(mocks.execute).not.toHaveBeenCalled();
@@ -6367,19 +6383,27 @@ describe('intent-first sidebar integration', () => {
         mocks.version.mockImplementation(async (id) =>
             id === 'source:1' ? source : {...source, versionId: 'result:1', cells: result.changedCells},
         );
-        mocks.detail.mockImplementation(async () => {
-            if (mocks.detail.mock.calls.length >= 2)
-                current = {
-                    ...current,
-                    conversation: {...current.conversation, currentVersionId: 'result:1', revision: 1},
-                    draft: {...source, versionId: 'result:1', cells: result.changedCells},
-                    operations: [{...operation, operationType: 'ADJUST', result}],
-                };
+        mocks.operation.mockImplementationOnce(async (id: string) => {
+            expect(id).toBe(pendingOperation.operationId);
 
-            return current;
+            const completed = {...operation, operationType: 'ADJUST' as const, result};
+
+            current = {
+                ...current,
+                conversation: {...current.conversation, currentVersionId: 'result:1', revision: 1},
+                draft: {...source, versionId: 'result:1', cells: result.changedCells},
+                operations: [completed],
+            };
+
+            return completed;
         });
         renderSidebar();
         await waitFor(() => expect(mocks.applyAdjustedDoc).toHaveBeenCalledOnce(), {timeout: 5000});
+        expect(mocks.operation).toHaveBeenCalledOnce();
+        // Initial load, authoritative completion, and the existing post-apply reconciliation.
+        expect(mocks.detail).toHaveBeenCalledTimes(3);
+        expect(mocks.operation.mock.invocationCallOrder[0]).toBeLessThan(mocks.detail.mock.invocationCallOrder[1]!);
+        expect(mocks.applyAdjustedDoc.mock.invocationCallOrder[0]).toBeLessThan(mocks.detail.mock.invocationCallOrder[2]!);
         expect(mocks.execute).not.toHaveBeenCalled();
         expect(sessionStorage.getItem('dutying.conversation:account:4:1:2:2026:11')).toBeNull();
     });
@@ -6678,9 +6702,13 @@ describe('independent Free generation and chat allowances', () => {
 
 it('recovers the saved same-key operation after a transient initial detail failure despite exhausted allowance', async () => {
     mocks.execute.mockRejectedValueOnce(new Error('Network error'));
+
     const initial = renderSidebar({separateAiAllowances: true, generationRequest: 1});
+
     await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+
     const originalRequest = mocks.execute.mock.calls[0]!;
+
     initial.unmount();
     mocks.detail.mockRejectedValueOnce(new Error('Temporary lookup failure'));
     renderSidebar({separateAiAllowances: true, generationQuotaExhausted: true, chatQuotaExhausted: true, chatAdjustmentAllowed: false});
@@ -6690,8 +6718,22 @@ it('recovers the saved same-key operation after a transient initial detail failu
     expect(mocks.execute.mock.calls[1]).toEqual(originalRequest);
 });
 
+it('polls only the running operation and keeps draft history untouched while work continues', async () => {
+    current.operations = [{...operation, executionStatus: 'RUNNING', applyStatus: 'PENDING', resultVersionId: null}];
+    renderSidebar();
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalled());
+
+    const initialReads = mocks.detail.mock.calls.length;
+
+    await waitFor(() => expect(mocks.operation).toHaveBeenCalledWith(operation.operationId), {timeout: 5000});
+    expect(mocks.detail).toHaveBeenCalledTimes(initialReads);
+    expect(mocks.execute).not.toHaveBeenCalled();
+    expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
+});
+
 it('refreshes a refunded allowance when a background operation settles without replaying AI', async () => {
     current.operations = [{...operation, executionStatus: 'RUNNING', applyStatus: 'PENDING', resultVersionId: null}];
+
     const changed = vi.fn();
 
     window.addEventListener('dutying:commercial-usage-changed', changed);

@@ -609,12 +609,16 @@ export default function AiConversationSidebar({
 
         if (signature(draft) === signature(current.draft)) return current;
 
-        const next = await api.sync(current.conversation.conversationId, {
-            expectedRevision: current.conversation.revision,
-            cells: draft.cells,
-            rowOrder: draft.rowOrder,
-            carryOverCells: draft.carryOverCells,
-        });
+        const next = await api.sync(
+            current.conversation.conversationId,
+            {
+                expectedRevision: current.conversation.revision,
+                cells: draft.cells,
+                rowOrder: draft.rowOrder,
+                carryOverCells: draft.carryOverCells,
+            },
+            current,
+        );
 
         install(next);
 
@@ -1454,15 +1458,18 @@ export default function AiConversationSidebar({
                 // Read through the current ward/team API before restoring its trusted replay context.
                 if (detailContextKeyRef.current !== pendingKey || detailRef.current?.conversation.conversationId !== saved.conversationId) {
                     const recoveredDetail = await api.detail(saved.conversationId);
+
                     if (
                         recoveredDetail.conversation.conversationId !== saved.conversationId ||
                         recoveredDetail.conversation.year !== year ||
                         recoveredDetail.conversation.month !== month
                     )
                         throw new AiConversationInputError('staleRequest');
+
                     install(recoveredDetail);
                     operation = recoveredDetail.operations.find((entry) => entry.operationId === saved.operationId);
                 }
+
                 if (!operation || !isExecutionFinished(operation))
                     operation = await sendExecution(saved.conversationId, saved.request, true);
 
@@ -2184,7 +2191,25 @@ export default function AiConversationSidebar({
         );
     }, [latestOperation, busy, onExecutionChange, requestCurrentCancellation]);
 
-    const polling = useConversationPolling(Boolean(detail) && (running || busy), detail?.conversation.conversationId, refresh, true);
+    const pollProgress = async () => {
+        const before = detailRef.current;
+        const active = before?.operations.find((op) => op.executionStatus === 'RUNNING');
+
+        if (!before || !active) return refresh();
+
+        const next = await api.operation(active.operationId);
+
+        if (!mounted.current || detailRef.current !== before || detailContextKeyRef.current !== pendingKey) return;
+
+        if (next.operationId !== active.operationId || next.executionStatus !== 'RUNNING') return refresh();
+
+        // A status read cannot replace a draft or publish an unconfirmed result.
+        const updated = {...before, operations: before.operations.map((op) => (op === active ? {...op, progress: next.progress} : op))};
+
+        detailRef.current = updated;
+        setDetail(updated);
+    };
+    const polling = useConversationPolling(Boolean(detail) && (running || busy), detail?.conversation.conversationId, pollProgress, true);
 
     useEffect(() => {
         for (const [kind, text] of [
@@ -3799,6 +3824,7 @@ export default function AiConversationSidebar({
                                     aria-describedby={previousSnapshotId != null ? rosterPreferenceDescriptionId : undefined}
                                     onChange={(event) => {
                                         const value = event.target.value;
+
                                         setRosterChoice({
                                             scope: preferenceScope,
                                             mode:
