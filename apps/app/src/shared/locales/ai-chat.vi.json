@@ -992,6 +992,7 @@
             "savedResult": "Kết quả này không áp dụng cho lịch trực hiện tại.",
             "undoStale": "Chương trình của bạn đã thay đổi. ứng dụng không bị bỏ phiếu. so sánh kết quả trước.",
             "qualitative": "Kiểm tra các thay đổi để xem liệu đây là thỏa thuận bạn muốn.",
+            "eligibilityConflict": "Một số ca đã khóa không phù hợp với các ca điều dưỡng có thể làm. Lịch chưa thay đổi. Hãy kiểm tra khóa và ca được phép trong những ngày đó.",
             "recoveryPreviewOnly": "Đã tạo đề xuất dựa trên yêu cầu ban đầu. Một số điều kiện chưa được xác minh nên lịch trực vẫn giữ nguyên.",
             "draft": "Đây là một dự án có thể chỉnh sửa. xác nhận cuối cùng là riêng biệt.",
             "settingChangesTitle": "Điều kiện chỉ áp dụng cho phương án tháng này",

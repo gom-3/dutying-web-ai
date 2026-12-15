@@ -48,7 +48,9 @@ export function AiAuthoringCandidate({
     const conflictMessages = nightRunConflictMessages(result);
     const priority = authoringOutcome(result)?.requestPriority;
     const settingsConsent = priority?.version === 'request-first-v2' && priority.settingChangesRequired === true;
+    const eligibilityConflict = candidate.selectionReason === 'PRESERVED_ELIGIBILITY_CONFLICT';
     const advisory =
+        eligibilityConflict ||
         candidate.selectionReason === 'INTERPRETATION_RECOVERY_UNVERIFIED' ||
         candidate.selectionReason === 'QUALITATIVE_FULFILLMENT_UNVERIFIED';
     const available = current && canSelectAuthoringCandidate(result, sourceVersionId, now);
@@ -62,7 +64,9 @@ export function AiAuthoringCandidate({
             {authoringOutcome(result)?.validation.coverage === 'PARTIAL' && (
                 <p role="status">{t('aiConversationSidebar.authoring.partialCoverage')}</p>
             )}
-            {advisory ? (
+            {eligibilityConflict ? (
+                <p role="status">{t('aiConversationSidebar.authoring.eligibilityConflict')}</p>
+            ) : advisory ? (
                 <p role="status">{t('aiConversationSidebar.authoring.recoveryPreviewOnly')}</p>
             ) : (
                 (candidate.selectionReason === 'QUALITATIVE_REVIEW' ||

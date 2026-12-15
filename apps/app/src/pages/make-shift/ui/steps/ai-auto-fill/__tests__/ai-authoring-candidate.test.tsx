@@ -85,12 +85,22 @@ describe('reviewable authoring candidate', () => {
     });
     it('shows the raw proposal without actions or an expiration warning', () => {
         const input = props();
+
         input.result.candidate = candidate({selectionReason: 'INTERPRETATION_RECOVERY_UNVERIFIED', token: null});
         render(<AiAuthoringCandidate {...input} />);
         expect(screen.getByRole('table')).toBeVisible();
         expect(screen.getByRole('status')).toHaveTextContent(i18n.t('aiConversationSidebar.authoring.recoveryPreviewOnly'));
         expect(screen.queryByRole('button', {name: i18n.t('aiConversationSidebar.authoring.apply')})).not.toBeInTheDocument();
         expect(input.onApply).not.toHaveBeenCalled();
+    });
+    it('explains a preserved eligibility conflict without offering application', () => {
+        const input = props();
+
+        input.result.candidate = candidate({selectionReason: 'PRESERVED_ELIGIBILITY_CONFLICT', token: null});
+        render(<AiAuthoringCandidate {...input} />);
+        expect(screen.getByRole('status')).toHaveTextContent(i18n.t('aiConversationSidebar.authoring.eligibilityConflict'));
+        expect(screen.queryByText(i18n.t('aiConversationSidebar.authoring.expired'))).toBeNull();
+        expect(screen.queryByRole('button', {name: i18n.t('aiConversationSidebar.authoring.apply')})).toBeNull();
     });
     it('retains an expired candidate diff but disables execution', () => {
         const input = props();
@@ -330,6 +340,7 @@ it('shows why an unsuccessful search left the roster unchanged', () => {
 describe('recorded nurse-facing request-first guidance', () => {
     it('shows the current monthly limit, exact proposal and ward shift name before consent', () => {
         const input = props();
+
         input.result.authoringOutcome = outcome({
             draftState: 'CONSENT_REQUIRED',
             candidateDigest: 'digest:1',
@@ -389,6 +400,7 @@ describe('recorded nurse-facing request-first guidance', () => {
                 },
             }),
         });
+
         render(
             <AiConversationResult
                 operation={{
@@ -421,6 +433,7 @@ it('keeps a measured quality impact visible in the compact applied result', () =
             requestPriority: {version: 'request-first-v2', userQualityWarnings: ['합성 간호사 A님의 연속근무가 4일에서 6일로 늘었어요.']},
         }),
     });
+
     render(
         <AiConversationResult
             operation={{
@@ -451,6 +464,7 @@ it('separates named requested shifts, exact monthly permission and measured side
     const input = props();
     const a = {...candidate().changedCells[0]!, date: '2026-10-31', cellKey: '1:2026-10-31', wardShiftTypeId: 3, shiftCode: 'N'};
     const b = {...a, shiftNurseId: 2, cellKey: '2:2026-10-31', wardShiftTypeId: 2, shiftCode: 'E'};
+
     input.baseline = [
         {...a, wardShiftTypeId: 4, shiftCode: 'O'},
         {...b, wardShiftTypeId: 3, shiftCode: 'N'},
@@ -523,6 +537,7 @@ it('separates named requested shifts, exact monthly permission and measured side
             ],
         },
     });
+
     const result = input.result;
     const {container} = render(
         <AiConversationResult
@@ -547,11 +562,14 @@ it('separates named requested shifts, exact monthly permission and measured side
             <AiAuthoringCandidate {...input} />
         </AiConversationResult>,
     );
+
     expect(screen.getByText('10/31 가상하나: 휴무 → 긴밤')).toBeVisible();
     expect(screen.getByText('10/31 가상셋: 이미 휴무예요')).toBeVisible();
+
     const request = screen.getByText('요청별 결과');
     const settings = screen.getByText(i18n.t('aiConversationSidebar.authoring.settingChangesTitle'));
     const impacts = screen.getByText('함께 달라지는 근무');
+
     expect(request.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(settings.compareDocumentPosition(impacts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/가상하나는 현재 긴밤/)).toBeVisible();
