@@ -107,6 +107,7 @@ export type TConversationTurn = {
     createdAt: string;
 };
 export type TConversationOperation = {
+    staffingExceptionApproved?: true;
     operationId: string;
     sequence: number;
     operationType: 'GENERATE' | 'ADJUST';

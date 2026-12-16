@@ -92,7 +92,6 @@ vi.mock('@/features/shift-editor', async (importOriginal) => {
 
     return {
         ...actual,
-        buildSaveSnapshotDTO: () => ({}),
         docToShift: () => mocks.shift,
         useAsyncScheduleValidation: () => ({status: 'idle'}),
     };
@@ -329,6 +328,7 @@ describe('AiAutofill blank preview', () => {
         mocks.moveScheduleRow.mockReset();
         mocks.currentTeamNurses = [];
         mocks.wardApi.getSnapshots.mockReset().mockResolvedValue({snapshots: []});
+        mocks.wardApi.getSnapshot.mockReset();
         mocks.wardApi.validateSnapshot.mockReset().mockImplementation((_ward, _team, dto) =>
             Promise.resolve({
                 draftRevision: dto.draftRevision,
@@ -564,6 +564,100 @@ describe('AiAutofill blank preview', () => {
         await userEvent.click(within(dialog).getByRole('button', {name: 'scheduleFinalValidation.confirm'}));
         await waitFor(() => expect(mocks.wardApi.publishSnapshot).toHaveBeenCalledTimes(1));
     });
+
+    it.each(['approved', 'unapproved rule', 'stale receipt', 'empty cell'])(
+        'handles the staffing exception after snapshot reload with %s',
+        async (scenario) => {
+            const operationId = 'staffing-exception-operation';
+            const approvedIssue = {
+                violationId: 'staffing-july-1',
+                ruleId: 1,
+                templateCode: 'MIN_STAFF_BY_SHIFT',
+                severity: 'HARD',
+                message: 'Need more nurses',
+                affectedCells: [],
+                fixable: true,
+                staffingExceptionApproved: true,
+            };
+            const carryOverCells = ['2026-06-27', '2026-06-30'].map((date) => ({
+                shiftNurseId: 10,
+                date,
+                wardShiftTypeId: 2,
+                shiftCode: 'E',
+            }));
+
+            Object.assign(mocks.shift, {
+                days: [{day: 1, dayType: 'workday'}],
+                wardShiftTypes: [{wardShiftTypeId: 2, shortName: 'E', name: 'Evening'}],
+            });
+            mocks.wardApi.getSnapshot.mockResolvedValue({
+                snapshotId: 960,
+                title: '저장된 근무표',
+                staffingExceptionOperationId: operationId,
+                staffingExceptionCarryOverCells: carryOverCells,
+                cells: [{shiftNurseId: 10, date: '2026-07-01', wardShiftTypeId: scenario === 'empty cell' ? null : 2, fixed: false}],
+                rowOrder: [{shiftNurseId: 10, displayOrder: 1, divisionNum: 1}],
+            });
+            mocks.wardApi.validateSnapshot.mockImplementation((_ward, _team, dto) => {
+                const violations =
+                    scenario === 'stale receipt'
+                        ? [{...approvedIssue, staffingExceptionApproved: undefined}]
+                        : scenario === 'unapproved rule'
+                          ? [
+                                approvedIssue,
+                                {
+                                    ...approvedIssue,
+                                    violationId: 'off-july-1',
+                                    message: 'Off day required',
+                                    staffingExceptionApproved: undefined,
+                                },
+                            ]
+                          : [approvedIssue];
+
+                return Promise.resolve({
+                    draftRevision: dto.draftRevision,
+                    rulesHash: dto.rulesHash,
+                    staffingExceptionOperationId: scenario === 'stale receipt' ? undefined : operationId,
+                    summary: {valid: false, hardCount: violations.length, softCount: 0, totalCount: violations.length},
+                    violations,
+                });
+            });
+
+            render(<AiAutofill />);
+            await userEvent.click(screen.getByRole('button', {name: 'load saved grid'}));
+            await userEvent.click(screen.getByRole('button', {name: 'page.makeShift.aiRefill.snapshotSidebar.loadConfirm'}));
+            await waitFor(() => expect(useShiftEditorStore.getState().doc.rows[0]?.lastCells).toEqual(['E', null, null, 'E']));
+            await userEvent.click(screen.getByRole('button', {name: 'confirm'}));
+
+            const dialog = await screen.findByRole('dialog', {name: 'scheduleFinalValidation.title'});
+            const finalConfirm = within(dialog).getByRole('button', {name: 'scheduleFinalValidation.confirmStaffingException'});
+            const expectedReceipt = expect.objectContaining({
+                staffingExceptionOperationId: operationId,
+                carryOverCells: expect.arrayContaining(carryOverCells.map((cell) => expect.objectContaining(cell))),
+            });
+
+            expect(mocks.wardApi.validateSnapshot).toHaveBeenCalledWith(1, 10, expectedReceipt);
+
+            if (scenario === 'approved') {
+                expect(within(dialog).getByText('scheduleFinalValidation.staffingExceptionApproved')).toBeVisible();
+                expect(finalConfirm).toBeEnabled();
+                await userEvent.click(finalConfirm);
+                await waitFor(() => expect(mocks.wardApi.publishSnapshot).toHaveBeenCalledTimes(1));
+                expect(mocks.wardApi.saveSnapshot).toHaveBeenCalledWith(1, 10, expectedReceipt);
+                expect(mocks.wardApi.publishSnapshot).toHaveBeenCalledWith(
+                    1,
+                    10,
+                    101,
+                    expect.objectContaining({staffingExceptionOperationId: operationId}),
+                );
+            } else {
+                expect(finalConfirm).toBeDisabled();
+                expect(within(dialog).getByText('scheduleFinalValidation.staffingExceptionBlocked')).toBeVisible();
+                expect(mocks.wardApi.saveSnapshot).not.toHaveBeenCalled();
+                expect(mocks.wardApi.publishSnapshot).not.toHaveBeenCalled();
+            }
+        },
+    );
 
     it('does not publish when final validation fails', async () => {
         mocks.wardApi.validateSnapshot.mockRejectedValue(new Error('unavailable'));

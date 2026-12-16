@@ -32,6 +32,7 @@ export function docToLockedCellKeys(doc: TDutyDoc): string[] {
 
 export function buildValidateSnapshotDTO(params: {
     validationPhase?: TValidateSnapshotDTO['validationPhase'];
+    staffingExceptionOperationId?: string;
     year: number;
     month: number;
     draftRevision: number;
@@ -43,6 +44,7 @@ export function buildValidateSnapshotDTO(params: {
 
     return {
         validationPhase: params.validationPhase ?? 'DRAFT',
+        ...(params.staffingExceptionOperationId ? {staffingExceptionOperationId: params.staffingExceptionOperationId} : {}),
         year,
         month,
         draftRevision,
@@ -109,6 +111,7 @@ export function adjustLockedCellKeys(doc: TDutyDoc, editedSinceLastAi: readonly 
 
 export function buildSaveSnapshotDTO(params: {
     snapshotId?: number;
+    staffingExceptionOperationId?: string;
     title: string;
     year: number;
     month: number;
@@ -117,7 +120,7 @@ export function buildSaveSnapshotDTO(params: {
     prompt?: string;
     baseHash?: string;
 }): TSaveSnapshotDTO {
-    const {snapshotId, title, year, month, doc, originalShift, prompt, baseHash} = params;
+    const {snapshotId, title, year, month, doc, originalShift, prompt, baseHash, staffingExceptionOperationId} = params;
 
     return {
         snapshotId,
@@ -128,6 +131,9 @@ export function buildSaveSnapshotDTO(params: {
         baseHash,
         cells: docToSnapshotCellsDTO(doc, originalShift),
         rowOrder: docToSnapshotRowOrderDTO(doc),
+        ...(staffingExceptionOperationId
+            ? {staffingExceptionOperationId, carryOverCells: docToCarryOverCellsDTO(doc, originalShift, year, month)}
+            : {}),
     };
 }
 

@@ -142,7 +142,10 @@ type TProps = {
     beforeTrialRegister?: TBeforeTrialRegistration;
     generationRequest: number;
     rebuildRequest: number;
-    onApplied: () => void;
+    onApplied: (operation?: TConversationOperation) => void;
+    onConfirmStaffingException?: (operationId: string) => void;
+    canConfirmStaffingException?: boolean;
+    onRestoreStaffingException?: (operationId: string) => void;
     onGenerated?: () => void;
     onBusyChange?: (busy: boolean, succeeded?: boolean) => void;
     onRequestBusyChange?: (busy: boolean) => void;
@@ -284,6 +287,9 @@ export default function AiConversationSidebar({
     generationRequest,
     rebuildRequest,
     onApplied,
+    onConfirmStaffingException,
+    canConfirmStaffingException,
+    onRestoreStaffingException,
     onGenerated,
     onBusyChange,
     onRequestBusyChange,
@@ -746,9 +752,17 @@ export default function AiConversationSidebar({
             }
         }
     };
-    const snapshotDoc = (version: TResultVersion) => {
+    const snapshotDoc = (version: TResultVersion, staffingExceptionApproved = false) => {
         const current = useShiftEditorStore.getState().doc;
-        const next = snapshotDetailToDoc(version, shift, year, month, {fixedCells: current.fixedCells, requestCells: current.requestCells});
+        const next = snapshotDetailToDoc(
+            staffingExceptionApproved ? {...version, staffingExceptionCarryOverCells: version.carryOverCells} : version,
+            shift,
+            year,
+            month,
+            {fixedCells: current.fixedCells, requestCells: current.requestCells},
+        );
+
+        if (staffingExceptionApproved) return next;
 
         // Previous-month cells are part of the immutable input, too.
         next.rows.forEach((row) => {
@@ -761,16 +775,16 @@ export default function AiConversationSidebar({
 
         return next;
     };
-    const restore = (version: TResultVersion, fullSnapshot = false) => {
+    const restore = (version: TResultVersion, fullSnapshot = false, operation?: TConversationOperation) => {
         if (!mounted.current) return;
 
-        const next = snapshotDoc(version);
+        const next = snapshotDoc(version, operation?.staffingExceptionApproved);
 
         if (fullSnapshot) commands.restoreSnapshotDoc(next);
         else commands.applyAdjustedDoc(next);
 
         commands.clearScheduleValidationFromApi();
-        onApplied();
+        onApplied(operation);
     };
     const applyCompleted = async (
         operation: TConversationOperation,
@@ -801,7 +815,7 @@ export default function AiConversationSidebar({
 
                 if (version.versionId !== operation.resultVersionId) throw new AiConversationInputError('staleRequest');
 
-                restore(version);
+                restore(version, false, operation);
                 appliedLocally = true;
 
                 if (operation.operationType === 'GENERATE') setEntryChoice(null);
@@ -1972,7 +1986,7 @@ export default function AiConversationSidebar({
                 signature: signature(next.draft),
                 sourceVersionId: current.draft.versionId,
             });
-            restore(next.draft, true);
+            restore(next.draft, true, operation);
             setUndoneOperationIds((ids) => ids.filter((id) => id !== operation.operationId));
         });
     const undoOperation = (operation: TConversationOperation) =>
@@ -2154,6 +2168,15 @@ export default function AiConversationSidebar({
     const segmentStart = Math.max(0, ...(detail?.turns.filter((turn) => turn.type === 'SEGMENT_START').map((turn) => turn.sequence) ?? []));
     const currentOperations = detail?.operations.filter((operation) => operation.sequence > segmentStart) ?? [];
     const latestOperation = currentOperations[currentOperations.length - 1];
+    const staffingExceptionOperation = [...(detail?.operations ?? [])]
+        .reverse()
+        .find((operation) => operation.staffingExceptionApproved && isResultApplied(operation));
+    const staffingExceptionOperationId = staffingExceptionOperation?.operationId;
+
+    useEffect(() => {
+        if (staffingExceptionOperationId) onRestoreStaffingException?.(staffingExceptionOperationId);
+    }, [onRestoreStaffingException, staffingExceptionOperationId]);
+
     const recheckingOperationId = operationBusy && activity === 'recovering' ? latestOperation?.operationId : undefined;
     const latestOutcome = latestOperation?.result?.authoringOutcome;
     const awaitingScheduleInput =
@@ -3359,9 +3382,21 @@ export default function AiConversationSidebar({
                                                             copy={copy}
                                                             secondaryActions={renderAuthoringActions(event.operation)}
                                                             actions={
-                                                                !isResultApplied(event.operation) &&
-                                                                attachNextActions &&
-                                                                event.operation.operationId === latestOperation?.operationId ? (
+                                                                onConfirmStaffingException &&
+                                                                event.operation.operationId === staffingExceptionOperationId ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={restoreRequestButtonClass}
+                                                                        disabled={!canConfirmStaffingException || busy || running}
+                                                                        onClick={() =>
+                                                                            onConfirmStaffingException(event.operation.operationId)
+                                                                        }
+                                                                    >
+                                                                        {t('scheduleFinalValidation.reviewStaffingException')}
+                                                                    </button>
+                                                                ) : !isResultApplied(event.operation) &&
+                                                                  attachNextActions &&
+                                                                  event.operation.operationId === latestOperation?.operationId ? (
                                                                     <AiConversationEntry
                                                                         choice={null}
                                                                         hideIntro
