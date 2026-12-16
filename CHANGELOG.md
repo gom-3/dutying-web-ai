@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.74 - 2026-12-16
+
+- `@dutying/app` (patch): 빈칸 채우기 범위와 확인 대화를 보존하고, 날짜별 후보 수와 고정 배정의 자격 충돌을 검토 화면에 표시합니다.
+
 ## 1.3.73 - 2026-12-14
 
 - `@dutying/app` (patch): 지난달 확정표 선택 시 최근 3개월의 반복 요일 근무가 선호로 반영될 수 있음을 7개 언어로 안내합니다. 고정 근무와 필수 조건은 유지됩니다.

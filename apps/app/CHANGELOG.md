@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.74
+
+### Patch Changes
+
+- 빈칸 채우기 범위와 확인 대화를 보존하고, 날짜별 후보 수와 고정 배정의 자격 충돌을 검토 화면에 표시합니다.
+    - @dutying/api@1.3.74
+    - @dutying/domain@1.3.74
+    - @dutying/utils@1.3.74
+
 ## 1.3.73
 
 ### Patch Changes
