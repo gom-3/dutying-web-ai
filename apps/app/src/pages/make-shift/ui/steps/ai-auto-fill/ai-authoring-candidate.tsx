@@ -58,6 +58,23 @@ export function AiAuthoringCandidate({
     const impacts = priority?.candidateImpacts ?? [];
     const displayNames = priority?.shiftDisplayNames ?? {};
     const before = new Map(baseline.map((cell) => [`${cell.shiftNurseId}:${cell.date}`, cell]));
+    const proposed = new Map(before);
+
+    for (const cell of candidate.changedCells) proposed.set(`${cell.shiftNurseId}:${cell.date}`, cell);
+
+    function staffingOn(date: string) {
+        const counts = new Map<string, number>();
+
+        for (const cell of proposed.values()) {
+            if (cell.date !== date || cell.wardShiftTypeId == null) continue;
+
+            const label = displayNames[String(cell.wardShiftTypeId)] ?? cell.shiftCode;
+
+            if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
+        }
+
+        return Array.from(counts, ([label, count]) => `${label} × ${count}`).join(' · ');
+    }
 
     return (
         <section className="mt-3 space-y-3 rounded-xl bg-white p-3 text-sm" aria-label={t('aiConversationSidebar.authoring.changes')}>
@@ -92,6 +109,12 @@ export function AiAuthoringCandidate({
                         ))}
                         {(priority?.settingChanges ?? []).map((change, index) => (
                             <li key={`setting:${change.ruleId ?? index}:${index}`}>
+                                {change.templateCode === 'STAFF_COUNT_BY_SHIFT' &&
+                                    change.dates?.map((date) => (
+                                        <div key={date} className="font-semibold">
+                                            <time dateTime={date}>{date}</time> · {staffingOn(date)}
+                                        </div>
+                                    ))}
                                 {change.userMessage ??
                                     (typeof change.currentValue === 'number' && typeof change.proposedValue === 'number'
                                         ? t('aiConversationSidebar.authoring.settingValues', {

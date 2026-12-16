@@ -261,6 +261,7 @@ export function conversationApi(wardId: number, teamId: number) {
                 language: string;
                 previousInterpretationId?: string;
                 change?: 'ADD' | 'UPDATE' | 'REPLACE' | 'REMOVE' | 'RESET' | 'AUTO';
+                answerToOperationId?: string;
                 reviewBeforeExecution?: boolean;
                 expectedStateVersion?: number;
                 targetConditionIds?: string[];

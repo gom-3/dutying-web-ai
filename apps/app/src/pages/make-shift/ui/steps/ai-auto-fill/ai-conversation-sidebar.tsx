@@ -227,7 +227,8 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
         operation.result.changedCells.length !== 0 ||
         operation.result.candidate ||
         operation.result.authoringOutcome?.draftState !== 'NONE' ||
-        priority?.nextAction !== 'ANSWER_SPECIFIC_QUESTION' ||
+        (priority?.nextAction !== 'ANSWER_SPECIFIC_QUESTION' &&
+            !(priority?.nextAction === 'COMPLETE_UNKNOWN_INPUT' && blocker?.type === 'PARTIAL_REVIEW_EDIT_SCOPE')) ||
         !blocker?.retainedRequest?.trim() ||
         !blocker.question?.trim() ||
         !['STORED_NIGHT_COUNT_SCOPE', 'PARTIAL_REVIEW_EDIT_SCOPE'].includes(blocker.type ?? '') ||
@@ -235,7 +236,14 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
     )
         return null;
 
-    return {id: operation.operationId, original: blocker.retainedRequest, question: blocker.question};
+    return {
+        id: operation.operationId,
+        original: blocker.retainedRequest,
+        question: blocker.question,
+        boundAnswer:
+            blocker.type === 'PARTIAL_REVIEW_EDIT_SCOPE' &&
+            operation.result.authoringOutcome.reasonCodes?.includes('REQUEST_INPUT_INSUFFICIENT'),
+    };
 }
 
 const buttonClass =
@@ -1723,11 +1731,14 @@ export default function AiConversationSidebar({
 
                     if (followup && executionQuestion(current)?.id !== followup.id) throw new AiConversationInputError('staleRequest');
 
-                    const interpretedText = followup
-                        ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
-                        : original && message !== original
-                          ? `${original}\n${marker}: ${message}`
-                          : message;
+                    const interpretedText =
+                        followup?.boundAnswer && emptyOnly
+                            ? message
+                            : followup
+                              ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
+                              : original && message !== original
+                                ? `${original}\n${marker}: ${message}`
+                                : message;
 
                     if (interpretedText.length > MAX_REQUEST_LENGTH) throw new AiConversationInputError('requestTooLong');
 
@@ -1747,6 +1758,7 @@ export default function AiConversationSidebar({
                     const interpretationRequest: Parameters<typeof api.interpret>[1] = {
                         expectedRevision: current.conversation.revision,
                         text: interpretedText,
+                        ...(followup?.boundAnswer && emptyOnly ? {answerToOperationId: followup.id} : {}),
                         ...(reviewBeforeExecution ? {reviewBeforeExecution: true} : {}),
                         clientContext: {
                             surfaceVersion: 'conversation-minimal-v1',

@@ -1,9 +1,11 @@
+import {isEmptyOnlyFillCommand} from './ai-adjust-conversation';
 import type {TConversationDetail, TConversationOperation, TConversationTurn, TSemanticPlan} from './schedule-conversation-api';
 
 export function semanticFillPolicy(intent: TSemanticPlan['generationIntent']) {
     if (!intent) return undefined;
 
-    return /^(?:나머지\s+|남은\s+)?빈\s*칸만\s*채워\s*(?:줘(?:요)?|주세요)[.!]?$/.test(intent.quote.trim())
+    return isEmptyOnlyFillCommand(intent.quote) ||
+        /^(?:나머지\s+|남은\s+)?빈\s*칸만\s*채워\s*(?:줘(?:요)?|주세요)[.!]?$/.test(intent.quote.trim())
         ? 'EMPTY_ONLY'
         : 'REBUILD_UNLOCKED';
 }

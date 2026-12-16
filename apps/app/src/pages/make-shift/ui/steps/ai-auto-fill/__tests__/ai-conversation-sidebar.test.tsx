@@ -6601,6 +6601,37 @@ describe('intent-first sidebar integration', () => {
             clientContext: {inputMode: 'clarification', typedText: '일별 인원만'},
         });
     });
+    it('binds a partial fill answer to the latest execution without resending question text', async () => {
+        const question = '기존 배정을 유지하고 빈칸을 채울까요?';
+        const original = '저장한 나이트 횟수대로 맞춰줘';
+        const outcome = intentOutcome({
+            solveState: 'NOT_RUN',
+            requestState: 'NEEDS_REVIEW',
+            draftState: 'NONE',
+            reasonCodes: ['REQUEST_INPUT_INSUFFICIENT'],
+            requestPriority: {
+                version: 'request-first-v2',
+                nextAction: 'COMPLETE_UNKNOWN_INPUT',
+                userSummary: question,
+                inputBlocker: {type: 'PARTIAL_REVIEW_EDIT_SCOPE', retainedRequest: original, question},
+            },
+        });
+        const result = intentResponse({operationType: 'ADJUST', changedCells: [], applicable: false, authoringOutcome: outcome});
+
+        current.operations = [{...operation, operationType: 'ADJUST', resultVersionId: null, applyStatus: 'NOT_APPLIED_REVIEW', result}];
+        renderSidebar();
+
+        const reply = await screen.findByRole('textbox');
+
+        await userEvent.type(reply, '빈칸만 채워 줘');
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({
+            text: '빈칸만 채워 줘',
+            answerToOperationId: operation.operationId,
+            clientContext: {inputMode: 'clarification', typedText: '빈칸만 채워 줘'},
+        });
+    });
     it('shows the missing schedule input question and leaves the reply composer open', async () => {
         const result = intentResponse({
             operationType: 'ADJUST',

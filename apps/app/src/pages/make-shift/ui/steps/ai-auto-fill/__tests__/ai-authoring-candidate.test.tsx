@@ -349,6 +349,14 @@ describe('recorded nurse-facing request-first guidance', () => {
                 settingChangesRequired: true,
                 settingChanges: [
                     {
+                        templateCode: 'STAFF_COUNT_BY_SHIFT',
+                        dates: ['2026-11-01'],
+                        year: 2026,
+                        month: 11,
+                        lifetime: 'OPERATION_MONTH',
+                        userMessage: '주말 D 2 → 3',
+                    },
+                    {
                         templateCode: 'SHIFT_COUNT_PER_PERIOD',
                         ruleId: 71,
                         currentValue: 21,
@@ -380,6 +388,7 @@ describe('recorded nurse-facing request-first guidance', () => {
             },
         });
         render(<AiAuthoringCandidate {...input} />);
+        expect(screen.getByText('2026-11-01', {selector: 'time'})).toBeVisible();
         expect(screen.getByText(/현재 월 최대 근무일은 21일/)).toBeVisible();
         expect(screen.getByText(/긴밤 근무가 가능하도록 바꿀까요/)).toBeVisible();
         expect(document.body.textContent).not.toMatch(/CP-SAT|compiler|schema|fallback|HARD|SOFT|overlay|trace:/);
