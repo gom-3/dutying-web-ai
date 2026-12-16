@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
+    clarificationDraft,
     currentConversationTurns,
     operationAttempt,
     precedingCompletedOperation,
@@ -350,5 +351,47 @@ describe('request recovery from a saved local error', () => {
                 4.001,
             ),
         ).toBeUndefined();
+    });
+});
+
+describe('recovering a clarification draft after the schedule changes', () => {
+    const state = {
+        version: 8,
+        sourceVersionId: 'source:1',
+        contextHash: 'rules:1',
+        expiresAt: null,
+        conditions: [],
+        pendingQuestion: {
+            conditionId: '',
+            question: '어떤 근무를 포함할까요?',
+            originalText: '월말 근무를 조정해줘',
+            acceptedAnswers: ['네', '네'],
+            acceptedQuestions: ['2그룹만 바꿀까요?', '24일부터 적용할까요?'],
+        },
+    };
+
+    it('includes both accepted replies and the unsent current reply in order', () => {
+        expect(clarificationDraft({...detail, conversationState: state}, 'D만')).toBe(
+            '월말 근무를 조정해줘\n확인 질문: 2그룹만 바꿀까요?\n추가 답변: 네\n' +
+                '확인 질문: 24일부터 적용할까요?\n추가 답변: 네\n확인 질문: 어떤 근무를 포함할까요?\n추가 답변: D만',
+        );
+    });
+
+    it('aligns saved questions to the newest answers when older answers have no question evidence', () => {
+        const pendingQuestion = {...state.pendingQuestion, acceptedAnswers: ['2그룹만', '네'], acceptedQuestions: ['24일부터 적용할까요?']};
+
+        expect(clarificationDraft({...detail, conversationState: {...state, pendingQuestion}}, 'D만')).toBe(
+            '월말 근무를 조정해줘\n추가 답변: 2그룹만\n확인 질문: 24일부터 적용할까요?\n추가 답변: 네\n' +
+                '확인 질문: 어떤 근무를 포함할까요?\n추가 답변: D만',
+        );
+    });
+
+    it('can read a question from an older server without the history field', () => {
+        const pendingQuestion = {...state.pendingQuestion, acceptedAnswers: undefined, acceptedQuestions: undefined};
+
+        expect(clarificationDraft({...detail, conversationState: {...state, pendingQuestion}}, 'D만')).toBe(
+            '월말 근무를 조정해줘\n확인 질문: 어떤 근무를 포함할까요?\n추가 답변: D만',
+        );
+        expect(clarificationDraft({...detail, conversationState: {...state, pendingQuestion: null}}, '새 요청')).toBeUndefined();
     });
 });

@@ -10,6 +10,13 @@ export const vi = {
         description: 'Kiểm tra chi tiết rồi xác nhận như hiện tại hoặc quay lại chỉnh sửa.',
         edit: 'Quay lại chỉnh sửa',
         confirm: 'Xác nhận như hiện tại',
+        reviewStaffingException: 'Xem lại các ngoại lệ đã duyệt',
+        confirmStaffingException: 'Xác nhận với ngoại lệ đã duyệt',
+        staffingExceptionApproved: 'Ngoại lệ đã duyệt cho tháng này',
+        staffingExceptionDescription:
+            'Bạn có thể xác nhận lịch trực này với các ngoại lệ về nhân sự đã duyệt. Các quy định về nhân sự của khoa vẫn có hiệu lực.',
+        staffingExceptionBlocked:
+            'Không thể xác nhận lịch trực này với các ngoại lệ đã duyệt. Hãy kiểm tra lịch đã duyệt, các điều kiện bắt buộc còn lại và ô trống.',
         failed: 'Không thể hoàn tất kiểm tra trước khi xác nhận. Vui lòng thử lại.',
     },
     widget: {

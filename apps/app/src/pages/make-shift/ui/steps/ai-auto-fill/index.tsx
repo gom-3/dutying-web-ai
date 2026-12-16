@@ -351,6 +351,20 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const accountId = useAuthStore((state) => state.accountId);
     const chatOwner = useAuthStore((state) => scheduleChatOwner(state.accountId, state.accessToken));
     const chatStorageKey = scheduleChatKey(chatOwner, wardId, currentShiftTeamId, year, month);
+    const staffingExceptionKey = chatStorageKey ? `${chatStorageKey}:staffing-exception` : null;
+    const staffingExceptionReceipt = useRef<{key: string | null; operationId: string | null} | null>(null);
+    const rememberStaffingException = useCallback(
+        (operationId: string | null) => {
+            staffingExceptionReceipt.current = {key: staffingExceptionKey, operationId};
+            writeScheduleChat(staffingExceptionKey, operationId);
+        },
+        [staffingExceptionKey],
+    );
+    const readStaffingException = () =>
+        staffingExceptionReceipt.current?.key === staffingExceptionKey
+            ? (staffingExceptionReceipt.current.operationId ?? undefined)
+            : (readScheduleChat(staffingExceptionKey, (value): value is string => typeof value === 'string' && value.length > 0) ??
+              undefined);
     const [chatScope, setChatScope] = useState<string | null>(null);
     const completionStorageKey =
         wardId != null && currentShiftTeamId != null ? autofillCompletionKey(accountId, wardId, currentShiftTeamId, year, month) : null;
@@ -465,7 +479,12 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const [snapshotLoadTarget, setSnapshotLoadTarget] = useState<TSnapshotSummaryDto | null>(null);
     const [snapshotDeleteTarget, setSnapshotDeleteTarget] = useState<TSnapshotSummaryDto | null>(null);
     const [clearUnlockedCellsConfirmOpen, setClearUnlockedCellsConfirmOpen] = useState(false);
-    const [finalValidationReview, setFinalValidationReview] = useState<{validation: TValidationRes; emptyCount: number} | null>(null);
+    const [finalValidationReview, setFinalValidationReview] = useState<{
+        validation: TValidationRes;
+        emptyCount: number;
+        staffingException: boolean;
+        confirmationBlocked: boolean;
+    } | null>(null);
     const resolveFinalValidationReview = useRef<((accepted: boolean) => void) | null>(null);
     const confirmationContextActive = useRef(true);
     const closeFinalValidationReview = (accepted: boolean) => {
@@ -1089,6 +1108,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 month,
                 doc: docToSave,
                 originalShift: orderedShift,
+                staffingExceptionOperationId: readStaffingException(),
             }),
         );
 
@@ -1124,6 +1144,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             return false;
         }
 
+        const staffingExceptionOperationId = readStaffingException();
         const requestContext = currentAiContextRef.current;
         const isCurrent = () => {
             const latest = useShiftEditorStore.getState();
@@ -1150,6 +1171,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 doc: docToPublish,
                 originalShift: orderedShift,
                 validationPhase: 'FINAL',
+                staffingExceptionOperationId,
             }),
         ).catch(() => null);
 
@@ -1170,16 +1192,23 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             (count, row) => count + docToPublish.columns.filter((_, col) => row.cells[col] == null).length,
             0,
         );
+        const staffingException = Boolean(staffingExceptionOperationId);
+        const matchedStaffingException = staffingException && validation.staffingExceptionOperationId === staffingExceptionOperationId;
+        const confirmationBlocked =
+            staffingException &&
+            (!matchedStaffingException ||
+                emptyCount > 0 ||
+                validation.violations.some((issue) => issue.severity === 'HARD' && !issue.staffingExceptionApproved));
 
-        if (emptyCount > 0 || validation.violations.length > 0) {
+        if (staffingException || emptyCount > 0 || validation.violations.length > 0) {
             toast.dismiss('make-shift-confirm-progress');
 
             const accepted = await new Promise<boolean>((resolve) => {
                 resolveFinalValidationReview.current = resolve;
-                setFinalValidationReview({validation, emptyCount});
+                setFinalValidationReview({validation, emptyCount, staffingException, confirmationBlocked});
             });
 
-            if (!accepted) return false;
+            if (!accepted || confirmationBlocked) return false;
 
             if (!isCurrent()) {
                 toast.error(t('scheduleFinalValidation.failed'), {id: 'make-shift-confirm-progress'});
@@ -1199,6 +1228,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 month,
                 doc: docToPublish,
                 originalShift: orderedShift,
+                staffingExceptionOperationId,
             }),
         );
 
@@ -1213,6 +1243,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 : {}),
             overwriteWardShift: true,
             applyRowOrder: true,
+            ...(staffingExceptionOperationId ? {staffingExceptionOperationId} : {}),
             // 고른 것이 없으면 키를 넣지 않는다. 승격은 기본 미선택이고, 안 고른 확정의
             // 본문은 이 기능 도입 전과 같아야 한다.
             ...(promoteRequestIdsRef.current.length > 0 ? {promoteRequestIds: promoteRequestIdsRef.current} : {}),
@@ -1221,6 +1252,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 : {}),
         });
 
+        rememberStaffingException(null);
         trackProductOutcome('schedule_confirmed');
         setGoalCandidateReview((current) =>
             current?.response.goalCandidate?.applicationStatus === 'APPLIED'
@@ -1365,6 +1397,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
             // init() resets workspace feature flags, which switches the sidebar transport.
             commands.restoreSnapshotDoc(nextDoc);
+            rememberStaffingException(detail.staffingExceptionOperationId ?? null);
             markEditableDocSaved(nextDoc);
             markLastAiGeneratedDoc(null);
             resetAiStatus();
@@ -1480,17 +1513,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         if (!nextTitle) return;
 
         try {
-            const detail = await WardAPI.getSnapshot(wardId, currentShiftTeamId, snapshotId);
-            const saved = await WardAPI.saveSnapshot(wardId, currentShiftTeamId, {
-                snapshotId,
-                title: nextTitle,
-                year: detail.year,
-                month: detail.month,
-                cells: detail.cells,
-                rowOrder: detail.rowOrder,
-                ...(detail.prompt != null ? {prompt: detail.prompt} : {}),
-                ...(detail.baseHash != null ? {baseHash: detail.baseHash} : {}),
-            });
+            const saved = await WardAPI.renameSnapshot(wardId, currentShiftTeamId, snapshotId, nextTitle);
 
             updateSnapshotTitleInListCache(queryClient, wardId, currentShiftTeamId, year, month, saved);
             invalidateSnapshots(wardId, currentShiftTeamId, year, month);
@@ -3320,7 +3343,15 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     onAutofillExecution={(flowId, execution) => {
                         setAutofillFlow((flow) => (flow?.id === flowId && !flow.execution ? {...flow, execution} : flow));
                     }}
-                    onApplied={() => {
+                    onConfirmStaffingException={(operationId) => {
+                        rememberStaffingException(operationId);
+                        setIsAdjustDialogOpen(false);
+                        handleConfirm();
+                    }}
+                    canConfirmStaffingException={canConfirm}
+                    onRestoreStaffingException={rememberStaffingException}
+                    onApplied={(operation) => {
+                        rememberStaffingException(operation?.staffingExceptionApproved ? operation.operationId : null);
                         setAutofillFlow((flow) => (flow?.status === 'running' ? {...flow, status: 'completed'} : flow));
                         setHasAiGeneratedUnsavedChanges(true);
                         setHasCompletedAiFill(true);
@@ -3491,10 +3522,23 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                                     violationCount: finalValidationReview.validation.violations.length,
                                 })}
                             </span>
-                            <span className="mt-2 block">{t('scheduleFinalValidation.description')}</span>
+                            <span className="mt-2 block">
+                                {t(
+                                    finalValidationReview.confirmationBlocked
+                                        ? 'scheduleFinalValidation.staffingExceptionBlocked'
+                                        : finalValidationReview.staffingException
+                                          ? 'scheduleFinalValidation.staffingExceptionDescription'
+                                          : 'scheduleFinalValidation.description',
+                                )}
+                            </span>
                             <span role="list" className="mt-3 block max-h-60 overflow-y-auto text-left">
                                 {finalValidationReview.validation.violations.map((issue) => (
                                     <span role="listitem" className="mb-2 block" key={issue.violationId}>
+                                        {finalValidationReview.staffingException && issue.staffingExceptionApproved && (
+                                            <span className="mr-1 font-semibold text-main-1">
+                                                {t('scheduleFinalValidation.staffingExceptionApproved')}
+                                            </span>
+                                        )}
                                         {localizeScheduleValidationMessage(issue)}
                                         {issue.period && ` (${issue.period.startDate} ~ ${issue.period.endDate})`}
                                     </span>
@@ -3503,7 +3547,12 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                         </>
                     )
                 }
-                confirmLabel={t('scheduleFinalValidation.confirm')}
+                confirmLabel={t(
+                    finalValidationReview?.staffingException
+                        ? 'scheduleFinalValidation.confirmStaffingException'
+                        : 'scheduleFinalValidation.confirm',
+                )}
+                confirmDisabled={finalValidationReview?.confirmationBlocked}
                 cancelLabel={t('scheduleFinalValidation.edit')}
                 onClose={() => closeFinalValidationReview(false)}
                 onConfirm={() => closeFinalValidationReview(true)}

@@ -48,7 +48,9 @@ export function AiAuthoringCandidate({
     const conflictMessages = nightRunConflictMessages(result);
     const priority = authoringOutcome(result)?.requestPriority;
     const settingsConsent = priority?.version === 'request-first-v2' && priority.settingChangesRequired === true;
+    const eligibilityConflict = candidate.selectionReason === 'PRESERVED_ELIGIBILITY_CONFLICT';
     const advisory =
+        eligibilityConflict ||
         candidate.selectionReason === 'INTERPRETATION_RECOVERY_UNVERIFIED' ||
         candidate.selectionReason === 'QUALITATIVE_FULFILLMENT_UNVERIFIED';
     const available = current && canSelectAuthoringCandidate(result, sourceVersionId, now);
@@ -56,13 +58,32 @@ export function AiAuthoringCandidate({
     const impacts = priority?.candidateImpacts ?? [];
     const displayNames = priority?.shiftDisplayNames ?? {};
     const before = new Map(baseline.map((cell) => [`${cell.shiftNurseId}:${cell.date}`, cell]));
+    const proposed = new Map(before);
+
+    for (const cell of candidate.changedCells) proposed.set(`${cell.shiftNurseId}:${cell.date}`, cell);
+
+    function staffingOn(date: string) {
+        const counts = new Map<string, number>();
+
+        for (const cell of proposed.values()) {
+            if (cell.date !== date || cell.wardShiftTypeId == null) continue;
+
+            const label = displayNames[String(cell.wardShiftTypeId)] ?? cell.shiftCode;
+
+            if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
+        }
+
+        return Array.from(counts, ([label, count]) => `${label} × ${count}`).join(' · ');
+    }
 
     return (
         <section className="mt-3 space-y-3 rounded-xl bg-white p-3 text-sm" aria-label={t('aiConversationSidebar.authoring.changes')}>
             {authoringOutcome(result)?.validation.coverage === 'PARTIAL' && (
                 <p role="status">{t('aiConversationSidebar.authoring.partialCoverage')}</p>
             )}
-            {advisory ? (
+            {eligibilityConflict ? (
+                <p role="status">{t('aiConversationSidebar.authoring.eligibilityConflict')}</p>
+            ) : advisory ? (
                 <p role="status">{t('aiConversationSidebar.authoring.recoveryPreviewOnly')}</p>
             ) : (
                 (candidate.selectionReason === 'QUALITATIVE_REVIEW' ||
@@ -88,6 +109,12 @@ export function AiAuthoringCandidate({
                         ))}
                         {(priority?.settingChanges ?? []).map((change, index) => (
                             <li key={`setting:${change.ruleId ?? index}:${index}`}>
+                                {change.templateCode === 'STAFF_COUNT_BY_SHIFT' &&
+                                    change.dates?.map((date) => (
+                                        <div key={date} className="font-semibold">
+                                            <time dateTime={date}>{date}</time> · {staffingOn(date)}
+                                        </div>
+                                    ))}
                                 {change.userMessage ??
                                     (typeof change.currentValue === 'number' && typeof change.proposedValue === 'number'
                                         ? t('aiConversationSidebar.authoring.settingValues', {

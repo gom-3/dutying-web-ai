@@ -107,6 +107,7 @@ export type TConversationTurn = {
     createdAt: string;
 };
 export type TConversationOperation = {
+    staffingExceptionApproved?: true;
     operationId: string;
     sequence: number;
     operationType: 'GENERATE' | 'ADJUST';
@@ -131,7 +132,13 @@ export type TConversationState = {
     expiresAt: string | null;
     executionPlanExpiresAt?: string | null;
     conditions: {conditionId: string; text: string; preview: {status: string}}[];
-    pendingQuestion: {conditionId: string; question: string; originalText?: string | null} | null;
+    pendingQuestion: {
+        conditionId: string;
+        question: string;
+        originalText?: string | null;
+        acceptedAnswers?: string[];
+        acceptedQuestions?: string[];
+    } | null;
 };
 export type TConversationDetail = {
     teamPreference?: TAutofillResponse['teamPreference'];
@@ -190,6 +197,21 @@ function postTimeout(path: string, data: unknown) {
     return path.endsWith('/interpretations') ? 45000 : 30000;
 }
 
+// A failed record can still be enriched by the worker. Never reuse an incomplete history.
+function stableHistoryThrough(current: TConversationDetail): number | undefined {
+    if (current.operations.some((op) => op.executionStatus !== 'SUCCEEDED' && op.executionStatus !== 'CANCELLED')) return;
+
+    const events = [...current.turns, ...current.operations];
+    const sequences = new Set(events.map((event) => event.sequence));
+
+    if (!events.length || sequences.size !== events.length || events.some((_, i) => !sequences.has(i + 1))) return;
+
+    return events.length;
+}
+
+type TDraftResponse = Omit<TConversationDetail, 'turns' | 'operations'> &
+    Partial<Pick<TConversationDetail, 'turns' | 'operations'>> & {unchangedHistoryThrough?: number};
+
 export function conversationApi(wardId: number, teamId: number) {
     const base = `/wards/${wardId}/shift-teams/${teamId}/schedule`;
     const get = async <T>(path: string) => (await client.get<T>(`${base}${path}`, {suppressErrorToast: true, timeout: 15000})).data;
@@ -201,7 +223,7 @@ export function conversationApi(wardId: number, teamId: number) {
         list: (year: number, month: number) => get<TConversation[]>(`/conversations?year=${year}&month=${month}`),
         create: (year: number, month: number) => post<TConversation>('/conversations', {year, month}),
         detail: (id: number) => get<TConversationDetail>(`/conversations/${id}`),
-        sync: (
+        sync: async (
             id: number,
             draft: {
                 expectedRevision: number;
@@ -209,7 +231,27 @@ export function conversationApi(wardId: number, teamId: number) {
                 rowOrder: TSnapshotRowOrderDTO[];
                 carryOverCells?: TSnapshotCellDTO[];
             },
-        ) => put<TConversationDetail>(`/conversations/${id}/draft`, draft),
+            current?: TConversationDetail,
+        ): Promise<TConversationDetail> => {
+            const through =
+                current?.conversation.conversationId === id && current.conversation.revision === draft.expectedRevision
+                    ? stableHistoryThrough(current)
+                    : undefined;
+            const suffix = through === undefined ? '' : `?historyThrough=${through}`;
+            const response = await put<TDraftResponse>(`/conversations/${id}/draft${suffix}`, draft);
+
+            if (response.conversation.conversationId === id) {
+                const {turns, operations, unchangedHistoryThrough, ...saved} = response;
+
+                if (turns && operations) return {...saved, turns, operations};
+
+                if (current && through !== undefined && unchangedHistoryThrough === through && !turns && !operations)
+                    return {...saved, turns: current.turns, operations: current.operations};
+            }
+
+            // A write may have committed. Reconcile by reading, never repeat the PUT.
+            return get<TConversationDetail>(`/conversations/${id}`);
+        },
         interpret: (
             id: number,
             request: {
@@ -220,6 +262,7 @@ export function conversationApi(wardId: number, teamId: number) {
                 language: string;
                 previousInterpretationId?: string;
                 change?: 'ADD' | 'UPDATE' | 'REPLACE' | 'REMOVE' | 'RESET' | 'AUTO';
+                answerToOperationId?: string;
                 reviewBeforeExecution?: boolean;
                 expectedStateVersion?: number;
                 targetConditionIds?: string[];

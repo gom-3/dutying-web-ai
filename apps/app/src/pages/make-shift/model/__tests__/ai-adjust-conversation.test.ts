@@ -8,6 +8,7 @@ import {
     prepareAdjustDoc,
     rosterConversationInquiry,
 } from '../ai-adjust-conversation';
+import {semanticFillPolicy} from '../conversation-presentation';
 
 const doc: TDutyDoc = {
     columns: ['2026-10-01', '2026-10-02'],
@@ -88,6 +89,7 @@ describe('explicit replies to the missing-input question', () => {
         '既存の割り当てを維持して今月全体の空欄を埋めて',
     ])('recognizes %s as permission to fill blanks only', (reply) => {
         expect(isEmptyOnlyFillCommand(reply)).toBe(true);
+        expect(semanticFillPolicy({start: 0, end: reply.length, quote: reply})).toBe('EMPTY_ONLY');
     });
 
     it.each([

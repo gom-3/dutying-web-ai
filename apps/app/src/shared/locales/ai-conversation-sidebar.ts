@@ -96,6 +96,8 @@ export const aiConversationSidebarKo = {
         savedResult: '이 결과는 현재 근무표에 반영되어 있지 않아요.',
         undoStale: '표가 바뀌어 반영을 취소하지 않았어요. 이전 결과와 비교해 주세요.',
         qualitative: '바뀐 근무가 원하던 내용과 맞는지 확인해 주세요.',
+        eligibilityConflict:
+            '잠긴 배정 중 간호사의 가능 근무와 맞지 않는 칸이 있어요. 표는 그대로 두었어요. 잠금과 해당 날짜의 가능 근무를 확인해 주세요.',
         recoveryPreviewOnly: '원문으로 변경안을 만들었어요. 요청 조건을 모두 검증하지 못해 표에 반영하지 않았어요.',
         draft: '아직 작성 중인 근무표예요. 검토를 마친 뒤 확정해 주세요.',
     },
@@ -280,6 +282,8 @@ export const aiConversationSidebarEn = {
         savedResult: 'This result is not applied to the current schedule.',
         undoStale: 'Your schedule changed. The application was not undone. Compare the previous result.',
         qualitative: 'Check the changes to see whether this is the arrangement you wanted.',
+        eligibilityConflict:
+            'Some locked assignments conflict with nurse eligibility. The roster is unchanged. Check the locks and allowed shifts for those dates.',
         recoveryPreviewOnly:
             'This proposal uses your original request. Some conditions could not be verified, so the schedule has stayed as it was.',
         draft: 'This is an editable draft. Final confirmation is separate.',
@@ -461,6 +465,8 @@ export const aiConversationSidebarJa = {
         savedResult: 'この結果は現在の勤務表に反映されていません。',
         undoStale: '勤務表が変わったため取り消しませんでした。以前の結果と比較してください。',
         qualitative: '変更内容を見て、ご希望の配置になっているかご確認ください。',
+        eligibilityConflict:
+            '固定された勤務に、担当者が勤務できないシフトがあります。勤務表は変更していません。固定内容と該当日の勤務可能なシフトを確認してください。',
         recoveryPreviewOnly: '元の依頼をもとに変更案を作成しました。一部の条件を検証できなかったため、勤務表には反映していません。',
         draft: '編集可能な下書きです。最終確定は別途行います。',
     },

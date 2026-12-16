@@ -10,6 +10,11 @@ export const zh = {
         description: '检查详情后，可按当前内容确认或返回修改。',
         edit: '返回修改',
         confirm: '按当前内容确认',
+        reviewStaffingException: '查看已批准的例外',
+        confirmStaffingException: '使用已批准的例外确认',
+        staffingExceptionApproved: '本月已批准的例外',
+        staffingExceptionDescription: '可以使用已批准的人员配置例外确认此排班表，病区的人员配置规则继续有效。',
+        staffingExceptionBlocked: '无法使用已批准的例外确认此排班表。请检查已批准的排班表、剩余必需条件和空白单元格。',
         failed: '未能完成确认前检查，请重试。',
     },
     widget: {

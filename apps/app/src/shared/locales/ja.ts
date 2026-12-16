@@ -10,6 +10,13 @@ export const ja: TLocale = {
         description: '内容を確認して、このまま確定するか、戻って修正できます。',
         edit: '戻って修正',
         confirm: 'このまま確定',
+        reviewStaffingException: '承認済みの例外を確認',
+        confirmStaffingException: '承認済みの例外で確定',
+        staffingExceptionApproved: '今月承認済みの例外',
+        staffingExceptionDescription:
+            '承認済みの配置基準の例外を適用して、この勤務表を確定できます。病棟の配置基準は引き続き適用されます。',
+        staffingExceptionBlocked:
+            'この勤務表は承認済みの例外では確定できません。承認済みの勤務表、必須条件、未入力のマスを確認してください。',
         failed: '確定前の検証が完了しませんでした。もう一度お試しください。',
     },
     page: {

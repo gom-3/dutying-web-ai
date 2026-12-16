@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
     create: vi.fn(),
     detail: vi.fn(),
     sync: vi.fn(),
+    operation: vi.fn(),
     interpret: vi.fn(),
     execute: vi.fn(),
     cancelOperation: vi.fn(),
@@ -394,6 +395,7 @@ beforeEach(() => {
     });
     mocks.list.mockResolvedValue([current.conversation]);
     mocks.detail.mockImplementation(async () => current);
+    mocks.operation.mockImplementation(async (id: string) => current.operations.find((op) => op.operationId === id));
     mocks.preferences.mockResolvedValue([]);
     mocks.version.mockResolvedValue({...source, versionId: 'result:1', cells: [{...cell, wardShiftTypeId: 1, shiftCode: 'D'}]});
     mocks.execute.mockResolvedValue({...operation, executionStatus: 'FAILED', resultVersionId: null});
@@ -1063,9 +1065,11 @@ describe('persistent schedule sidebar', () => {
     it.each(['auto', 'previous', 'skip'])('sends only the selected reference mode on generation (%s)', async (mode) => {
         useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
         current.operations = [];
+
         const shift = {...sidebarElement().props.shift, previousConfirmedSnapshotId: 321} as TShift;
         const sidebar = renderSidebar({shift, preparation: <span>준비</span>});
         const picker = await screen.findByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')});
+
         expect(picker).toHaveValue('auto');
         expect(screen.getByText(i18n.t('aiConversationSidebar.previousRosterPreferenceDetails'))).toHaveAttribute(
             'id',
@@ -1077,7 +1081,9 @@ describe('persistent schedule sidebar', () => {
         mocks.sync.mockImplementation(async () => current);
         sidebar.rerender(sidebarElement({shift, generationRequest: 1}));
         await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+
         const request = mocks.execute.mock.calls[0]![1];
+
         expect(request.referenceSnapshotId).toBe(mode === 'previous' ? 321 : undefined);
         expect(request.ignoreTeamPreferences).toBe(mode === 'skip' ? true : undefined);
     });
@@ -1631,7 +1637,9 @@ describe('persistent schedule sidebar', () => {
                 }),
             },
         ];
+
         const onRecoverGeneration = vi.fn();
+
         renderSidebar({onRecoverGeneration});
         expect(await screen.findByText(i18n.t('aiAdjust.executionFailure.conflictTitle'))).toBeVisible();
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.preparation.reviewFixed')}));
@@ -2121,6 +2129,31 @@ describe('persistent schedule sidebar', () => {
         expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual(['E']);
         expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
     });
+
+    it.each([true, false])('offers staffing exception review only for the current approved roster (%s)', async (currentRoster) => {
+        const onConfirmStaffingException = vi.fn();
+        const onRestoreStaffingException = vi.fn();
+
+        current.conversation.currentVersionId = currentRoster ? operation.resultVersionId! : 'manually-edited';
+        current.draft = {...source, versionId: current.conversation.currentVersionId};
+        current.operations = [{...operation, staffingExceptionApproved: true, result: successfulResult}];
+        renderSidebar({onConfirmStaffingException, onRestoreStaffingException, canConfirmStaffingException: true});
+
+        await screen.findByRole('region', {name: '근무표 결과'});
+
+        const review = screen.queryByRole('button', {name: i18n.t('scheduleFinalValidation.reviewStaffingException')});
+
+        if (currentRoster) {
+            expect(review).toBeEnabled();
+            expect(onRestoreStaffingException).toHaveBeenCalledWith(operation.operationId);
+            await userEvent.click(review!);
+            expect(onConfirmStaffingException).toHaveBeenCalledWith(operation.operationId);
+        } else {
+            expect(review).not.toBeInTheDocument();
+            expect(onRestoreStaffingException).not.toHaveBeenCalled();
+        }
+    });
+
     it('does not describe historical semantic APPLIED as current browser application after a saved manual edit', async () => {
         current.conversation.currentVersionId = 'manual-latest';
         current.conversation.latestInterpretationId = 'confirmed:1';
@@ -4622,7 +4655,11 @@ describe('persistent schedule sidebar', () => {
         await userEvent.click(screen.getByRole('button', {name: '수정한 요청 확인'}));
 
         await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
-        expect(mocks.sync).toHaveBeenCalledWith(1, expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}));
+        expect(mocks.sync).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}),
+            expect.objectContaining({conversation: expect.objectContaining({conversationId: 1})}),
+        );
 
         const [, request] = mocks.interpret.mock.calls[0]!;
 
@@ -4908,6 +4945,51 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.confirmPlan).not.toHaveBeenCalled();
         expect(mocks.execute).not.toHaveBeenCalled();
     });
+    it('keeps all acknowledged answers editable when syncing a changed draft removes the outstanding question', async () => {
+        const {raw, proposal} = semanticRequest('NEEDS_CLARIFICATION');
+
+        current.conversationState = {
+            version: 7,
+            sourceVersionId: current.conversation.currentVersionId,
+            contextHash: current.contextHash,
+            expiresAt: null,
+            conditions: [],
+            pendingQuestion: {
+                conditionId: '',
+                question: '나이트만 바꿀까요?',
+                originalText: raw,
+                acceptedAnswers: ['네', '네'],
+                acceptedQuestions: ['전체 간호사인가요?', '월말부터 적용할까요?'],
+            },
+        };
+        proposal.semanticPlan!.summary = '나이트만 바꿀까요?';
+        mocks.sync.mockImplementationOnce(async (_id, request) => {
+            current = {
+                ...current,
+                conversationState: null,
+                conversation: {...current.conversation, revision: current.conversation.revision + 1, latestInterpretationId: null},
+                draft: {...current.draft, cells: request.cells},
+            };
+
+            return current;
+        });
+        renderSidebar();
+
+        const input = await screen.findByRole('textbox', {name: '바꾸고 싶은 내용'});
+
+        await userEvent.type(input, '네');
+        mocks.draftShiftTypeId = 1;
+        await userEvent.click(screen.getByRole('button', {name: /요청 보내기|Send request/}));
+        await screen.findByRole('alert');
+        expect(input).toHaveValue(
+            raw +
+                '\n확인 질문: 전체 간호사인가요?\n추가 답변: 네\n확인 질문: 월말부터 적용할까요?\n추가 답변: 네' +
+                '\n확인 질문: 나이트만 바꿀까요?\n추가 답변: 네',
+        );
+        expect(mocks.interpret).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
     it('keeps a failed clarification answer editable and resends it with the refreshed state', async () => {
         const {raw, proposal} = semanticRequest('NEEDS_CLARIFICATION');
         const question = '전체 간호사에게 적용할까요?';
@@ -5456,12 +5538,20 @@ describe('intent-first sidebar integration', () => {
         };
     };
 
-    it('routes an explicit rewrite through existing preparation and confirmed GENERATE, once', async () => {
+    it.each([
+        [
+            '고정한 것만 남기고 다시 짜줘',
+            'REBUILD_UNLOCKED',
+            '근무표를 다시 채울까요?',
+            '고정한 근무는 유지하고 나머지 근무를 다시 채워요.',
+        ],
+        ['빈칸만 채워줘', 'EMPTY_ONLY', '빈칸만 채울까요?', '이미 입력한 근무는 그대로 두고 빈칸만 채워요.'],
+    ])('routes %s through existing preparation and confirmed GENERATE, once', async (quote, policy, title, description) => {
         enable();
 
         const turn = autoTurn();
 
-        turn.semanticPlan!.generationIntent = {start: 0, end: 19, quote: '고정한 것만 남기고 다시 짜줘'};
+        turn.semanticPlan!.generationIntent = {start: 0, end: quote.length, quote};
         turn.semanticPlan!.deadlineAt = new Date(Date.now() - 30000).toISOString();
         installPlan(turn);
 
@@ -5484,8 +5574,8 @@ describe('intent-first sidebar integration', () => {
             return confirmed;
         });
         renderSidebar({onPrepareAdjustment: prepare, chatAdjustmentAllowed: false});
-        expect(await screen.findByText('근무표를 다시 채울까요?')).toBeVisible();
-        expect(screen.getByText('고정한 근무는 유지하고 나머지 근무를 다시 채워요.')).toBeVisible();
+        expect(await screen.findByText(title)).toBeVisible();
+        expect(screen.getByText(description)).toBeVisible();
         expect(mocks.execute).not.toHaveBeenCalled();
         await userEvent.dblClick(screen.getByRole('button', {name: 'AI 채우기'}));
         await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
@@ -5493,8 +5583,8 @@ describe('intent-first sidebar integration', () => {
         expect(mocks.confirmPlan).toHaveBeenCalledOnce();
         expect(mocks.execute.mock.calls[0]?.[1]).toMatchObject({
             operationType: 'GENERATE',
-            fillPolicy: 'REBUILD_UNLOCKED',
-            rebuildConfirmed: true,
+            fillPolicy: policy,
+            rebuildConfirmed: policy === 'REBUILD_UNLOCKED',
             interpretationId: 'rewrite:confirmed',
             planHash: 'plan-hash',
             sourceVersionId: source.versionId,
@@ -5541,7 +5631,11 @@ describe('intent-first sidebar integration', () => {
         await userEvent.type(screen.getByRole('textbox'), '김 선생님 나이트를 줄여줘');
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
         await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
-        expect(mocks.sync).toHaveBeenCalledWith(1, expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}));
+        expect(mocks.sync).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({cells: [expect.objectContaining({fixed: true})]}),
+            expect.objectContaining({conversation: expect.objectContaining({conversationId: 1})}),
+        );
         expect(mocks.interpret).toHaveBeenCalledWith(1, expect.objectContaining({expectedRevision: 1, text: '김 선생님 나이트를 줄여줘'}));
         expect(useShiftEditorStore.getState().doc.fixedCells).toEqual(fixedBefore);
         expect(mocks.execute).not.toHaveBeenCalled();
@@ -6367,19 +6461,27 @@ describe('intent-first sidebar integration', () => {
         mocks.version.mockImplementation(async (id) =>
             id === 'source:1' ? source : {...source, versionId: 'result:1', cells: result.changedCells},
         );
-        mocks.detail.mockImplementation(async () => {
-            if (mocks.detail.mock.calls.length >= 2)
-                current = {
-                    ...current,
-                    conversation: {...current.conversation, currentVersionId: 'result:1', revision: 1},
-                    draft: {...source, versionId: 'result:1', cells: result.changedCells},
-                    operations: [{...operation, operationType: 'ADJUST', result}],
-                };
+        mocks.operation.mockImplementationOnce(async (id: string) => {
+            expect(id).toBe(pendingOperation.operationId);
 
-            return current;
+            const completed = {...operation, operationType: 'ADJUST' as const, result};
+
+            current = {
+                ...current,
+                conversation: {...current.conversation, currentVersionId: 'result:1', revision: 1},
+                draft: {...source, versionId: 'result:1', cells: result.changedCells},
+                operations: [completed],
+            };
+
+            return completed;
         });
         renderSidebar();
         await waitFor(() => expect(mocks.applyAdjustedDoc).toHaveBeenCalledOnce(), {timeout: 5000});
+        expect(mocks.operation).toHaveBeenCalledOnce();
+        // Initial load, authoritative completion, and the existing post-apply reconciliation.
+        expect(mocks.detail).toHaveBeenCalledTimes(3);
+        expect(mocks.operation.mock.invocationCallOrder[0]).toBeLessThan(mocks.detail.mock.invocationCallOrder[1]!);
+        expect(mocks.applyAdjustedDoc.mock.invocationCallOrder[0]).toBeLessThan(mocks.detail.mock.invocationCallOrder[2]!);
         expect(mocks.execute).not.toHaveBeenCalled();
         expect(sessionStorage.getItem('dutying.conversation:account:4:1:2:2026:11')).toBeNull();
     });
@@ -6522,6 +6624,37 @@ describe('intent-first sidebar integration', () => {
         expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({
             text: `${original}\n질문: ${question}\n추가 답변: 일별 인원만`,
             clientContext: {inputMode: 'clarification', typedText: '일별 인원만'},
+        });
+    });
+    it('binds a partial fill answer to the latest execution without resending question text', async () => {
+        const question = '기존 배정을 유지하고 빈칸을 채울까요?';
+        const original = '저장한 나이트 횟수대로 맞춰줘';
+        const outcome = intentOutcome({
+            solveState: 'NOT_RUN',
+            requestState: 'NEEDS_REVIEW',
+            draftState: 'NONE',
+            reasonCodes: ['REQUEST_INPUT_INSUFFICIENT'],
+            requestPriority: {
+                version: 'request-first-v2',
+                nextAction: 'COMPLETE_UNKNOWN_INPUT',
+                userSummary: question,
+                inputBlocker: {type: 'PARTIAL_REVIEW_EDIT_SCOPE', retainedRequest: original, question},
+            },
+        });
+        const result = intentResponse({operationType: 'ADJUST', changedCells: [], applicable: false, authoringOutcome: outcome});
+
+        current.operations = [{...operation, operationType: 'ADJUST', resultVersionId: null, applyStatus: 'NOT_APPLIED_REVIEW', result}];
+        renderSidebar();
+
+        const reply = await screen.findByRole('textbox');
+
+        await userEvent.type(reply, '빈칸만 채워 줘');
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({
+            text: '빈칸만 채워 줘',
+            answerToOperationId: operation.operationId,
+            clientContext: {inputMode: 'clarification', typedText: '빈칸만 채워 줘'},
         });
     });
     it('shows the missing schedule input question and leaves the reply composer open', async () => {
@@ -6678,9 +6811,13 @@ describe('independent Free generation and chat allowances', () => {
 
 it('recovers the saved same-key operation after a transient initial detail failure despite exhausted allowance', async () => {
     mocks.execute.mockRejectedValueOnce(new Error('Network error'));
+
     const initial = renderSidebar({separateAiAllowances: true, generationRequest: 1});
+
     await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+
     const originalRequest = mocks.execute.mock.calls[0]!;
+
     initial.unmount();
     mocks.detail.mockRejectedValueOnce(new Error('Temporary lookup failure'));
     renderSidebar({separateAiAllowances: true, generationQuotaExhausted: true, chatQuotaExhausted: true, chatAdjustmentAllowed: false});
@@ -6690,8 +6827,22 @@ it('recovers the saved same-key operation after a transient initial detail failu
     expect(mocks.execute.mock.calls[1]).toEqual(originalRequest);
 });
 
+it('polls only the running operation and keeps draft history untouched while work continues', async () => {
+    current.operations = [{...operation, executionStatus: 'RUNNING', applyStatus: 'PENDING', resultVersionId: null}];
+    renderSidebar();
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalled());
+
+    const initialReads = mocks.detail.mock.calls.length;
+
+    await waitFor(() => expect(mocks.operation).toHaveBeenCalledWith(operation.operationId), {timeout: 5000});
+    expect(mocks.detail).toHaveBeenCalledTimes(initialReads);
+    expect(mocks.execute).not.toHaveBeenCalled();
+    expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
+});
+
 it('refreshes a refunded allowance when a background operation settles without replaying AI', async () => {
     current.operations = [{...operation, executionStatus: 'RUNNING', applyStatus: 'PENDING', resultVersionId: null}];
+
     const changed = vi.fn();
 
     window.addEventListener('dutying:commercial-usage-changed', changed);

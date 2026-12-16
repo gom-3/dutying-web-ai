@@ -503,6 +503,7 @@ export type TScheduleViolationDisplayContextDto = {
 };
 
 export type TScheduleViolationDto = {
+    staffingExceptionApproved?: true;
     comparisonKey?: unknown[];
     ruleIdentity?: string;
     magnitude?: number;
@@ -524,6 +525,7 @@ export type TScheduleViolationDto = {
 };
 
 export type TValidationRes = {
+    staffingExceptionOperationId?: string;
     draftRevision: number;
     rulesHash: string;
     summary: TValidationSummaryDto;
@@ -533,6 +535,7 @@ export type TValidationRes = {
 };
 
 export type TValidateSnapshotDTO = {
+    staffingExceptionOperationId?: string;
     validationPhase?: 'DRAFT' | 'FINAL';
     year: number;
     month: number;
@@ -983,6 +986,7 @@ export type TAuthoringCandidate = {
         | 'QUALITATIVE_REVIEW'
         | 'STRENGTH_ESCALATION'
         | 'INTERPRETATION_RECOVERY_UNVERIFIED'
+        | 'PRESERVED_ELIGIBILITY_CONFLICT'
         | 'QUALITATIVE_FULFILLMENT_UNVERIFIED';
 };
 
@@ -1096,6 +1100,8 @@ export type TAutofillResponse = {
 };
 
 export type TSaveSnapshotDTO = {
+    staffingExceptionOperationId?: string;
+    carryOverCells?: TSnapshotCellDTO[];
     snapshotId?: number;
     idempotencyKey?: string;
     title: string;
@@ -1120,6 +1126,8 @@ export type TSnapshotListRes = {
 };
 
 export type TSnapshotDetailRes = {
+    staffingExceptionOperationId?: string;
+    staffingExceptionCarryOverCells?: TSnapshotCellDTO[];
     snapshotId: number;
     title: string;
     year: number;
@@ -1134,6 +1142,7 @@ export type TSnapshotDetailRes = {
 };
 
 export type TPublishSnapshotDTO = {
+    staffingExceptionOperationId?: string;
     sourceJourneyEventId?: string;
     overwriteWardShift?: boolean;
     applyRowOrder?: boolean;
@@ -1306,6 +1315,7 @@ export interface IWardAPI extends IAnnualLeaveApi, IReqShiftCapacityApi {
     getSnapshots: (wardId: number, shiftTeamId: number, year: number, month: number) => Promise<TSnapshotListRes>;
     saveSnapshot: (wardId: number, shiftTeamId: number, saveSnapshotDTO: TSaveSnapshotDTO) => Promise<TSnapshotSaveRes>;
     getSnapshot: (wardId: number, shiftTeamId: number, snapshotId: number) => Promise<TSnapshotDetailRes>;
+    renameSnapshot: (wardId: number, shiftTeamId: number, snapshotId: number, title: string) => Promise<TSnapshotSaveRes>;
     deleteSnapshot: (wardId: number, shiftTeamId: number, snapshotId: number) => Promise<void>;
     publishSnapshot: (
         wardId: number,

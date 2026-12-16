@@ -287,6 +287,11 @@
         "description": "檢查詳情後，可按當前內容確認或返回修改。",
         "edit": "返回修改",
         "confirm": "按當前內容確認",
+        "reviewStaffingException": "查看已核准的例外",
+        "confirmStaffingException": "使用已核准的例外確認",
+        "staffingExceptionApproved": "本月已核准的例外",
+        "staffingExceptionDescription": "可以使用已核准的人力配置例外確認這份班表，病房的人力配置規則繼續有效。",
+        "staffingExceptionBlocked": "無法使用已核准的例外確認這份班表。請檢查已核准的班表、其餘必要條件和空白欄位。",
         "failed": "未能完成確認前檢查，請重試。"
     },
     "requestCapacity": {

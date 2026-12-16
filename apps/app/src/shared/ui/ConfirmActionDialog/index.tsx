@@ -13,6 +13,7 @@ interface IConfirmActionDialogProps {
     title: string;
     description: ReactNode;
     confirmLabel: string;
+    confirmDisabled?: boolean;
     cancelLabel?: string;
     tone?: TConfirmActionDialogTone;
     onClose: () => void;
@@ -152,6 +153,7 @@ function ConfirmActionDialog({
     title,
     description,
     confirmLabel,
+    confirmDisabled,
     cancelLabel,
     tone = 'default',
     onClose,
@@ -209,6 +211,7 @@ function ConfirmActionDialog({
                         </Dialog.Close>
                         <Button
                             type="button"
+                            disabled={confirmDisabled}
                             className={cn(
                                 'h-11 rounded-[12px] text-[15px] font-semibold text-white shadow-none',
                                 isDanger

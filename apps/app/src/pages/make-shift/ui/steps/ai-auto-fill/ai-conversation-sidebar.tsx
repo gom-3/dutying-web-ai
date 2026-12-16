@@ -36,6 +36,7 @@ import {conversationOperationFailure as readOperationFailure, isRetryableAdjustm
 import {conversationDraftSignature as signature} from '../../../model/conversation-draft-signature';
 import {isExecutionFinished, readPendingExecution, isDefinitiveExecutionConflict} from '../../../model/conversation-pending-execution';
 import {
+    clarificationDraft,
     clarificationQuestion,
     conversationTurnText,
     currentConversationTurns,
@@ -46,6 +47,7 @@ import {
     requestTextForTurn,
     semanticRecovery,
     unexecutedRequestForRecovery,
+    semanticFillPolicy,
 } from '../../../model/conversation-presentation';
 import {isConversationSuggestionCurrent, isFailureSuggestionAvailable} from '../../../model/conversation-suggestion';
 import {INTENT_FIRST_CONTRACT, canApplyAuthoringResult, canSelectAuthoringCandidate} from '../../../model/intent-first-authoring';
@@ -140,7 +142,10 @@ type TProps = {
     beforeTrialRegister?: TBeforeTrialRegistration;
     generationRequest: number;
     rebuildRequest: number;
-    onApplied: () => void;
+    onApplied: (operation?: TConversationOperation) => void;
+    onConfirmStaffingException?: (operationId: string) => void;
+    canConfirmStaffingException?: boolean;
+    onRestoreStaffingException?: (operationId: string) => void;
     onGenerated?: () => void;
     onBusyChange?: (busy: boolean, succeeded?: boolean) => void;
     onRequestBusyChange?: (busy: boolean) => void;
@@ -225,7 +230,8 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
         operation.result.changedCells.length !== 0 ||
         operation.result.candidate ||
         operation.result.authoringOutcome?.draftState !== 'NONE' ||
-        priority?.nextAction !== 'ANSWER_SPECIFIC_QUESTION' ||
+        (priority?.nextAction !== 'ANSWER_SPECIFIC_QUESTION' &&
+            !(priority?.nextAction === 'COMPLETE_UNKNOWN_INPUT' && blocker?.type === 'PARTIAL_REVIEW_EDIT_SCOPE')) ||
         !blocker?.retainedRequest?.trim() ||
         !blocker.question?.trim() ||
         !['STORED_NIGHT_COUNT_SCOPE', 'PARTIAL_REVIEW_EDIT_SCOPE'].includes(blocker.type ?? '') ||
@@ -233,7 +239,14 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
     )
         return null;
 
-    return {id: operation.operationId, original: blocker.retainedRequest, question: blocker.question};
+    return {
+        id: operation.operationId,
+        original: blocker.retainedRequest,
+        question: blocker.question,
+        boundAnswer:
+            blocker.type === 'PARTIAL_REVIEW_EDIT_SCOPE' &&
+            operation.result.authoringOutcome.reasonCodes?.includes('REQUEST_INPUT_INSUFFICIENT'),
+    };
 }
 
 const buttonClass =
@@ -274,6 +287,9 @@ export default function AiConversationSidebar({
     generationRequest,
     rebuildRequest,
     onApplied,
+    onConfirmStaffingException,
+    canConfirmStaffingException,
+    onRestoreStaffingException,
     onGenerated,
     onBusyChange,
     onRequestBusyChange,
@@ -609,12 +625,16 @@ export default function AiConversationSidebar({
 
         if (signature(draft) === signature(current.draft)) return current;
 
-        const next = await api.sync(current.conversation.conversationId, {
-            expectedRevision: current.conversation.revision,
-            cells: draft.cells,
-            rowOrder: draft.rowOrder,
-            carryOverCells: draft.carryOverCells,
-        });
+        const next = await api.sync(
+            current.conversation.conversationId,
+            {
+                expectedRevision: current.conversation.revision,
+                cells: draft.cells,
+                rowOrder: draft.rowOrder,
+                carryOverCells: draft.carryOverCells,
+            },
+            current,
+        );
 
         install(next);
 
@@ -732,9 +752,17 @@ export default function AiConversationSidebar({
             }
         }
     };
-    const snapshotDoc = (version: TResultVersion) => {
+    const snapshotDoc = (version: TResultVersion, staffingExceptionApproved = false) => {
         const current = useShiftEditorStore.getState().doc;
-        const next = snapshotDetailToDoc(version, shift, year, month, {fixedCells: current.fixedCells, requestCells: current.requestCells});
+        const next = snapshotDetailToDoc(
+            staffingExceptionApproved ? {...version, staffingExceptionCarryOverCells: version.carryOverCells} : version,
+            shift,
+            year,
+            month,
+            {fixedCells: current.fixedCells, requestCells: current.requestCells},
+        );
+
+        if (staffingExceptionApproved) return next;
 
         // Previous-month cells are part of the immutable input, too.
         next.rows.forEach((row) => {
@@ -747,16 +775,16 @@ export default function AiConversationSidebar({
 
         return next;
     };
-    const restore = (version: TResultVersion, fullSnapshot = false) => {
+    const restore = (version: TResultVersion, fullSnapshot = false, operation?: TConversationOperation) => {
         if (!mounted.current) return;
 
-        const next = snapshotDoc(version);
+        const next = snapshotDoc(version, operation?.staffingExceptionApproved);
 
         if (fullSnapshot) commands.restoreSnapshotDoc(next);
         else commands.applyAdjustedDoc(next);
 
         commands.clearScheduleValidationFromApi();
-        onApplied();
+        onApplied(operation);
     };
     const applyCompleted = async (
         operation: TConversationOperation,
@@ -787,7 +815,7 @@ export default function AiConversationSidebar({
 
                 if (version.versionId !== operation.resultVersionId) throw new AiConversationInputError('staleRequest');
 
-                restore(version);
+                restore(version, false, operation);
                 appliedLocally = true;
 
                 if (operation.operationType === 'GENERATE') setEntryChoice(null);
@@ -1297,11 +1325,7 @@ export default function AiConversationSidebar({
                 reviewedPreparation.current = null;
                 preparationReviewTurn.current = null;
 
-                await execute(
-                    plan.generationIntent ? 'GENERATE' : 'ADJUST',
-                    plan.generationIntent ? 'REBUILD_UNLOCKED' : undefined,
-                    confirmedId,
-                );
+                await execute(plan.generationIntent ? 'GENERATE' : 'ADJUST', semanticFillPolicy(plan.generationIntent), confirmedId);
             }
         } catch (cause) {
             if (mounted.current && sidebarOpen.current) setError(aiConversationFailure(cause));
@@ -1411,7 +1435,7 @@ export default function AiConversationSidebar({
                 reviewedPreparation.current = null;
                 await execute(
                     confirmed.generationIntent ? 'GENERATE' : 'ADJUST',
-                    confirmed.generationIntent ? 'REBUILD_UNLOCKED' : undefined,
+                    semanticFillPolicy(confirmed.generationIntent),
                     interpretationId,
                 );
             }
@@ -1454,15 +1478,18 @@ export default function AiConversationSidebar({
                 // Read through the current ward/team API before restoring its trusted replay context.
                 if (detailContextKeyRef.current !== pendingKey || detailRef.current?.conversation.conversationId !== saved.conversationId) {
                     const recoveredDetail = await api.detail(saved.conversationId);
+
                     if (
                         recoveredDetail.conversation.conversationId !== saved.conversationId ||
                         recoveredDetail.conversation.year !== year ||
                         recoveredDetail.conversation.month !== month
                     )
                         throw new AiConversationInputError('staleRequest');
+
                     install(recoveredDetail);
                     operation = recoveredDetail.operations.find((entry) => entry.operationId === saved.operationId);
                 }
+
                 if (!operation || !isExecutionFinished(operation))
                     operation = await sendExecution(saved.conversationId, saved.request, true);
 
@@ -1676,17 +1703,12 @@ export default function AiConversationSidebar({
                         setChange('ADD');
                     }
 
-                    // A reply to a question that disappeared during sync needs its original context before resubmission.
-                    if (!state && !latestInterpretationId && !editingRequest && before?.conversation.latestInterpretationId) {
-                        const question = before.turns.find(
-                            (turn) =>
-                                turn.interpretationId === before.conversation.latestInterpretationId &&
-                                turn.semanticPlan?.state === 'NEEDS_CLARIFICATION',
-                        );
-                        const originalRequest = question ? requestTextForTurn(before, question) : '';
+                    // A reply to a question that disappeared during sync needs its full context before resubmission.
+                    if (!state?.pendingQuestion && !latestInterpretationId && !editingRequest && !retry && before) {
+                        const recovered = clarificationDraft(before, message);
 
-                        if (originalRequest && message !== originalRequest) {
-                            setText(`${originalRequest}\n추가 답변: ${message}`);
+                        if (recovered) {
+                            setText(recovered);
                             throw new AiConversationInputError('staleRequest');
                         }
                     }
@@ -1723,11 +1745,14 @@ export default function AiConversationSidebar({
 
                     if (followup && executionQuestion(current)?.id !== followup.id) throw new AiConversationInputError('staleRequest');
 
-                    const interpretedText = followup
-                        ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
-                        : original && message !== original
-                          ? `${original}\n${marker}: ${message}`
-                          : message;
+                    const interpretedText =
+                        followup?.boundAnswer && emptyOnly
+                            ? message
+                            : followup
+                              ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
+                              : original && message !== original
+                                ? `${original}\n${marker}: ${message}`
+                                : message;
 
                     if (interpretedText.length > MAX_REQUEST_LENGTH) throw new AiConversationInputError('requestTooLong');
 
@@ -1747,6 +1772,7 @@ export default function AiConversationSidebar({
                     const interpretationRequest: Parameters<typeof api.interpret>[1] = {
                         expectedRevision: current.conversation.revision,
                         text: interpretedText,
+                        ...(followup?.boundAnswer && emptyOnly ? {answerToOperationId: followup.id} : {}),
                         ...(reviewBeforeExecution ? {reviewBeforeExecution: true} : {}),
                         clientContext: {
                             surfaceVersion: 'conversation-minimal-v1',
@@ -1960,7 +1986,7 @@ export default function AiConversationSidebar({
                 signature: signature(next.draft),
                 sourceVersionId: current.draft.versionId,
             });
-            restore(next.draft, true);
+            restore(next.draft, true, operation);
             setUndoneOperationIds((ids) => ids.filter((id) => id !== operation.operationId));
         });
     const undoOperation = (operation: TConversationOperation) =>
@@ -2142,6 +2168,15 @@ export default function AiConversationSidebar({
     const segmentStart = Math.max(0, ...(detail?.turns.filter((turn) => turn.type === 'SEGMENT_START').map((turn) => turn.sequence) ?? []));
     const currentOperations = detail?.operations.filter((operation) => operation.sequence > segmentStart) ?? [];
     const latestOperation = currentOperations[currentOperations.length - 1];
+    const staffingExceptionOperation = [...(detail?.operations ?? [])]
+        .reverse()
+        .find((operation) => operation.staffingExceptionApproved && isResultApplied(operation));
+    const staffingExceptionOperationId = staffingExceptionOperation?.operationId;
+
+    useEffect(() => {
+        if (staffingExceptionOperationId) onRestoreStaffingException?.(staffingExceptionOperationId);
+    }, [onRestoreStaffingException, staffingExceptionOperationId]);
+
     const recheckingOperationId = operationBusy && activity === 'recovering' ? latestOperation?.operationId : undefined;
     const latestOutcome = latestOperation?.result?.authoringOutcome;
     const awaitingScheduleInput =
@@ -2184,7 +2219,25 @@ export default function AiConversationSidebar({
         );
     }, [latestOperation, busy, onExecutionChange, requestCurrentCancellation]);
 
-    const polling = useConversationPolling(Boolean(detail) && (running || busy), detail?.conversation.conversationId, refresh, true);
+    const pollProgress = async () => {
+        const before = detailRef.current;
+        const active = before?.operations.find((op) => op.executionStatus === 'RUNNING');
+
+        if (!before || !active) return refresh();
+
+        const next = await api.operation(active.operationId);
+
+        if (!mounted.current || detailRef.current !== before || detailContextKeyRef.current !== pendingKey) return;
+
+        if (next.operationId !== active.operationId || next.executionStatus !== 'RUNNING') return refresh();
+
+        // A status read cannot replace a draft or publish an unconfirmed result.
+        const updated = {...before, operations: before.operations.map((op) => (op === active ? {...op, progress: next.progress} : op))};
+
+        detailRef.current = updated;
+        setDetail(updated);
+    };
+    const polling = useConversationPolling(Boolean(detail) && (running || busy), detail?.conversation.conversationId, pollProgress, true);
 
     useEffect(() => {
         for (const [kind, text] of [
@@ -3329,9 +3382,21 @@ export default function AiConversationSidebar({
                                                             copy={copy}
                                                             secondaryActions={renderAuthoringActions(event.operation)}
                                                             actions={
-                                                                !isResultApplied(event.operation) &&
-                                                                attachNextActions &&
-                                                                event.operation.operationId === latestOperation?.operationId ? (
+                                                                onConfirmStaffingException &&
+                                                                event.operation.operationId === staffingExceptionOperationId ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={restoreRequestButtonClass}
+                                                                        disabled={!canConfirmStaffingException || busy || running}
+                                                                        onClick={() =>
+                                                                            onConfirmStaffingException(event.operation.operationId)
+                                                                        }
+                                                                    >
+                                                                        {t('scheduleFinalValidation.reviewStaffingException')}
+                                                                    </button>
+                                                                ) : !isResultApplied(event.operation) &&
+                                                                  attachNextActions &&
+                                                                  event.operation.operationId === latestOperation?.operationId ? (
                                                                     <AiConversationEntry
                                                                         choice={null}
                                                                         hideIntro
@@ -3799,6 +3864,7 @@ export default function AiConversationSidebar({
                                     aria-describedby={previousSnapshotId != null ? rosterPreferenceDescriptionId : undefined}
                                     onChange={(event) => {
                                         const value = event.target.value;
+
                                         setRosterChoice({
                                             scope: preferenceScope,
                                             mode:

@@ -76,6 +76,7 @@ export function canSelectAuthoringCandidate(response: TAutofillResponse, sourceV
             candidate.candidateDigest === outcome.candidateDigest &&
             candidate.selectionReason !== 'INTERPRETATION_RECOVERY_UNVERIFIED' &&
             candidate.selectionReason !== 'QUALITATIVE_FULFILLMENT_UNVERIFIED' &&
+            candidate.selectionReason !== 'PRESERVED_ELIGIBILITY_CONFLICT' &&
             candidate.token &&
             Date.parse(candidate.expiresAt) > now &&
             candidate.changedCells.length > 0 &&
