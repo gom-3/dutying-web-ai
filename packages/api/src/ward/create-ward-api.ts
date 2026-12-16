@@ -580,6 +580,12 @@ export const createWardApi = (client: IApiClient, options: TCreateWardApiOptions
                 .data,
         getSnapshot: async (wardId, shiftTeamId, snapshotId) =>
             (await client.get<TSnapshotDetailRes>(wardPath(`/${wardId}/shift-teams/${shiftTeamId}/schedule/snapshots/${snapshotId}`))).data,
+        renameSnapshot: async (wardId, shiftTeamId, snapshotId, title) =>
+            (
+                await client.patch<TSnapshotSaveRes>(wardPath(`/${wardId}/shift-teams/${shiftTeamId}/schedule/snapshots/${snapshotId}`), {
+                    title,
+                })
+            ).data,
         deleteSnapshot: async (wardId, shiftTeamId, snapshotId) =>
             (await client.delete<void>(wardPath(`/${wardId}/shift-teams/${shiftTeamId}/schedule/snapshots/${snapshotId}`))).data,
         publishSnapshot: async (wardId, shiftTeamId, snapshotId, publishDTO = {}) =>

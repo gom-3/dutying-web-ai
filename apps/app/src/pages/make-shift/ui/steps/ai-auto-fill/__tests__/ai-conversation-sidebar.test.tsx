@@ -2129,6 +2129,31 @@ describe('persistent schedule sidebar', () => {
         expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual(['E']);
         expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
     });
+
+    it.each([true, false])('offers staffing exception review only for the current approved roster (%s)', async (currentRoster) => {
+        const onConfirmStaffingException = vi.fn();
+        const onRestoreStaffingException = vi.fn();
+
+        current.conversation.currentVersionId = currentRoster ? operation.resultVersionId! : 'manually-edited';
+        current.draft = {...source, versionId: current.conversation.currentVersionId};
+        current.operations = [{...operation, staffingExceptionApproved: true, result: successfulResult}];
+        renderSidebar({onConfirmStaffingException, onRestoreStaffingException, canConfirmStaffingException: true});
+
+        await screen.findByRole('region', {name: '근무표 결과'});
+
+        const review = screen.queryByRole('button', {name: i18n.t('scheduleFinalValidation.reviewStaffingException')});
+
+        if (currentRoster) {
+            expect(review).toBeEnabled();
+            expect(onRestoreStaffingException).toHaveBeenCalledWith(operation.operationId);
+            await userEvent.click(review!);
+            expect(onConfirmStaffingException).toHaveBeenCalledWith(operation.operationId);
+        } else {
+            expect(review).not.toBeInTheDocument();
+            expect(onRestoreStaffingException).not.toHaveBeenCalled();
+        }
+    });
+
     it('does not describe historical semantic APPLIED as current browser application after a saved manual edit', async () => {
         current.conversation.currentVersionId = 'manual-latest';
         current.conversation.latestInterpretationId = 'confirmed:1';

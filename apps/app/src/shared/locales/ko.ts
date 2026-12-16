@@ -5,6 +5,11 @@ export const ko = {
         description: '내용을 확인한 뒤 이대로 확정하거나 돌아가서 수정할 수 있어요.',
         edit: '돌아가서 수정',
         confirm: '이대로 확정',
+        reviewStaffingException: '승인한 예외로 확정 검토',
+        confirmStaffingException: '승인한 예외로 확정',
+        staffingExceptionApproved: '이번 달 승인 예외',
+        staffingExceptionDescription: '이 근무표에 승인한 인력 기준 예외를 적용해 확정할 수 있어요. 병동의 인력 기준은 유지돼요.',
+        staffingExceptionBlocked: '승인한 예외로 이 근무표를 확정할 수 없어요. 승인한 근무표와 남은 필수 조건 또는 빈칸을 확인해 주세요.',
         failed: '확정 전 검증을 완료하지 못했어요. 다시 시도해 주세요.',
     },
     page: {

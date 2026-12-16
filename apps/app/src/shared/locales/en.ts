@@ -7,6 +7,13 @@ export const en: TLocale = {
         description: 'Review the details, then confirm as is or return to edit.',
         edit: 'Return to edit',
         confirm: 'Confirm as is',
+        reviewStaffingException: 'Review approved exceptions',
+        confirmStaffingException: 'Confirm with approved exceptions',
+        staffingExceptionApproved: 'Approved for this month',
+        staffingExceptionDescription:
+            'You can confirm this roster with the approved staffing exceptions. The ward’s staffing rules stay in effect.',
+        staffingExceptionBlocked:
+            'This roster cannot be confirmed with the approved exceptions. Check the approved roster, remaining required rules, and empty cells.',
         failed: 'Final validation could not be completed. Please try again.',
     },
     page: {

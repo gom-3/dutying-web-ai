@@ -24,7 +24,7 @@ function cellValueFromSnapshotCell(
  * 그 어긋남(고정인데 빈 칸)은 store 로 들어가는 길목에서 `pruneEmptyFixedCells` 가 정리한다.
  */
 export function snapshotDetailToDoc(
-    detail: Pick<TSnapshotDetailRes, 'cells' | 'rowOrder'>,
+    detail: Pick<TSnapshotDetailRes, 'cells' | 'rowOrder' | 'staffingExceptionCarryOverCells'>,
     shift: TShift,
     year: number,
     month: number,
@@ -40,6 +40,16 @@ export function snapshotDetailToDoc(
     const baseRowIds = base.rows.map((row) => row.workerId);
     const rowIds = [...new Set([...orderedRowIds, ...baseRowIds])];
     const fixedCells: TDutyDoc['fixedCells'] = {...locks.fixedCells};
+    const carryOverByWorkerId = new Map<string, TSnapshotCellDTO[]>();
+    const previousMonthLastDay = new Date(year, month - 1, 0).getDate();
+
+    for (const cell of detail.staffingExceptionCarryOverCells ?? []) {
+        const workerId = String(cell.shiftNurseId);
+        const cells = carryOverByWorkerId.get(workerId) ?? [];
+
+        cells.push(cell);
+        carryOverByWorkerId.set(workerId, cells);
+    }
 
     for (const cell of detail.cells) {
         if (cell.fixed) {
@@ -82,7 +92,20 @@ export function snapshotDetailToDoc(
         });
         const persistedLastCells = locks.lastCellsByWorkerId?.[workerId];
         const lastCellLocks = locks.lastCellLocksByWorkerId?.[workerId] ?? baseRow?.lastCellLocks;
-        const lastCells = (persistedLastCells ?? baseRow?.lastCells)?.slice();
+
+        let lastCells = (persistedLastCells ?? baseRow?.lastCells)?.slice();
+
+        if (detail.staffingExceptionCarryOverCells) {
+            const carryOver = (carryOverByWorkerId.get(workerId) ?? []).map((cell) => ({
+                offset: previousMonthLastDay - Number(cell.date.slice(-2)),
+                value: cellValueFromSnapshotCell(cell, idToType),
+            }));
+            const width = Math.max(lastCells?.length ?? 0, ...carryOver.map(({offset}) => offset + 1));
+
+            lastCells = Array.from<TCellValue>({length: width}).fill(null);
+
+            for (const {offset, value} of carryOver) lastCells[width - offset - 1] = value;
+        }
 
         return {workerId, lastCells, lastCellLocks: lastCellLocks?.slice(), cells};
     });

@@ -8,7 +8,7 @@ Entries are generated from pending `.changeset/*.md` files when `pnpm run change
 
 ## 1.3.74 - 2026-12-16
 
-- `@dutying/app` (patch): 빈칸 채우기 범위와 확인 대화를 보존하고, 날짜별 후보 수와 고정 배정의 자격 충돌을 검토 화면에 표시합니다.
+- `@dutying/app` (patch): 빈칸 채우기 범위와 확인 대화를 보존하고, 날짜별 후보 수와 고정 배정의 자격 충돌을 검토 화면에 표시합니다. 인원 예외를 승인한 기록은 근무표를 다시 열거나 최종 확인할 때 이어집니다.
 
 ## 1.3.73 - 2026-12-14
 
