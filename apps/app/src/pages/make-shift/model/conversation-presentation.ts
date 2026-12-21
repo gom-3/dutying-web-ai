@@ -1,4 +1,4 @@
-import {isEmptyOnlyFillCommand} from './ai-adjust-conversation';
+import {isBareAdjustmentRetry, isEmptyOnlyFillCommand} from './ai-adjust-conversation';
 import type {TConversationDetail, TConversationOperation, TConversationTurn, TSemanticPlan} from './schedule-conversation-api';
 
 export function semanticFillPolicy(intent: TSemanticPlan['generationIntent']) {
@@ -8,6 +8,18 @@ export function semanticFillPolicy(intent: TSemanticPlan['generationIntent']) {
         /^(?:나머지\s+|남은\s+)?빈\s*칸만\s*채워\s*(?:줘(?:요)?|주세요)[.!]?$/.test(intent.quote.trim())
         ? 'EMPTY_ONLY'
         : 'REBUILD_UNLOCKED';
+}
+
+export function semanticReviewGoals(plan: TSemanticPlan) {
+    return (plan.requestClauses ?? []).filter((clause) => {
+        const quote = clause.sourceSpan.quote.trim();
+
+        return (clause.kind === 'DIRECTIONAL' || clause.kind === 'REVIEW') && Boolean(quote) && !isBareAdjustmentRetry(quote);
+    });
+}
+
+export function hasSemanticReviewContent(plan: TSemanticPlan): boolean {
+    return Boolean(plan.generationIntent) || plan.conditions.length > 0 || semanticReviewGoals(plan).length > 0;
 }
 
 const serverCopyKeys = new Map([
@@ -130,6 +142,27 @@ export function precedingCompletedOperation(detail: TConversationDetail, turn: T
 
 /** Recover the original message, including conditions not represented by a ready artifact. */
 export function requestTextForTurn(detail: TConversationDetail, turn: TConversationTurn): string {
+    let proposal = turn;
+
+    while (proposal.semanticPlan?.retrySourceOperationId) {
+        const operation = detail.operations.find(
+            (entry) => entry.operationId === proposal.semanticPlan?.retrySourceOperationId && entry.sequence < proposal.sequence,
+        );
+        const source = operation?.interpretationId
+            ? [...detail.turns]
+                  .reverse()
+                  .find((entry) => entry.interpretationId === operation.interpretationId && entry.sequence < operation.sequence)
+            : undefined;
+
+        if (!source) break;
+
+        proposal = source;
+    }
+
+    return proposal === turn ? originalRequestTextForTurn(detail, turn) : requestTextForAdjustmentRetry(detail, proposal);
+}
+
+function originalRequestTextForTurn(detail: TConversationDetail, turn: TConversationTurn): string {
     const proposals = new Map<string, TConversationTurn>();
     const refreshedFrom = new Map<string, string>();
 
@@ -155,11 +188,12 @@ export function requestTextForTurn(detail: TConversationDetail, turn: TConversat
         planId = refreshedFrom.get(planId);
     }
 
-    return (
+    const original =
         [...detail.turns]
             .sort((a, b) => b.sequence - a.sequence)
-            .find((entry) => entry.actor === 'USER' && entry.sequence < proposal.sequence && entry.text)?.text ?? ''
-    );
+            .find((entry) => entry.actor === 'USER' && entry.sequence < proposal.sequence && entry.text)?.text ?? '';
+
+    return isBareAdjustmentRetry(original) ? '' : original;
 }
 
 /** Preserve the latest answer in the composer when a draft change invalidates the server question. */
@@ -187,8 +221,8 @@ export function clarificationDraft(detail: TConversationDetail, reply: string): 
     ].join('\n');
 }
 
-/** Restore the dialogue that produced a now-expired calculation. Stored conditions include resolved short replies. */
-export function requestTextForAdjustmentRetry(detail: TConversationDetail, turn: TConversationTurn): string {
+/** Restore the request for editing from the operation the server chose. */
+function requestTextForAdjustmentRetry(detail: TConversationDetail, turn: TConversationTurn): string {
     const selection = turn.semanticPlan?.selectionAudit;
 
     if (selection) {
@@ -198,13 +232,9 @@ export function requestTextForAdjustmentRetry(detail: TConversationDetail, turn:
             .join('\n');
     }
 
-    const conditions = detail.conversationState?.conditions.map(({text}) => text.trim()).filter(Boolean) ?? [];
-
-    if (conditions.length) return [...new Set(conditions)].join('\n');
-
     const turns = detail.turns.filter((entry) => entry.sequence < turn.sequence).sort((a, b) => b.sequence - a.sequence);
 
-    let text = requestTextForTurn(detail, turn);
+    let text = originalRequestTextForTurn(detail, turn);
 
     const newestMessage = turns.find((entry) => entry.actor === 'USER' && entry.text);
 

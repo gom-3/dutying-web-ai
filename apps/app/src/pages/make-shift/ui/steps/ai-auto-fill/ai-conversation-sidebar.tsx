@@ -15,11 +15,13 @@ import i18n from '@/i18n';
 import {AiUpgradeNotice} from '@/pages/workspace/ai-upgrade-notice';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
+import {normalizeWebLanguage} from '@/shared/i18n/locale';
 import {CHANNEL_TALK_URL, openChannelTalk} from '@/shared/lib/channel-talk';
 import ConfirmActionDialog, {ConfirmationSpotlight} from '@/shared/ui/ConfirmActionDialog';
 import {trackScheduleSignal} from '@/shared/util/growth-analytics';
 import {
     describeAdjustChanges,
+    isBareAdjustmentRetry,
     isEmptyOnlyFillCommand,
     isPlainAutofillCommand,
     rosterConversationInquiry,
@@ -40,10 +42,10 @@ import {
     clarificationQuestion,
     conversationTurnText,
     currentConversationTurns,
+    hasSemanticReviewContent,
     localizeConversationServerCopy,
     operationAttempt,
     precedingCompletedOperation,
-    requestTextForAdjustmentRetry,
     requestTextForTurn,
     semanticRecovery,
     unexecutedRequestForRecovery,
@@ -1174,7 +1176,15 @@ export default function AiConversationSidebar({
         if (!saved) throw new Error('Priority update was not saved');
     };
     const confirmAndAdjust = async (turn: TConversationTurn) => {
-        if (awaitingAdjustmentRef.current || busyRef.current || !turn.interpretationId || !turn.semanticPlan || !detailRef.current) return;
+        if (
+            awaitingAdjustmentRef.current ||
+            busyRef.current ||
+            !turn.interpretationId ||
+            !turn.semanticPlan ||
+            !hasSemanticReviewContent(turn.semanticPlan) ||
+            !detailRef.current
+        )
+            return;
 
         const conversationId = detailRef.current.conversation.conversationId;
         const contextHash = detailRef.current.contextHash;
@@ -1272,6 +1282,7 @@ export default function AiConversationSidebar({
                     current.conversation.conversationId !== conversationId ||
                     reviewed.semanticPlan.planHash !== plan.planHash ||
                     JSON.stringify(reviewed.semanticPlan.conditions) !== JSON.stringify(plan.conditions) ||
+                    JSON.stringify(reviewed.semanticPlan.requestClauses) !== JSON.stringify(plan.requestClauses) ||
                     JSON.stringify(reviewed.semanticPlan.selectionAudit) !== JSON.stringify(plan.selectionAudit) ||
                     JSON.stringify(reviewed.semanticPlan.generationIntent) !== JSON.stringify(plan.generationIntent)
                 )
@@ -1550,11 +1561,11 @@ export default function AiConversationSidebar({
         {
             removeConditionId,
             retry = false,
-            reviewBeforeExecution = false,
+            retrySourceOperationId,
         }: {
             removeConditionId?: string;
             retry?: boolean;
-            reviewBeforeExecution?: boolean;
+            retrySourceOperationId?: string;
         } = {},
     ) => {
         const message = request.trim();
@@ -1564,7 +1575,9 @@ export default function AiConversationSidebar({
         if (!chatAdjustmentAllowed && !canContinueGeneration(detailRef.current)) return;
 
         const currentDetail = detailRef.current;
-        const followup = !retry && !editingRequest && !removeConditionId ? executionQuestion(currentDetail) : null;
+        const retryCommand = !removeConditionId && isBareAdjustmentRetry(message);
+        const expectedRetryOperationId = retrySourceOperationId ?? currentDetail?.operations.slice(-1)[0]?.operationId;
+        const followup = !retry && !retryCommand && !editingRequest && !removeConditionId ? executionQuestion(currentDetail) : null;
         const inquiry = !retry && !editingRequest && !removeConditionId && rosterConversationInquiry(message);
 
         if (inquiry === 'support') {
@@ -1689,12 +1702,23 @@ export default function AiConversationSidebar({
 
                     const state = current.conversationState;
                     const latestInterpretationId = current.conversation.latestInterpretationId;
-                    const invalidatedReference = !state && Boolean(reference) && !latestInterpretationId;
+                    const invalidatedReference = !retryCommand && !state && Boolean(reference) && !latestInterpretationId;
 
                     if (before && before.conversation.conversationId !== current.conversation.conversationId)
                         throw new AiConversationInputError('staleRequest');
 
-                    if ((retry || !state) && reference && latestInterpretationId && reference !== latestInterpretationId)
+                    const currentOperation = current.operations.slice(-1)[0];
+
+                    if (
+                        retryCommand &&
+                        (currentOperation?.operationId !== expectedRetryOperationId ||
+                            (retrySourceOperationId &&
+                                currentOperation &&
+                                current.turns.some(({sequence}) => sequence > currentOperation.sequence)))
+                    )
+                        throw new AiConversationInputError('staleRequest');
+
+                    if (!retryCommand && (retry || !state) && reference && latestInterpretationId && reference !== latestInterpretationId)
                         throw new AiConversationInputError('staleRequest');
 
                     if (invalidatedReference) {
@@ -1704,7 +1728,7 @@ export default function AiConversationSidebar({
                     }
 
                     // A reply to a question that disappeared during sync needs its full context before resubmission.
-                    if (!state?.pendingQuestion && !latestInterpretationId && !editingRequest && !retry && before) {
+                    if (!retryCommand && !state?.pendingQuestion && !latestInterpretationId && !editingRequest && !retry && before) {
                         const recovered = clarificationDraft(before, message);
 
                         if (recovered) {
@@ -1713,13 +1737,14 @@ export default function AiConversationSidebar({
                         }
                     }
 
-                    const previous =
-                        (invalidatedReference ? undefined : reference) ??
-                        current.turns.find(
-                            (turn) =>
-                                turn.interpretationId === latestInterpretationId &&
-                                (Boolean(turn.semanticPlan) || isConversationConfirmationCurrent(current, turn, false)),
-                        )?.interpretationId;
+                    const previous = retryCommand
+                        ? undefined
+                        : ((invalidatedReference ? undefined : reference) ??
+                          current.turns.find(
+                              (turn) =>
+                                  turn.interpretationId === latestInterpretationId &&
+                                  (Boolean(turn.semanticPlan) || isConversationConfirmationCurrent(current, turn, false)),
+                          )?.interpretationId);
                     const priorPlan = current.turns.find((turn) => turn.interpretationId === previous && turn.semanticPlan);
                     const currentPlan = current.turns.find(
                         (turn) => turn.interpretationId === current.conversation.latestInterpretationId && turn.semanticPlan,
@@ -1773,16 +1798,17 @@ export default function AiConversationSidebar({
                         expectedRevision: current.conversation.revision,
                         text: interpretedText,
                         ...(followup?.boundAnswer && emptyOnly ? {answerToOperationId: followup.id} : {}),
-                        ...(reviewBeforeExecution ? {reviewBeforeExecution: true} : {}),
+                        ...(retryCommand ? {reviewBeforeExecution: true} : {}),
                         clientContext: {
                             surfaceVersion: 'conversation-minimal-v1',
                             entryChoice: entryChoice ?? undefined,
                             inputMode:
-                                (editingRequest && !invalidatedReference) || removeConditionId
+                                (!retryCommand && editingRequest && !invalidatedReference) || removeConditionId
                                     ? 'revision'
-                                    : followup ||
-                                        state?.pendingQuestion ||
-                                        (!retry && original && priorPlan?.semanticPlan?.state === 'NEEDS_CLARIFICATION')
+                                    : !retryCommand &&
+                                        (followup ||
+                                            state?.pendingQuestion ||
+                                            (!retry && original && priorPlan?.semanticPlan?.state === 'NEEDS_CLARIFICATION'))
                                       ? 'clarification'
                                       : 'request',
                             typedText: message,
@@ -1820,6 +1846,9 @@ export default function AiConversationSidebar({
                             !mounted.current ||
                             ready.conversation.conversationId !== id ||
                             ready.conversationState?.version !== interpretationRequest.expectedStateVersion ||
+                            (retryCommand &&
+                                (ready.operations.slice(-1)[0]?.operationId !== expectedRetryOperationId ||
+                                    ready.conversation.latestInterpretationId !== latestInterpretationId)) ||
                             (interpretationRequest.previousInterpretationId &&
                                 (ready.conversation.latestInterpretationId !== interpretationRequest.previousInterpretationId ||
                                     ready.contextHash !== current.contextHash))
@@ -2519,6 +2548,7 @@ export default function AiConversationSidebar({
         : t('aiConversationSidebar.describeChanges');
     const reviewingPlan = Boolean(
         active?.semanticPlan &&
+            hasSemanticReviewContent(active.semanticPlan) &&
             active.interpretationId &&
             !executedInterpretationIds.has(active.interpretationId) &&
             detail &&
@@ -2916,11 +2946,17 @@ export default function AiConversationSidebar({
             }
         }
 
-        const original = requestTextForAdjustmentRetry(current, turn);
+        const retryText = {
+            ko: '다시 해 주세요',
+            en: 'Please try again',
+            ja: 'もう一度やってください',
+            zh: '请再试一次',
+            'zh-TW': '請再試一次',
+            vi: 'Vui lòng thử lại',
+            th: 'กรุณาลองอีกครั้ง',
+        }[normalizeWebLanguage(i18n.language) ?? 'en'];
 
-        if (original && original.length <= MAX_REQUEST_LENGTH)
-            void interpret(original, turn.interpretationId ?? undefined, {retry: true, reviewBeforeExecution: true});
-        else reviewRequest(turn);
+        await interpret(retryText, undefined, {retrySourceOperationId: failure.operationId});
     };
     const renderTurn = (turn: TConversationTurn) => {
         const chatTurnAllowed =

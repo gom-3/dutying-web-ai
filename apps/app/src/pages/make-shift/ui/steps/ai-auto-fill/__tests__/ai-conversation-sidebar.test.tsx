@@ -3838,7 +3838,7 @@ describe('persistent schedule sidebar', () => {
         'recovers model failure (%s)',
         async (scenario) => {
             const expired = scenario === 'expired plan';
-            const {raw, confirmed, executed} = executedSemanticRequest('FAILED');
+            const {confirmed, executed} = executedSemanticRequest('FAILED');
 
             useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
             Object.assign(confirmed.semanticPlan!, {
@@ -3895,7 +3895,7 @@ describe('persistent schedule sidebar', () => {
             if (needsReview) {
                 await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(expired ? 0 : 1));
                 await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
-                expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({text: raw, reviewBeforeExecution: true});
+                expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({text: '다시 해 주세요', reviewBeforeExecution: true});
             } else {
                 await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(cooldown ? 2 : 1));
                 expect(mocks.execute.mock.lastCall![1]).toMatchObject({
@@ -3914,6 +3914,74 @@ describe('persistent schedule sidebar', () => {
             expect(useShiftEditorStore.getState().doc).toBe(docBefore);
         },
     );
+
+    it.each([false, true])('asks Spring to restore a bare Japanese retry with explicit review (versioned: %s)', async (versioned) => {
+        await i18n.changeLanguage('ja');
+        useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
+
+        const {raw, confirmed, executed} = executedSemanticRequest('FAILED');
+        const retry = 'もう一度やってください';
+
+        if (versioned)
+            current.conversationState = {
+                version: 7,
+                sourceVersionId: source.versionId,
+                contextHash: current.contextHash,
+                expiresAt: null,
+                conditions: [{conditionId: 'old:condition', text: raw, preview: {status: 'PREVIEW_READY'}}],
+                pendingQuestion: null,
+            };
+
+        mocks.interpret.mockImplementationOnce(async () => {
+            const restored: TConversationTurn = {
+                ...confirmed,
+                eventId: 7,
+                sequence: executed.sequence + 2,
+                interpretationId: 'restored:1',
+                type: 'SEMANTIC_PLAN',
+                semanticPlan: {
+                    ...confirmed.semanticPlan!,
+                    planId: 'restored',
+                    state: 'PREVIEW_READY',
+                    confirmationAllowed: true,
+                    retrySourceOperationId: executed.operationId,
+                },
+            };
+
+            current = {
+                ...current,
+                turns: [
+                    ...current.turns,
+                    {...restored, eventId: 6, sequence: restored.sequence - 1, actor: 'USER', text: retry, semanticPlan: null},
+                    restored,
+                ],
+                conversation: {...current.conversation, latestInterpretationId: restored.interpretationId},
+            };
+
+            return restored;
+        });
+        renderSidebar();
+
+        const composer = await screen.findByRole('textbox');
+
+        await userEvent.type(composer, `${retry}{Enter}`);
+
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        const request = mocks.interpret.mock.calls[0]![1];
+
+        expect(request).toMatchObject({text: retry, reviewBeforeExecution: true, authoringContractVersion: 'intent-first-v1'});
+        expect(request).not.toHaveProperty('previousInterpretationId');
+        expect(request).not.toHaveProperty('answerToOperationId');
+        if (versioned) expect(request).toMatchObject({expectedStateVersion: 7, change: 'AUTO'});
+        expect(await screen.findByRole('button', {name: i18n.t('aiAutofillUi.semanticReview.adjustWithTheseConditions')})).toBeEnabled();
+        expect(mocks.confirmPlan).not.toHaveBeenCalled();
+        expect(mocks.execute).not.toHaveBeenCalled();
+
+        if (!versioned) {
+            await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAutofillUi.semanticReview.editRequest')}));
+            expect(composer).toHaveValue(raw);
+        }
+    });
 
     it('restarts after an edited failed request without old recovery controls or condition targets', async () => {
         const {raw, executed} = executedSemanticRequest('FAILED');
@@ -5524,7 +5592,20 @@ describe('intent-first sidebar integration', () => {
             state: 'PREVIEW_READY',
             summary: '1일 D로 바꿔줘',
             confirmationAllowed: true,
-            conditions: [],
+            conditions: [
+                {
+                    intentId: 'day-one-assignment',
+                    action: 'ASSIGN',
+                    nurseIds: [1],
+                    dates: ['2026-06-01'],
+                    shiftCodes: ['D'],
+                    quantifier: 'EACH',
+                    modality: 'HARD',
+                    operator: null,
+                    count: null,
+                    sourceSpan: {quote: '1일 D로 바꿔줘'},
+                },
+            ],
             reasonCodes: [],
         },
         createdAt: source.createdAt,
