@@ -1062,6 +1062,19 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.execute.mock.calls[0]![1]).not.toHaveProperty('conflictReviewToken');
     });
 
+    it('shares the roster opt-out between adjustment and generation without saved knobs', async () => {
+        useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
+        const shift = {...sidebarElement().props.shift, previousConfirmedSnapshotId: 321} as TShift;
+        const sidebar = renderSidebar({shift});
+        const toggle = await screen.findByRole('checkbox', {name: i18n.t('aiConversationSidebar.autoRosterReference')});
+
+        expect(toggle).toBeChecked();
+        await userEvent.click(toggle);
+        expect(toggle).not.toBeChecked();
+        sidebar.rerender(sidebarElement({shift, preparation: <span>준비</span>}));
+        expect(await screen.findByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')})).toHaveValue('skip');
+    });
+
     it.each(['auto', 'previous', 'skip'])('sends only the selected reference mode on generation (%s)', async (mode) => {
         useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
         current.operations = [];

@@ -320,11 +320,9 @@ export default function AiConversationSidebar({
     const chatOwner = useAuthStore((state) => scheduleChatOwner(state.accountId, state.accessToken));
     const chatKey = scheduleChatKey(chatOwner, wardId, teamId, year, month);
     const preferenceScope = `${chatOwner}:${wardId}:${teamId}:${year}:${month}`;
-    const [ignoredPreferenceScope, setIgnoredPreferenceScope] = useState<string | null>(null);
-    const ignoreTeamPreferences = ignoredPreferenceScope === preferenceScope;
     const previousSnapshotId = shift.previousConfirmedSnapshotId;
     const [rosterChoice, setRosterChoice] = useState<{scope: string; mode: 'auto' | 'skip' | number} | null>(null);
-    const rosterMode = rosterChoice?.scope === preferenceScope ? rosterChoice.mode : ignoreTeamPreferences ? 'skip' : 'auto';
+    const rosterMode = rosterChoice?.scope === preferenceScope ? rosterChoice.mode : 'auto';
     const designatedSnapshotId = typeof rosterMode === 'number' && rosterMode === previousSnapshotId ? rosterMode : null;
     const transcriptKey = chatKey ? `${chatKey}:server-transcript` : null;
     const {
@@ -1000,11 +998,12 @@ export default function AiConversationSidebar({
 
                 if (saved) throw new AiConversationInputError('pendingExecution');
 
+                const restoredPlan = current.turns.some(
+                    (turn) => turn.interpretationId === interpretationId && turn.semanticPlan?.retrySourceOperationId,
+                );
                 const request: TConversationExecute = {
-                    ...((operationType === 'GENERATE' ? rosterMode === 'skip' : ignoreTeamPreferences)
-                        ? {ignoreTeamPreferences: true}
-                        : {}),
-                    ...(intentFirstEnabled && operationType === 'GENERATE' && designatedSnapshotId !== null && !conflict
+                    ...(rosterMode === 'skip' ? {ignoreTeamPreferences: true} : {}),
+                    ...(intentFirstEnabled && designatedSnapshotId !== null && !conflict && !retryAdjustment && !restoredPlan
                         ? {referenceSnapshotId: designatedSnapshotId}
                         : {}),
                     clientContext: {
@@ -4192,18 +4191,24 @@ export default function AiConversationSidebar({
                                     }}
                                 />
                             )}
-                            {intentFirstEnabled && detail?.teamPreference && (
+                            {intentFirstEnabled && (detail?.teamPreference || previousSnapshotId != null) && (
                                 <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                                     <input
                                         type="checkbox"
-                                        checked={!ignoreTeamPreferences}
+                                        checked={rosterMode !== 'skip'}
                                         disabled={busy || running}
-                                        onChange={(event) => setIgnoredPreferenceScope(event.target.checked ? null : preferenceScope)}
+                                        onChange={(event) =>
+                                            setRosterChoice({scope: preferenceScope, mode: event.target.checked ? 'auto' : 'skip'})
+                                        }
                                     />
-                                    {t('aiConversationSidebar.useTeamPreference', {
-                                        year: detail.teamPreference.year,
-                                        month: detail.teamPreference.month,
-                                    })}
+                                    {designatedSnapshotId !== null
+                                        ? t('aiConversationSidebar.previousRosterReference')
+                                        : previousSnapshotId != null
+                                          ? t('aiConversationSidebar.autoRosterReference')
+                                          : t('aiConversationSidebar.useTeamPreference', {
+                                                year: detail?.teamPreference?.year,
+                                                month: detail?.teamPreference?.month,
+                                            })}
                                 </label>
                             )}
                             <div className="ai-adjust-composer ai-conversation-composer flex items-end gap-[8px] rounded-xl border-[1.5px] border-[#DCE2EB] bg-[#F2F4F6] px-[12px] py-[8px] focus-within:border-main-1 focus-within:bg-[#F0EBFF]">
