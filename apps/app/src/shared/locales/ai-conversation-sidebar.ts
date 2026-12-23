@@ -1,6 +1,6 @@
 export const aiConversationSidebarKo = {
     rosterReference: '자동완성에 사용할 팀 선호',
-    autoRosterReference: '최근 확정표의 반복 패턴 사용',
+    autoRosterReference: '최근 확정표 자동 참조 (지난달 한 장도 가능)',
     previousRosterReference: '지난달 확정표를 기준으로 지정',
     previousRosterPreferenceDetails:
         '지난달 확정표를 고르면 최근 3개월의 반복된 개인별 요일 배정도 근무 선호에 반영할 수 있어요. 고정 근무와 필수 조건은 유지해요.',
@@ -185,7 +185,7 @@ export const aiConversationSidebarKo = {
 
 export const aiConversationSidebarEn = {
     rosterReference: 'Team preferences for autofill',
-    autoRosterReference: 'Use recurring patterns from recent confirmed schedules',
+    autoRosterReference: 'Use recent confirmed schedules automatically, even if only last month is available',
     previousRosterReference: 'Use last month’s confirmed schedule as the reference',
     previousRosterPreferenceDetails:
         'Selecting last month’s confirmed schedule can include recurring staff preferences by weekday from the past three months. Fixed shifts and required rules still apply.',
@@ -371,7 +371,7 @@ export const aiConversationSidebarEn = {
 
 export const aiConversationSidebarJa = {
     rosterReference: '自動入力に使うチームの希望',
-    autoRosterReference: '最近の確定表で繰り返されたパターンを使う',
+    autoRosterReference: '直近の確定表を自動参照（先月の1か月分でも可）',
     previousRosterReference: '先月の確定表を基準に指定',
     previousRosterPreferenceDetails:
         '先月の確定表を選ぶと、直近3か月で繰り返し見られた担当者ごとの曜日別の勤務も考慮されます。固定された勤務と必須条件は維持されます。',
