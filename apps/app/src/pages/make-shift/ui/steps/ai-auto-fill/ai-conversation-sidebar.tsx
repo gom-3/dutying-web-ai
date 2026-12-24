@@ -4208,9 +4208,9 @@ export default function AiConversationSidebar({
                                         ? t('aiConversationSidebar.previousRosterReference')
                                         : previousSnapshotId != null
                                           ? t('aiConversationSidebar.autoRosterReference')
-                                          : t('aiConversationSidebar.useTeamPreference', {
-                                                year: detail?.teamPreference?.year,
-                                                month: detail?.teamPreference?.month,
+                                          : detail?.teamPreference && t('aiConversationSidebar.useTeamPreference', {
+                                                year: detail.teamPreference.year,
+                                                month: detail.teamPreference.month,
                                             })}
                                 </label>
                             )}
