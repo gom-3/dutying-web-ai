@@ -6751,6 +6751,37 @@ describe('intent-first sidebar integration', () => {
             clientContext: {inputMode: 'clarification', typedText: '빈칸만 채워 줘'},
         });
     });
+    it('binds a draft pin answer to the latest execution without resending question text', async () => {
+        const question = '초안 고정을 풀까요?';
+        const original = '저장한 나이트 횟수대로 맞춰줘';
+        const outcome = intentOutcome({
+            solveState: 'NOT_RUN',
+            requestState: 'NEEDS_REVIEW',
+            draftState: 'NONE',
+            reasonCodes: ['DRAFT_PIN_CONFLICT'],
+            requestPriority: {
+                version: 'request-first-v2',
+                nextAction: 'ANSWER_SPECIFIC_QUESTION',
+                userSummary: question,
+                inputBlocker: {type: 'DRAFT_PIN_CONFLICT', retainedRequest: original, question},
+            },
+        });
+        const result = intentResponse({operationType: 'ADJUST', changedCells: [], applicable: false, authoringOutcome: outcome});
+
+        current.operations = [{...operation, operationType: 'ADJUST', resultVersionId: null, applyStatus: 'NOT_APPLIED_REVIEW', result}];
+        renderSidebar();
+
+        const reply = await screen.findByRole('textbox');
+
+        await userEvent.type(reply, '고정 2칸만 해제');
+        await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({
+            text: '고정 2칸만 해제',
+            answerToOperationId: operation.operationId,
+            clientContext: {inputMode: 'clarification', typedText: '고정 2칸만 해제'},
+        });
+    });
     it('shows the missing schedule input question and leaves the reply composer open', async () => {
         const result = intentResponse({
             operationType: 'ADJUST',

@@ -183,7 +183,7 @@ export function AiConversationResult({
             secondaryActions={secondaryActions}
         >
             {!historical &&
-                !result?.candidate &&
+                (!result?.candidate || authoring?.requestPriority?.approvalGap) &&
                 authoring?.requestPriority?.userSummary &&
                 authoring.requestPriority.userSummary !==
                     (visibleMessageKey ? t(`aiConversationSidebar.authoring.${visibleMessageKey}`) : '') && (
