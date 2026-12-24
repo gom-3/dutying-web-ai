@@ -44,3 +44,8 @@ export async function prepareOnboardingPhoto(file: File, failureMessage: string)
         throw Object.defineProperty(new Error(failureMessage), 'cause', {value: error, writable: true, configurable: true});
     }
 }
+
+// Spring accepts an original photo up to 50 MiB, independently of the OCR limit.
+export function requiresSmallerArchivePhoto(file: File): boolean {
+    return file.size > 50 * 1024 * 1024;
+}
