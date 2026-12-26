@@ -2916,6 +2916,7 @@ export default function AiConversationSidebar({
         }
 
         if (
+            failure.executionStatus === 'FAILED' &&
             !localDirty &&
             isConversationSuggestionCurrent(current, failure) &&
             failure.sourceVersionId === current.conversation.currentVersionId &&
