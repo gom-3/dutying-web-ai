@@ -15,11 +15,13 @@ import i18n from '@/i18n';
 import {AiUpgradeNotice} from '@/pages/workspace/ai-upgrade-notice';
 import ROUTE from '@/shared/constant/path';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
+import {normalizeWebLanguage} from '@/shared/i18n/locale';
 import {CHANNEL_TALK_URL, openChannelTalk} from '@/shared/lib/channel-talk';
 import ConfirmActionDialog, {ConfirmationSpotlight} from '@/shared/ui/ConfirmActionDialog';
 import {trackScheduleSignal} from '@/shared/util/growth-analytics';
 import {
     describeAdjustChanges,
+    isBareAdjustmentRetry,
     isEmptyOnlyFillCommand,
     isPlainAutofillCommand,
     rosterConversationInquiry,
@@ -40,10 +42,10 @@ import {
     clarificationQuestion,
     conversationTurnText,
     currentConversationTurns,
+    hasSemanticReviewContent,
     localizeConversationServerCopy,
     operationAttempt,
     precedingCompletedOperation,
-    requestTextForAdjustmentRetry,
     requestTextForTurn,
     semanticRecovery,
     unexecutedRequestForRecovery,
@@ -234,7 +236,7 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
             !(priority?.nextAction === 'COMPLETE_UNKNOWN_INPUT' && blocker?.type === 'PARTIAL_REVIEW_EDIT_SCOPE')) ||
         !blocker?.retainedRequest?.trim() ||
         !blocker.question?.trim() ||
-        !['STORED_NIGHT_COUNT_SCOPE', 'PARTIAL_REVIEW_EDIT_SCOPE'].includes(blocker.type ?? '') ||
+        !['STORED_NIGHT_COUNT_SCOPE', 'PARTIAL_REVIEW_EDIT_SCOPE', 'DRAFT_PIN_CONFLICT'].includes(blocker.type ?? '') ||
         detail?.turns.some((turn) => turn.sequence > operation.sequence)
     )
         return null;
@@ -243,6 +245,7 @@ function executionQuestion(detail: TConversationDetail | null | undefined) {
         id: operation.operationId,
         original: blocker.retainedRequest,
         question: blocker.question,
+        pinQuestion: blocker.type === 'DRAFT_PIN_CONFLICT' && operation.result.authoringOutcome.reasonCodes?.includes('DRAFT_PIN_CONFLICT'),
         boundAnswer:
             blocker.type === 'PARTIAL_REVIEW_EDIT_SCOPE' &&
             operation.result.authoringOutcome.reasonCodes?.includes('REQUEST_INPUT_INSUFFICIENT'),
@@ -317,13 +320,6 @@ export default function AiConversationSidebar({
     const [dismissedFailureId, setDismissedFailureId] = useState<string | null>(null);
     const chatOwner = useAuthStore((state) => scheduleChatOwner(state.accountId, state.accessToken));
     const chatKey = scheduleChatKey(chatOwner, wardId, teamId, year, month);
-    const preferenceScope = `${chatOwner}:${wardId}:${teamId}:${year}:${month}`;
-    const [ignoredPreferenceScope, setIgnoredPreferenceScope] = useState<string | null>(null);
-    const ignoreTeamPreferences = ignoredPreferenceScope === preferenceScope;
-    const previousSnapshotId = shift.previousConfirmedSnapshotId;
-    const [rosterChoice, setRosterChoice] = useState<{scope: string; mode: 'auto' | 'skip' | number} | null>(null);
-    const rosterMode = rosterChoice?.scope === preferenceScope ? rosterChoice.mode : ignoreTeamPreferences ? 'skip' : 'auto';
-    const designatedSnapshotId = typeof rosterMode === 'number' && rosterMode === previousSnapshotId ? rosterMode : null;
     const transcriptKey = chatKey ? `${chatKey}:server-transcript` : null;
     const {
         text,
@@ -999,12 +995,6 @@ export default function AiConversationSidebar({
                 if (saved) throw new AiConversationInputError('pendingExecution');
 
                 const request: TConversationExecute = {
-                    ...((operationType === 'GENERATE' ? rosterMode === 'skip' : ignoreTeamPreferences)
-                        ? {ignoreTeamPreferences: true}
-                        : {}),
-                    ...(intentFirstEnabled && operationType === 'GENERATE' && designatedSnapshotId !== null && !conflict
-                        ? {referenceSnapshotId: designatedSnapshotId}
-                        : {}),
                     clientContext: {
                         surfaceVersion: 'conversation-minimal-v1',
                         entryChoice: operationType === 'GENERATE' ? 'regenerate' : 'modify',
@@ -1174,7 +1164,15 @@ export default function AiConversationSidebar({
         if (!saved) throw new Error('Priority update was not saved');
     };
     const confirmAndAdjust = async (turn: TConversationTurn) => {
-        if (awaitingAdjustmentRef.current || busyRef.current || !turn.interpretationId || !turn.semanticPlan || !detailRef.current) return;
+        if (
+            awaitingAdjustmentRef.current ||
+            busyRef.current ||
+            !turn.interpretationId ||
+            !turn.semanticPlan ||
+            !hasSemanticReviewContent(turn.semanticPlan) ||
+            !detailRef.current
+        )
+            return;
 
         const conversationId = detailRef.current.conversation.conversationId;
         const contextHash = detailRef.current.contextHash;
@@ -1272,6 +1270,7 @@ export default function AiConversationSidebar({
                     current.conversation.conversationId !== conversationId ||
                     reviewed.semanticPlan.planHash !== plan.planHash ||
                     JSON.stringify(reviewed.semanticPlan.conditions) !== JSON.stringify(plan.conditions) ||
+                    JSON.stringify(reviewed.semanticPlan.requestClauses) !== JSON.stringify(plan.requestClauses) ||
                     JSON.stringify(reviewed.semanticPlan.selectionAudit) !== JSON.stringify(plan.selectionAudit) ||
                     JSON.stringify(reviewed.semanticPlan.generationIntent) !== JSON.stringify(plan.generationIntent)
                 )
@@ -1550,11 +1549,11 @@ export default function AiConversationSidebar({
         {
             removeConditionId,
             retry = false,
-            reviewBeforeExecution = false,
+            retrySourceOperationId,
         }: {
             removeConditionId?: string;
             retry?: boolean;
-            reviewBeforeExecution?: boolean;
+            retrySourceOperationId?: string;
         } = {},
     ) => {
         const message = request.trim();
@@ -1564,7 +1563,9 @@ export default function AiConversationSidebar({
         if (!chatAdjustmentAllowed && !canContinueGeneration(detailRef.current)) return;
 
         const currentDetail = detailRef.current;
-        const followup = !retry && !editingRequest && !removeConditionId ? executionQuestion(currentDetail) : null;
+        const retryCommand = !removeConditionId && isBareAdjustmentRetry(message);
+        const expectedRetryOperationId = retrySourceOperationId ?? currentDetail?.operations.slice(-1)[0]?.operationId;
+        const followup = !retry && !retryCommand && !editingRequest && !removeConditionId ? executionQuestion(currentDetail) : null;
         const inquiry = !retry && !editingRequest && !removeConditionId && rosterConversationInquiry(message);
 
         if (inquiry === 'support') {
@@ -1689,12 +1690,23 @@ export default function AiConversationSidebar({
 
                     const state = current.conversationState;
                     const latestInterpretationId = current.conversation.latestInterpretationId;
-                    const invalidatedReference = !state && Boolean(reference) && !latestInterpretationId;
+                    const invalidatedReference = !retryCommand && !state && Boolean(reference) && !latestInterpretationId;
 
                     if (before && before.conversation.conversationId !== current.conversation.conversationId)
                         throw new AiConversationInputError('staleRequest');
 
-                    if ((retry || !state) && reference && latestInterpretationId && reference !== latestInterpretationId)
+                    const currentOperation = current.operations.slice(-1)[0];
+
+                    if (
+                        retryCommand &&
+                        (currentOperation?.operationId !== expectedRetryOperationId ||
+                            (retrySourceOperationId &&
+                                currentOperation &&
+                                current.turns.some(({sequence}) => sequence > currentOperation.sequence)))
+                    )
+                        throw new AiConversationInputError('staleRequest');
+
+                    if (!retryCommand && (retry || !state) && reference && latestInterpretationId && reference !== latestInterpretationId)
                         throw new AiConversationInputError('staleRequest');
 
                     if (invalidatedReference) {
@@ -1704,7 +1716,7 @@ export default function AiConversationSidebar({
                     }
 
                     // A reply to a question that disappeared during sync needs its full context before resubmission.
-                    if (!state?.pendingQuestion && !latestInterpretationId && !editingRequest && !retry && before) {
+                    if (!retryCommand && !state?.pendingQuestion && !latestInterpretationId && !editingRequest && !retry && before) {
                         const recovered = clarificationDraft(before, message);
 
                         if (recovered) {
@@ -1713,13 +1725,14 @@ export default function AiConversationSidebar({
                         }
                     }
 
-                    const previous =
-                        (invalidatedReference ? undefined : reference) ??
-                        current.turns.find(
-                            (turn) =>
-                                turn.interpretationId === latestInterpretationId &&
-                                (Boolean(turn.semanticPlan) || isConversationConfirmationCurrent(current, turn, false)),
-                        )?.interpretationId;
+                    const previous = retryCommand
+                        ? undefined
+                        : ((invalidatedReference ? undefined : reference) ??
+                          current.turns.find(
+                              (turn) =>
+                                  turn.interpretationId === latestInterpretationId &&
+                                  (Boolean(turn.semanticPlan) || isConversationConfirmationCurrent(current, turn, false)),
+                          )?.interpretationId);
                     const priorPlan = current.turns.find((turn) => turn.interpretationId === previous && turn.semanticPlan);
                     const currentPlan = current.turns.find(
                         (turn) => turn.interpretationId === current.conversation.latestInterpretationId && turn.semanticPlan,
@@ -1745,14 +1758,16 @@ export default function AiConversationSidebar({
 
                     if (followup && executionQuestion(current)?.id !== followup.id) throw new AiConversationInputError('staleRequest');
 
-                    const interpretedText =
-                        followup?.boundAnswer && emptyOnly
-                            ? message
-                            : followup
-                              ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
-                              : original && message !== original
-                                ? `${original}\n${marker}: ${message}`
-                                : message;
+                    const linkedReply =
+                        (followup?.boundAnswer && emptyOnly) ||
+                        (followup?.pinQuestion && /^고정\s*\d+칸만\s*해제(?:하고\s*다시\s*조절해\s*줘)?[.!]?$/.test(message.trim()));
+                    const interpretedText = linkedReply
+                        ? message
+                        : followup && !followup.pinQuestion
+                          ? `${followup.original}\n질문: ${followup.question}\n추가 답변: ${message}`
+                          : original && message !== original
+                            ? `${original}\n${marker}: ${message}`
+                            : message;
 
                     if (interpretedText.length > MAX_REQUEST_LENGTH) throw new AiConversationInputError('requestTooLong');
 
@@ -1772,17 +1787,18 @@ export default function AiConversationSidebar({
                     const interpretationRequest: Parameters<typeof api.interpret>[1] = {
                         expectedRevision: current.conversation.revision,
                         text: interpretedText,
-                        ...(followup?.boundAnswer && emptyOnly ? {answerToOperationId: followup.id} : {}),
-                        ...(reviewBeforeExecution ? {reviewBeforeExecution: true} : {}),
+                        ...(followup && linkedReply ? {answerToOperationId: followup.id} : {}),
+                        ...(retryCommand ? {reviewBeforeExecution: true} : {}),
                         clientContext: {
                             surfaceVersion: 'conversation-minimal-v1',
                             entryChoice: entryChoice ?? undefined,
                             inputMode:
-                                (editingRequest && !invalidatedReference) || removeConditionId
+                                (!retryCommand && editingRequest && !invalidatedReference) || removeConditionId
                                     ? 'revision'
-                                    : followup ||
-                                        state?.pendingQuestion ||
-                                        (!retry && original && priorPlan?.semanticPlan?.state === 'NEEDS_CLARIFICATION')
+                                    : !retryCommand &&
+                                        (followup ||
+                                            state?.pendingQuestion ||
+                                            (!retry && original && priorPlan?.semanticPlan?.state === 'NEEDS_CLARIFICATION'))
                                       ? 'clarification'
                                       : 'request',
                             typedText: message,
@@ -1820,6 +1836,9 @@ export default function AiConversationSidebar({
                             !mounted.current ||
                             ready.conversation.conversationId !== id ||
                             ready.conversationState?.version !== interpretationRequest.expectedStateVersion ||
+                            (retryCommand &&
+                                (ready.operations.slice(-1)[0]?.operationId !== expectedRetryOperationId ||
+                                    ready.conversation.latestInterpretationId !== latestInterpretationId)) ||
                             (interpretationRequest.previousInterpretationId &&
                                 (ready.conversation.latestInterpretationId !== interpretationRequest.previousInterpretationId ||
                                     ready.contextHash !== current.contextHash))
@@ -2488,8 +2507,6 @@ export default function AiConversationSidebar({
     const pendingQuestion = conversationState?.pendingQuestion?.question.trim();
     const pendingConditionId = conversationState?.pendingQuestion?.conditionId;
     const clarificationId = useId();
-    const rosterPreferenceDescriptionId = useId();
-    const rosterPreferenceLabelId = useId();
     const clarificationTurn = activeTurns.find(
         (turn) =>
             turn.actor === 'ASSISTANT' &&
@@ -2519,6 +2536,7 @@ export default function AiConversationSidebar({
         : t('aiConversationSidebar.describeChanges');
     const reviewingPlan = Boolean(
         active?.semanticPlan &&
+            hasSemanticReviewContent(active.semanticPlan) &&
             active.interpretationId &&
             !executedInterpretationIds.has(active.interpretationId) &&
             detail &&
@@ -2898,6 +2916,7 @@ export default function AiConversationSidebar({
         }
 
         if (
+            failure.executionStatus === 'FAILED' &&
             !localDirty &&
             isConversationSuggestionCurrent(current, failure) &&
             failure.sourceVersionId === current.conversation.currentVersionId &&
@@ -2916,11 +2935,17 @@ export default function AiConversationSidebar({
             }
         }
 
-        const original = requestTextForAdjustmentRetry(current, turn);
+        const retryText = {
+            ko: '다시 해 주세요',
+            en: 'Please try again',
+            ja: 'もう一度やってください',
+            zh: '请再试一次',
+            'zh-TW': '請再試一次',
+            vi: 'Vui lòng thử lại',
+            th: 'กรุณาลองอีกครั้ง',
+        }[normalizeWebLanguage(i18n.language) ?? 'en'];
 
-        if (original && original.length <= MAX_REQUEST_LENGTH)
-            void interpret(original, turn.interpretationId ?? undefined, {retry: true, reviewBeforeExecution: true});
-        else reviewRequest(turn);
+        await interpret(retryText, undefined, {retrySourceOperationId: failure.operationId});
     };
     const renderTurn = (turn: TConversationTurn) => {
         const chatTurnAllowed =
@@ -3853,42 +3878,6 @@ export default function AiConversationSidebar({
                                 <AiClarificationText text={question} id={clarificationId} />
                             </AssistantMessage>
                         )}
-                        {preparation && autofillFlow?.kind !== 'adjustment' && intentFirstEnabled && (
-                            <div className="grid gap-1 text-sm">
-                                <label htmlFor={rosterPreferenceLabelId}>{t('aiConversationSidebar.rosterReference')}</label>
-                                <select
-                                    id={rosterPreferenceLabelId}
-                                    className="min-h-11 rounded-lg border px-2"
-                                    value={rosterMode === 'skip' ? 'skip' : designatedSnapshotId !== null ? 'previous' : 'auto'}
-                                    disabled={executionBusy}
-                                    aria-describedby={previousSnapshotId != null ? rosterPreferenceDescriptionId : undefined}
-                                    onChange={(event) => {
-                                        const value = event.target.value;
-
-                                        setRosterChoice({
-                                            scope: preferenceScope,
-                                            mode:
-                                                value === 'previous' && previousSnapshotId
-                                                    ? previousSnapshotId
-                                                    : value === 'skip'
-                                                      ? 'skip'
-                                                      : 'auto',
-                                        });
-                                    }}
-                                >
-                                    <option value="auto">{t('aiConversationSidebar.autoRosterReference')}</option>
-                                    {previousSnapshotId != null && (
-                                        <option value="previous">{t('aiConversationSidebar.previousRosterReference')}</option>
-                                    )}
-                                    <option value="skip">{t('aiConversationSidebar.skipTeamPreference')}</option>
-                                </select>
-                                {previousSnapshotId != null && (
-                                    <span id={rosterPreferenceDescriptionId} className="text-xs text-[#596579]">
-                                        {t('aiConversationSidebar.previousRosterPreferenceDetails')}
-                                    </span>
-                                )}
-                            </div>
-                        )}
                         {preparation && <div aria-live="polite">{preparation}</div>}
                         {(showEntryQuestion || showScheduleChoice || showInitialGeneration) && (
                             <div className="flex min-w-0 flex-col gap-3">
@@ -4155,20 +4144,6 @@ export default function AiConversationSidebar({
                                         textarea.current?.focus();
                                     }}
                                 />
-                            )}
-                            {intentFirstEnabled && detail?.teamPreference && (
-                                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        checked={!ignoreTeamPreferences}
-                                        disabled={busy || running}
-                                        onChange={(event) => setIgnoredPreferenceScope(event.target.checked ? null : preferenceScope)}
-                                    />
-                                    {t('aiConversationSidebar.useTeamPreference', {
-                                        year: detail.teamPreference.year,
-                                        month: detail.teamPreference.month,
-                                    })}
-                                </label>
                             )}
                             <div className="ai-adjust-composer ai-conversation-composer flex items-end gap-[8px] rounded-xl border-[1.5px] border-[#DCE2EB] bg-[#F2F4F6] px-[12px] py-[8px] focus-within:border-main-1 focus-within:bg-[#F0EBFF]">
                                 <div className="min-w-0 flex-1 self-center">

@@ -79,16 +79,16 @@ import {
     updateTeamNameDraft,
     withScheduleInputUpdate,
 } from './draft';
+import {buildAssistedRules, seedAssistedDraft, type TAssistedOnboarding, type TAssistedRules} from './intake';
 import {applyRosterAvailability} from './nurse-availability';
 import {withOnboardingEdit, withOnboardingImport, normalizeOnboardingSignals} from './onboarding-measurement';
 import {applyPhotoBatchPage, orderPhotoBatchDraft, type TPendingPhotoAppend, type TPhotoAppendInput} from './onboarding-photo-batch';
-import {prepareOnboardingPhoto} from './prepare-onboarding-photo';
+import {prepareOnboardingPhoto, requiresSmallerArchivePhoto} from './prepare-onboarding-photo';
 import {prepareOnboardingPhotoAppend, replaceOnboardingScheduleCode, resetOnboardingScheduleMonth} from './schedule-import-recovery';
 import {normalizeOnboardingScheduleFile, parseOnboardingScheduleTemplate} from './schedule-template-parser';
 import {localizeOnboardingShiftNames} from './shift-type-labels';
 import {sortNursesByMode} from './sort';
 import {createOnboardingWardCreateExecutor, type TOnboardingWardCreateSubmission} from './submission';
-import {buildAssistedRules, seedAssistedDraft, type TAssistedOnboarding, type TAssistedRules} from './intake';
 import {getOnboardingSubmissionError} from './submission-error';
 import type {TSortMode} from './types';
 import {buildOnboardingWardIdentityPayload} from './ward-identity';
@@ -859,7 +859,9 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
     const shouldResetStepOnRestoreRef = useRef(!options.assisted && shouldResetStepFromHistoryState());
     const [draft, setDraft] = useState<TOnboardingWardDraft>(() => {
         const initialDraft = createInitialDraft(onboardingDraftLabels);
+
         if (options.assisted) return seedAssistedDraft(initialDraft, options.assisted.review, onboardingDraftLabels);
+
         const hospitalName = options.initialHospitalName?.trim();
 
         return hospitalName && isValidWardIdentityName(hospitalName, HOSPITAL_NAME_MAX_LENGTH)
@@ -1797,9 +1799,13 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
             if (isAppendingPhoto && !appendTarget) throw new Error(t('page.onboardingWardCreate.scheduleEntry.appendAmbiguous'));
 
-            const archiveId = await FileAPI.archiveOnboardingRoster(file);
+            const archiveFile =
+                image && requiresSmallerArchivePhoto(file)
+                    ? await prepareOnboardingPhoto(file, t('page.onboardingWardCreate.upload.parseFailed'))
+                    : file;
+            const archiveId = await FileAPI.archiveOnboardingRoster(archiveFile);
             const fileForParsing = image
-                ? await prepareOnboardingPhoto(file, t('page.onboardingWardCreate.upload.parseFailed'))
+                ? await prepareOnboardingPhoto(archiveFile, t('page.onboardingWardCreate.upload.parseFailed'))
                 : await normalizeOnboardingScheduleFile(file);
             const scheduleTemplate = image ? [] : await parseScheduleTemplateSafely(fileForParsing, options);
 
@@ -1808,7 +1814,9 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
                     teamName,
                     rows: rows.map(({name, shifts, divisionNum, divisionName}) => ({name, shifts, divisionNum, divisionName})),
                 }));
+
                 await FileAPI.recordBrowserExcelImport(file, targetYear, targetMonth, archiveId, schedule);
+
                 let nextActiveTeamId: string | null = null;
 
                 setDraft((prev) =>
@@ -1977,10 +1985,17 @@ function useOnboardingWardWizard(options: TOnboardingWardWizardOptions = {}) {
 
             try {
                 if (!page.parsed) {
-                    page.archiveId ??= await FileAPI.archiveOnboardingRoster(page.file);
+                    const archiveFile = requiresSmallerArchivePhoto(page.file)
+                        ? await prepareOnboardingPhoto(page.file, t('page.onboardingWardCreate.upload.parseFailed'))
+                        : page.file;
+
                     if (photoBatchRef.current !== session) return false;
 
-                    const file = await prepareOnboardingPhoto(page.file, t('page.onboardingWardCreate.upload.parseFailed'));
+                    page.archiveId ??= await FileAPI.archiveOnboardingRoster(archiveFile);
+
+                    if (photoBatchRef.current !== session) return false;
+
+                    const file = await prepareOnboardingPhoto(archiveFile, t('page.onboardingWardCreate.upload.parseFailed'));
 
                     if (photoBatchRef.current !== session) return false;
 

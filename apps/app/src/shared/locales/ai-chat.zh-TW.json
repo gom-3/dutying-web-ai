@@ -918,7 +918,7 @@
     },
     "aiConversationSidebar": {
         "rosterReference": "自動排班使用的團隊偏好",
-        "autoRosterReference": "參考近期已確認班表中重複出現的安排",
+        "autoRosterReference": "自動參考近期已確認班表（僅有上月班表也可）",
         "previousRosterReference": "指定上月已確認的班表為參考",
         "previousRosterPreferenceDetails": "選取上個月已確認的班表後，系統可將近三個月每個人在同一星期幾反覆出現的班別納入排班偏好。固定班別和必要條件仍會保留。",
         "skipTeamPreference": "不使用團隊偏好",

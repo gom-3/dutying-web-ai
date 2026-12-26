@@ -882,6 +882,9 @@ export type TAuthoringOutcome = {
         nextAction?: string;
         inputBlocker?: {type?: string; retainedRequest?: string; question?: string};
         userSummary?: string;
+        approvalGap?:
+            | {type: 'CAPACITY'; required: number; available: number}
+            | {type: 'ELIGIBILITY'; row: number; shift: number; count: number};
         userLanguage?: string;
         userQualityWarnings?: string[];
         requestedAssignments?: {

@@ -2,6 +2,7 @@ import type {DropResult} from '@hello-pangea/dnd';
 import {act} from 'react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import i18n from '@/i18n';
+import {FileAPI} from '@/shared/api';
 import type * as SharedApiModule from '@/shared/api';
 import {trackProductOutcome} from '@/shared/util/growth-analytics';
 import {renderHook, waitFor} from '@/shared/util/test-utils';
@@ -129,21 +130,30 @@ describe('useOnboardingWardWizard upload flow', () => {
             downloadOriginal: vi.fn(),
             complete: vi.fn(),
         };
+
         mockParseOnboardingWardExcel.mockResolvedValue({
             hospitalName: '파일에서 읽은 병원',
             nurse_candidates: [{raw_name: '김민정', unmapped_assignments: {'1': '밤', '2': '쉼'}}],
         });
+
         const {result} = renderHook(() => useOnboardingWardWizard({assisted}));
+
         await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+
         const day = result.current.draft.shiftTypes.find((shift) => shift.shortName === '주');
+
         expect(day?.name).toBe('주간');
         expect(result.current.draft.nurses[0]?.possibleShiftTypeIds).toContain(day?.id);
+
         const file =
             format === 'excel'
                 ? await createScheduleTemplateFile([['김민정', '간호사 1팀', '밤', '쉼', '주']])
                 : new File(['test'], 'schedule.png', {type: 'image/png'});
+
         await uploadFile(result.current.applyUploadedFile, file, {targetYear: 2026, targetMonth: 10});
+
         const schedule = getScheduleInputDraft(result.current.draft);
+
         expect(schedule.shiftTypes.map((shift) => shift.importedCode ?? shift.shortName)).toEqual(expect.arrayContaining(['밤', '쉼']));
         expect(schedule.hospitalName).toBe('햇살병원');
     });
@@ -355,6 +365,7 @@ describe('useOnboardingWardWizard upload flow', () => {
         const {result} = renderHook(() => useOnboardingWardWizard());
 
         await waitFor(() => expect(result.current.draftRestoreStatus).toBe('ready'));
+
         const teamId = result.current.activeTeamId;
 
         act(() =>
@@ -369,6 +380,7 @@ describe('useOnboardingWardWizard upload flow', () => {
         });
 
         expect(mockPreviewOnboardingScheduleInput).not.toHaveBeenCalled();
+
         const payload = mockSaveOnboardingWardDraft.mock.lastCall?.[1]?.draftPayload.draft;
 
         expect(payload.nurses[0].initialShifts).toEqual([{date: '2026-11-01', shiftShortName: 'OFF'}]);
@@ -1370,8 +1382,11 @@ describe('useOnboardingWardWizard upload flow', () => {
         expect(mockParseOnboardingWardExcel).toHaveBeenCalledTimes(2);
     });
 
-    it('sends a readable JPEG with the selected month for photos larger than the API limit', async () => {
-        const file = new File([new Uint8Array(13 * 1024 * 1024)], 'large.png', {type: 'image/png'});
+    it.each([13, 68])('sends a readable JPEG with the selected month for a %i MiB photo', async (size) => {
+        const file = new File([new Uint8Array(1)], 'large.png', {type: 'image/png'});
+
+        Object.defineProperty(file, 'size', {value: size * 1024 * 1024});
+
         const jpeg = new Blob(['compressed'], {type: 'image/jpeg'});
         const close = vi.fn();
         const bitmap = {width: 4000, height: 3000, close};
@@ -1398,6 +1413,8 @@ describe('useOnboardingWardWizard upload flow', () => {
 
             const [upload, period] = mockParseOnboardingWardExcel.mock.calls[0];
 
+            const archiveCalls = vi.mocked(FileAPI.archiveOnboardingRoster).mock.calls;
+            expect(archiveCalls[archiveCalls.length - 1]?.[0]).toBe(size > 50 ? upload : file);
             expect(upload).toMatchObject({name: 'large.jpg', type: 'image/jpeg', size: jpeg.size});
             expect(period).toEqual(options);
             expect(result.current.uploadStatus).toBe('success');

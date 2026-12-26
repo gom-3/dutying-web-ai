@@ -239,10 +239,29 @@ export function isAdjustmentModelFailure(response: TAutofillResponse | null | un
 }
 
 export function isRetryableAdjustmentOperation(operation: TConversationOperation): boolean {
+    if (operation.operationType !== 'ADJUST') return false;
+
+    if (operation.executionStatus === 'FAILED')
+        return Boolean(operation.rateLimitedAdjustmentRetry) || isAdjustmentModelFailure(operation.result);
+
+    const result = operation.result;
+    const outcome = result ? authoringOutcome(result) : null;
+
     return (
-        operation.operationType === 'ADJUST' &&
-        operation.executionStatus === 'FAILED' &&
-        (Boolean(operation.rateLimitedAdjustmentRetry) || isAdjustmentModelFailure(operation.result))
+        operation.executionStatus === 'SUCCEEDED' &&
+        operation.applyStatus === 'NOT_APPLIED_NO_CHANGE' &&
+        !operation.resultVersionId &&
+        result?.operationType === 'ADJUST' &&
+        result.draftRevision === operation.baseRevision &&
+        result.applicable === false &&
+        !result.confirmedConstraintException &&
+        !result.candidate &&
+        !result.conflictReview &&
+        !result.changedCells?.length &&
+        result.engineResult?.status === 'TIME_LIMIT' &&
+        outcome?.solveState === 'UNKNOWN' &&
+        outcome.requestState === 'NO_IMPROVEMENT' &&
+        outcome.draftState === 'NONE'
     );
 }
 

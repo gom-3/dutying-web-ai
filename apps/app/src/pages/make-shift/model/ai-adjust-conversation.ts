@@ -90,6 +90,26 @@ export function isPlainAutofillCommand(text: string): boolean {
     );
 }
 
+/** A standalone retry has no scheduling condition of its own. */
+export function isBareAdjustmentRetry(text: string): boolean {
+    const message = text
+        .normalize('NFKC')
+        .trim()
+        .replace(/[.!?。！？]+$/u, '')
+        .trim();
+
+    return (
+        /^(?:한\s*번\s*더|다시|재시도(?:를)?)\s*(?:해\s*(?:줘(?:요)?|주세요|주십시오|줄래요))?$/u.test(message) ||
+        /^(?:please\s+)?(?:retry|try again|try it again|do it again|run it again|run again|retry it)(?:,?\s+please)?$/iu.test(message) ||
+        /^(?:(?:もう\s*一度|もう\s*1度|再度|もう一回)\s*(?:(?:やって|試して)(?:\s*(?:ください|下さい))?|お願い(?:します)?|実行してください)?|再試行(?:してください|をお願いします)?)$/u.test(
+            message,
+        ) ||
+        /^(?:请|請)?(?:再试一次|再試一次|重试|重試|再做一次)$/u.test(message) ||
+        /^(?:vui lòng\s+)?(?:thử lại|làm lại)(?:\s+đi)?$/iu.test(message) ||
+        /^(?:กรุณา)?(?:ลองอีกครั้ง|ลองใหม่|ทำอีกครั้ง)(?:ค่ะ|ครับ)?$/u.test(message)
+    );
+}
+
 /** Only commands addressed to the conversation itself, never a compound scheduling request. */
 export function rosterConversationInquiry(text: string): 'support' | 'explanation' | undefined {
     const message = text

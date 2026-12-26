@@ -237,6 +237,21 @@ describe('refreshed semantic plan presentation', () => {
     });
 });
 
+const negotiationConditions: NonNullable<TConversationTurn['semanticPlan']>['conditions'] = [
+    {
+        intentId: 'day-one-assignment',
+        action: 'ASSIGN',
+        nurseIds: [1],
+        dates: ['2026-06-01'],
+        shiftCodes: ['D'],
+        quantifier: 'EACH',
+        modality: 'HARD',
+        operator: null,
+        count: null,
+        sourceSpan: {quote: '1일 D로 바꿔줘'},
+    },
+];
+
 it('requires a confirmed immutable semantic plan bound to the current source', () => {
     const proposal = {
         ...turn,
@@ -247,7 +262,7 @@ it('requires a confirmed immutable semantic plan bound to the current source', (
             sourceVersionId: 'result:1',
             state: 'PREVIEW_READY',
             summary: '조건 확인',
-            conditions: [],
+            conditions: negotiationConditions,
             reasonCodes: [],
             confirmationAllowed: true,
         },
@@ -278,10 +293,28 @@ const negotiatedConfirmed = (): TConversationTurn => ({
         sourceVersionId: 'result:1',
         state: 'CONFIRMED',
         summary: '1일 D',
-        conditions: [],
+        conditions: negotiationConditions,
         reasonCodes: [],
         confirmationAllowed: true,
     },
+});
+
+it('rejects an empty plan even when marked confirmed and auto-executable', () => {
+    const confirmed = negotiatedConfirmed();
+
+    confirmed.semanticPlan!.conditions = [];
+    expect(isSemanticExecutionCurrent(detail, confirmed, false)).toBe(false);
+});
+
+it('accepts an unexpired restored plan after the preview execution window passes', () => {
+    const confirmed = negotiatedConfirmed();
+
+    confirmed.semanticPlan!.retrySourceOperationId = 'failed-adjustment';
+    confirmed.semanticPlan!.deadlineAt = '2000-01-01T00:00:00Z';
+    expect(isSemanticExecutionCurrent(detail, confirmed, false)).toBe(true);
+
+    confirmed.semanticPlan!.planExpiresAt = '2000-01-01T00:00:00Z';
+    expect(isSemanticExecutionCurrent(detail, confirmed, false)).toBe(false);
 });
 
 it.each(['planExpiresAt', 'deadlineAt'] as const)(
