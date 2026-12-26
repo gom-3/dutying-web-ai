@@ -8,7 +8,7 @@ Entries are generated from pending `.changeset/*.md` files when `pnpm run change
 
 ## 1.3.75 - 2026-12-24
 
-- `@dutying/app` (patch): 조절과 자동완성에서 확정표 선호를 공유하고 고정 해제 답변을 최신 질문에 연결합니다. 취소한 검증 결과를 무시하고 용량이 큰 사진은 압축해 업로드합니다.
+- `@dutying/app` (patch): 조절과 자동완성에서 사용 가능한 확정표를 자동으로 참고하고 고정 해제 답변을 최신 질문에 연결합니다. 취소한 검증 결과를 무시하고 용량이 큰 사진은 압축해 업로드합니다.
 
 ## 1.3.74 - 2026-12-16
 

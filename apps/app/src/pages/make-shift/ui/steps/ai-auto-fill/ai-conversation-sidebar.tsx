@@ -320,11 +320,6 @@ export default function AiConversationSidebar({
     const [dismissedFailureId, setDismissedFailureId] = useState<string | null>(null);
     const chatOwner = useAuthStore((state) => scheduleChatOwner(state.accountId, state.accessToken));
     const chatKey = scheduleChatKey(chatOwner, wardId, teamId, year, month);
-    const preferenceScope = `${chatOwner}:${wardId}:${teamId}:${year}:${month}`;
-    const previousSnapshotId = shift.previousConfirmedSnapshotId;
-    const [rosterChoice, setRosterChoice] = useState<{scope: string; mode: 'auto' | 'skip' | number} | null>(null);
-    const rosterMode = rosterChoice?.scope === preferenceScope ? rosterChoice.mode : 'auto';
-    const designatedSnapshotId = typeof rosterMode === 'number' && rosterMode === previousSnapshotId ? rosterMode : null;
     const transcriptKey = chatKey ? `${chatKey}:server-transcript` : null;
     const {
         text,
@@ -999,14 +994,7 @@ export default function AiConversationSidebar({
 
                 if (saved) throw new AiConversationInputError('pendingExecution');
 
-                const restoredPlan = current.turns.some(
-                    (turn) => turn.interpretationId === interpretationId && turn.semanticPlan?.retrySourceOperationId,
-                );
                 const request: TConversationExecute = {
-                    ...(rosterMode === 'skip' ? {ignoreTeamPreferences: true} : {}),
-                    ...(intentFirstEnabled && designatedSnapshotId !== null && !conflict && !retryAdjustment && !restoredPlan
-                        ? {referenceSnapshotId: designatedSnapshotId}
-                        : {}),
                     clientContext: {
                         surfaceVersion: 'conversation-minimal-v1',
                         entryChoice: operationType === 'GENERATE' ? 'regenerate' : 'modify',
@@ -2519,8 +2507,6 @@ export default function AiConversationSidebar({
     const pendingQuestion = conversationState?.pendingQuestion?.question.trim();
     const pendingConditionId = conversationState?.pendingQuestion?.conditionId;
     const clarificationId = useId();
-    const rosterPreferenceDescriptionId = useId();
-    const rosterPreferenceLabelId = useId();
     const clarificationTurn = activeTurns.find(
         (turn) =>
             turn.actor === 'ASSISTANT' &&
@@ -3891,42 +3877,6 @@ export default function AiConversationSidebar({
                                 <AiClarificationText text={question} id={clarificationId} />
                             </AssistantMessage>
                         )}
-                        {preparation && autofillFlow?.kind !== 'adjustment' && intentFirstEnabled && (
-                            <div className="grid gap-1 text-sm">
-                                <label htmlFor={rosterPreferenceLabelId}>{t('aiConversationSidebar.rosterReference')}</label>
-                                <select
-                                    id={rosterPreferenceLabelId}
-                                    className="min-h-11 rounded-lg border px-2"
-                                    value={rosterMode === 'skip' ? 'skip' : designatedSnapshotId !== null ? 'previous' : 'auto'}
-                                    disabled={executionBusy}
-                                    aria-describedby={previousSnapshotId != null ? rosterPreferenceDescriptionId : undefined}
-                                    onChange={(event) => {
-                                        const value = event.target.value;
-
-                                        setRosterChoice({
-                                            scope: preferenceScope,
-                                            mode:
-                                                value === 'previous' && previousSnapshotId
-                                                    ? previousSnapshotId
-                                                    : value === 'skip'
-                                                      ? 'skip'
-                                                      : 'auto',
-                                        });
-                                    }}
-                                >
-                                    <option value="auto">{t('aiConversationSidebar.autoRosterReference')}</option>
-                                    {previousSnapshotId != null && (
-                                        <option value="previous">{t('aiConversationSidebar.previousRosterReference')}</option>
-                                    )}
-                                    <option value="skip">{t('aiConversationSidebar.skipTeamPreference')}</option>
-                                </select>
-                                {previousSnapshotId != null && (
-                                    <span id={rosterPreferenceDescriptionId} className="text-xs text-[#596579]">
-                                        {t('aiConversationSidebar.previousRosterPreferenceDetails')}
-                                    </span>
-                                )}
-                            </div>
-                        )}
                         {preparation && <div aria-live="polite">{preparation}</div>}
                         {(showEntryQuestion || showScheduleChoice || showInitialGeneration) && (
                             <div className="flex min-w-0 flex-col gap-3">
@@ -4193,26 +4143,6 @@ export default function AiConversationSidebar({
                                         textarea.current?.focus();
                                     }}
                                 />
-                            )}
-                            {intentFirstEnabled && (detail?.teamPreference || previousSnapshotId != null) && (
-                                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        checked={rosterMode !== 'skip'}
-                                        disabled={busy || running}
-                                        onChange={(event) =>
-                                            setRosterChoice({scope: preferenceScope, mode: event.target.checked ? 'auto' : 'skip'})
-                                        }
-                                    />
-                                    {designatedSnapshotId !== null
-                                        ? t('aiConversationSidebar.previousRosterReference')
-                                        : previousSnapshotId != null
-                                          ? t('aiConversationSidebar.autoRosterReference')
-                                          : detail?.teamPreference && t('aiConversationSidebar.useTeamPreference', {
-                                                year: detail.teamPreference.year,
-                                                month: detail.teamPreference.month,
-                                            })}
-                                </label>
                             )}
                             <div className="ai-adjust-composer ai-conversation-composer flex items-end gap-[8px] rounded-xl border-[1.5px] border-[#DCE2EB] bg-[#F2F4F6] px-[12px] py-[8px] focus-within:border-main-1 focus-within:bg-[#F0EBFF]">
                                 <div className="min-w-0 flex-1 self-center">

@@ -1062,43 +1062,33 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.execute.mock.calls[0]![1]).not.toHaveProperty('conflictReviewToken');
     });
 
-    it('shares the roster opt-out between adjustment and generation without saved knobs', async () => {
+    it('does not show roster reference controls in the adjustment composer', async () => {
         useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
         const shift = {...sidebarElement().props.shift, previousConfirmedSnapshotId: 321} as TShift;
-        const sidebar = renderSidebar({shift});
-        const toggle = await screen.findByRole('checkbox', {name: i18n.t('aiConversationSidebar.autoRosterReference')});
+        renderSidebar({shift});
 
-        expect(toggle).toBeChecked();
-        await userEvent.click(toggle);
-        expect(toggle).not.toBeChecked();
-        sidebar.rerender(sidebarElement({shift, preparation: <span>준비</span>}));
-        expect(await screen.findByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')})).toHaveValue('skip');
+        await screen.findByRole('textbox');
+        expect(screen.queryByRole('checkbox', {name: i18n.t('aiConversationSidebar.autoRosterReference')})).not.toBeInTheDocument();
     });
 
-    it.each(['auto', 'previous', 'skip'])('sends only the selected reference mode on generation (%s)', async (mode) => {
+    it.each([321, undefined])('uses the server roster reference without showing a picker (%s)', async (previousConfirmedSnapshotId) => {
         useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
         current.operations = [];
 
-        const shift = {...sidebarElement().props.shift, previousConfirmedSnapshotId: 321} as TShift;
+        const shift = {...sidebarElement().props.shift, previousConfirmedSnapshotId} as TShift;
         const sidebar = renderSidebar({shift, preparation: <span>준비</span>});
-        const picker = await screen.findByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')});
 
-        expect(picker).toHaveValue('auto');
-        expect(screen.getByText(i18n.t('aiConversationSidebar.previousRosterPreferenceDetails'))).toHaveAttribute(
-            'id',
-            picker.getAttribute('aria-describedby'),
-        );
-        await waitFor(() => expect(picker).toBeEnabled());
-        fireEvent.change(screen.getByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')}), {target: {value: mode}});
-        expect(screen.getByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')})).toHaveValue(mode);
+        await waitFor(() => expect(screen.getByText('준비')).toBeInTheDocument());
+        expect(screen.queryByRole('combobox', {name: i18n.t('aiConversationSidebar.rosterReference')})).not.toBeInTheDocument();
+
         mocks.sync.mockImplementation(async () => current);
         sidebar.rerender(sidebarElement({shift, generationRequest: 1}));
         await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
 
         const request = mocks.execute.mock.calls[0]![1];
 
-        expect(request.referenceSnapshotId).toBe(mode === 'previous' ? 321 : undefined);
-        expect(request.ignoreTeamPreferences).toBe(mode === 'skip' ? true : undefined);
+        expect(request).not.toHaveProperty('referenceSnapshotId');
+        expect(request).not.toHaveProperty('ignoreTeamPreferences');
     });
 
     it('answers a question about the last failed execution without sending another schedule request', async () => {
