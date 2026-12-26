@@ -3928,6 +3928,40 @@ describe('persistent schedule sidebar', () => {
         },
     );
 
+    it('restores the saved request when a timed-out adjustment completed without changes', async () => {
+        useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
+        const {confirmed, executed} = executedSemanticRequest('SUCCEEDED');
+        Object.assign(confirmed.semanticPlan!, {
+            authoringContractVersion: 'intent-first-v1',
+            interactionId: 'initial-interaction',
+            planExpiresAt: new Date(Date.now() + 60000).toISOString(),
+        });
+        executed.applyStatus = 'NOT_APPLIED_NO_CHANGE';
+        executed.result = {
+            ...successfulResult,
+            operationType: 'ADJUST',
+            draftRevision: executed.baseRevision,
+            applicable: false,
+            changedCells: [],
+            engineResult: {status: 'TIME_LIMIT'},
+            authoringOutcome: intentOutcome({
+                solveState: 'UNKNOWN',
+                requestState: 'NO_IMPROVEMENT',
+                draftState: 'NONE',
+                reasonCodes: ['MODEL_TIMEOUT', 'PYTHON_CONTRACT_UNVERIFIED'],
+            }),
+        };
+        mocks.interpret.mockResolvedValueOnce({interpretationId: 'review:timeout'});
+        renderSidebar();
+
+        await userEvent.click(await screen.findByRole('button', {name: '다시 계산하기'}));
+
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({text: '다시 해 주세요', reviewBeforeExecution: true});
+        expect(mocks.execute).not.toHaveBeenCalled();
+        expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
+    });
+
     it.each([false, true])('asks Spring to restore a bare Japanese retry with explicit review (versioned: %s)', async (versioned) => {
         await i18n.changeLanguage('ja');
         useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
