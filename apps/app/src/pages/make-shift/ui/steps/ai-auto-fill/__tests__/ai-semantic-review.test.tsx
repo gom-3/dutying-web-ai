@@ -61,6 +61,47 @@ function renderReview(overrides: Partial<ComponentProps<typeof AiSemanticReview>
     return props;
 }
 
+describe('adjustment review content', () => {
+    const goal = (kind: 'DIRECTIONAL' | 'REVIEW', quote: string) => ({
+        clauseId: kind,
+        kind,
+        sourceSpan: {start: 0, end: quote.length, quote},
+        scope: {nurseIds: [1], dateRanges: [], shiftIds: [2]},
+        intentIds: [],
+        ...(kind === 'REVIEW' ? {qualitativeText: quote} : {metricKey: 'SHIFT_COUNT', direction: 'DECREASE' as const}),
+    });
+
+    it.each([{requestClauses: []}, {requestClauses: [goal('REVIEW', 'もう一度やってください')]}])(
+        'cannot confirm a plan without scheduling content (%j)',
+        ({requestClauses}) => {
+            renderReview({plan: {...conflictPlan, state: 'PREVIEW_READY', confirmationAllowed: true, conditions: [], requestClauses}});
+
+            expect(screen.getByText('요청을 조금 더 확인할게요')).toBeVisible();
+            expect(screen.queryByRole('button', {name: '이대로 수정하기'})).not.toBeInTheDocument();
+            expect(screen.queryByText('もう一度やってください')).not.toBeInTheDocument();
+        },
+    );
+
+    it('shows directional and qualitative goals for explicit review even without exact conditions', async () => {
+        const directional = '田中さんの夜勤を減らしてください';
+        const qualitative = '遅番の組み合わせを見直してください';
+        const props = renderReview({
+            plan: {
+                ...conflictPlan,
+                state: 'PREVIEW_READY',
+                confirmationAllowed: true,
+                conditions: [],
+                requestClauses: [goal('DIRECTIONAL', directional), goal('REVIEW', qualitative)],
+            },
+        });
+
+        expect(screen.getByText(directional)).toBeVisible();
+        expect(screen.getByText(qualitative)).toBeVisible();
+        await userEvent.click(screen.getByRole('button', {name: '이대로 수정하기'}));
+        expect(props.onApply).toHaveBeenCalledOnce();
+    });
+});
+
 describe('fixed shift conflict recovery', () => {
     it('shows an empty-request removal as complete without clarification or execution controls', () => {
         renderReview({

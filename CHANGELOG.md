@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.75 - 2026-12-24
+
+- `@dutying/app` (patch): 조절과 자동완성에서 사용 가능한 확정표를 자동으로 참고하고 고정 해제 답변을 최신 질문에 연결합니다. 취소한 검증 결과를 무시하고 용량이 큰 사진은 압축해 업로드합니다.
+
 ## 1.3.74 - 2026-12-16
 
 - `@dutying/app` (patch): 빈칸 채우기 범위와 확인 대화를 보존하고, 날짜별 후보 수와 고정 배정의 자격 충돌을 검토 화면에 표시합니다. 인원 예외를 승인한 기록은 근무표를 다시 열거나 최종 확인할 때 이어집니다.

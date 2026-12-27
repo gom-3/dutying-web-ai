@@ -8,6 +8,7 @@ import type {
     TSnapshotRowOrderDTO,
 } from '@dutying/api/ward';
 import client from '@/shared/api/client';
+import {hasSemanticReviewContent} from './conversation-presentation';
 import {observeConversationResult, observeScheduleRequest} from './schedule-telemetry';
 
 export type TConversation = {
@@ -68,6 +69,7 @@ export type TSemanticPlan = {
     }[];
     planId: string;
     refreshedFromPlanId?: string | null;
+    retrySourceOperationId?: string | null;
     planHash: string;
     sourceVersionId: string;
     state: string;
@@ -376,7 +378,9 @@ export function hasCurrentIntentFirstExecutionWindow(plan: TSemanticPlan, now = 
     return (
         plan.authoringContractVersion === 'intent-first-v1' &&
         Boolean(plan.interactionId) &&
-        (Boolean(plan.generationIntent) || (Boolean(plan.deadlineAt) && Date.parse(plan.deadlineAt!) > now)) &&
+        (Boolean(plan.generationIntent) ||
+            Boolean(plan.retrySourceOperationId) ||
+            (Boolean(plan.deadlineAt) && Date.parse(plan.deadlineAt!) > now)) &&
         Boolean(plan.planExpiresAt) &&
         Date.parse(plan.planExpiresAt!) > now
     );
@@ -387,6 +391,7 @@ export function isSemanticExecutionCurrent(detail: TConversationDetail, turn: TC
 
     if (
         !plan ||
+        !hasSemanticReviewContent(plan) ||
         !isConversationConfirmationCurrent(detail, turn, localDirty) ||
         plan.sourceVersionId !== detail.conversation.currentVersionId
     )

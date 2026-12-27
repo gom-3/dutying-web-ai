@@ -183,7 +183,7 @@ export function AiConversationResult({
             secondaryActions={secondaryActions}
         >
             {!historical &&
-                !result?.candidate &&
+                (!result?.candidate || authoring?.requestPriority?.approvalGap) &&
                 authoring?.requestPriority?.userSummary &&
                 authoring.requestPriority.userSummary !==
                     (visibleMessageKey ? t(`aiConversationSidebar.authoring.${visibleMessageKey}`) : '') && (
@@ -202,15 +202,6 @@ export function AiConversationResult({
             {showPartialCoverage && (
                 <p role="status" className="mt-3 text-[13px] leading-6">
                     {t('aiConversationSidebar.authoring.partialCoverage')}
-                </p>
-            )}
-            {result?.teamPreference && (
-                <p className="mt-3 text-sm">
-                    {t('aiConversationSidebar.teamPreferenceEvidence', {
-                        year: result.teamPreference.year,
-                        month: result.teamPreference.month,
-                        snapshot: result.teamPreference.snapshotId,
-                    })}
                 </p>
             )}
             {result && <AiRequestOutcome result={result} showChangedSummary={!compactResult && !historical} />}

@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import type {TDutyDoc} from '@/features/shift-editor';
 import {
     describeAdjustChanges,
+    isBareAdjustmentRetry,
     isEmptyOnlyFillCommand,
     isPlainAutofillCommand,
     mergeAdjustPatch,
@@ -79,6 +80,23 @@ describe('standalone autofill commands', () => {
         (text) => {
             expect(isPlainAutofillCommand(text)).toBe(false);
         },
+    );
+});
+
+describe('standalone adjustment retries', () => {
+    it.each([
+        'もう一度やってください。',
+        'もう１度お願いします',
+        '다시 해 주세요',
+        'Please try again',
+        '請再試一次',
+        'Vui lòng thử lại',
+        'กรุณาลองอีกครั้ง',
+    ])('recognizes %s', (text) => expect(isBareAdjustmentRetry(text)).toBe(true));
+
+    it.each(['もう一度やってください。夜勤は減らして', 'Please try again, and keep Monday off', '다시 자동완성 해줘'])(
+        'leaves %s as a scheduling request',
+        (text) => expect(isBareAdjustmentRetry(text)).toBe(false),
     );
 });
 

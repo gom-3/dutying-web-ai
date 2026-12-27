@@ -3,9 +3,11 @@ import {useState} from 'react';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {
     clarificationQuestion,
+    hasSemanticReviewContent,
     localizeConversationServerCopy,
     semanticFillPolicy,
     semanticRecovery,
+    semanticReviewGoals,
 } from '../../../model/conversation-presentation';
 import type {TSemanticPlan} from '../../../model/schedule-conversation-api';
 import {AiConditionPriority} from './ai-condition-priority';
@@ -134,8 +136,13 @@ export function AiSemanticReview({
     const [priorityError, setPriorityError] = useState(false);
     const overrides = priorityEdits.hash === plan.planHash ? priorityEdits.values : {};
     const priorityDirty = Object.keys(overrides).length > 0;
+    const hasReviewContent = hasSemanticReviewContent(plan);
     const canEditPriority =
-        current && plan.state === 'PREVIEW_READY' && Boolean(onChangeModalities) && Boolean(plan.modalityEditableIntentIds?.length);
+        current &&
+        plan.state === 'PREVIEW_READY' &&
+        hasReviewContent &&
+        Boolean(onChangeModalities) &&
+        Boolean(plan.modalityEditableIntentIds?.length);
     const savePriorities = async () => {
         if (!priorityDirty || savingPriority || disabled || stale) return;
 
@@ -165,7 +172,10 @@ export function AiSemanticReview({
             </section>
         );
 
-    const ready = plan.state === 'PREVIEW_READY' || plan.state === 'CONFIRMED';
+    const hasReadyState = plan.state === 'PREVIEW_READY' || plan.state === 'CONFIRMED';
+    const missingReviewContent = hasReadyState && !hasReviewContent;
+    const ready = hasReadyState && !missingReviewContent;
+    const goals = ready ? semanticReviewGoals(plan) : [];
     const reviewable = plan.conditions.every((condition) =>
         condition.action === 'CATALOG_RULE'
             ? Boolean(condition.displayText?.trim())
@@ -191,7 +201,7 @@ export function AiSemanticReview({
                 ].includes(code),
             ));
     const retry = failed && semanticRecovery(plan) === 'retry';
-    const needsClarification = plan.state === 'NEEDS_CLARIFICATION' && !failed;
+    const needsClarification = (plan.state === 'NEEDS_CLARIFICATION' && !failed) || missingReviewContent;
     const showGroups =
         !plan.selectionAudit &&
         !failed &&
@@ -216,7 +226,7 @@ export function AiSemanticReview({
               ? t('aiAutofillUi.semanticReview.reviewYourRequestAgain')
               : plan.state === 'UNSUPPORTED'
                 ? t('aiAutofillUi.semanticReview.someConditionsAreNotSupportedYet')
-                : plan.state === 'NEEDS_CLARIFICATION'
+                : needsClarification
                   ? t('aiAutofillUi.semanticReview.aLittleMoreDetailIsNeeded')
                   : t('aiAutofillUi.semanticReview.reviewYourRequest');
     const kind: TIconKind =
@@ -263,7 +273,7 @@ export function AiSemanticReview({
                       ? null
                       : localizeConversationServerCopy(plan.summary, t) ||
                         t('aiAutofillUi.semanticReview.addALittleMoreDetailAboutThePeopleOrConditions');
-    const question = clarificationQuestion(clarification?.text, needsClarification ? plan.summary : undefined);
+    const question = clarificationQuestion(clarification?.text, needsClarification && !missingReviewContent ? plan.summary : undefined);
     const unresolvedRequest = clarification?.unresolvedRequest;
     const listLabel =
         needsClarification && !showGroups
@@ -315,7 +325,7 @@ export function AiSemanticReview({
                     )}
                 </div>
             )}
-            {!failed && !showGroups && !!plan.conditions.length && (
+            {!failed && !showGroups && (!!plan.conditions.length || !!goals.length) && (
                 <div className="space-y-2">
                     <p className={canEditPriority ? 'sr-only' : 'text-xs leading-5 font-medium text-[#667085]'}>{listLabel}</p>
                     <ul aria-label={listLabel} className={canEditPriority ? 'space-y-4' : 'space-y-2'}>
@@ -360,6 +370,11 @@ export function AiSemanticReview({
                                 </AiSemanticCondition>
                             );
                         })}
+                        {goals.map((goal) => (
+                            <li key={goal.clauseId} className="rounded-xl bg-white p-3 text-[13px] leading-5 font-medium text-[#333D4B]">
+                                <span className="[overflow-wrap:anywhere] whitespace-pre-wrap">{goal.sourceSpan.quote.trim()}</span>
+                            </li>
+                        ))}
                     </ul>
                 </div>
             )}

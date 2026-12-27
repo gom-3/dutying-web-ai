@@ -918,7 +918,7 @@
     },
     "aiConversationSidebar": {
         "rosterReference": "自动排班使用的团队偏好",
-        "autoRosterReference": "参考近期已确认排班中重复出现的安排",
+        "autoRosterReference": "自动参考近期已确认排班（仅有上月排班也可）",
         "previousRosterReference": "指定上月已确认的排班为参考",
         "previousRosterPreferenceDetails": "选择上月已确认的排班表后，系统可将近三个月每个人在同一星期几反复出现的班次作为排班偏好。固定班次和必需条件仍会保留。",
         "skipTeamPreference": "不使用团队偏好",
