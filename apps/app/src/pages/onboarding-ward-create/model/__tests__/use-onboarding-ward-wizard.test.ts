@@ -1413,7 +1413,8 @@ describe('useOnboardingWardWizard upload flow', () => {
 
             const [upload, period] = mockParseOnboardingWardExcel.mock.calls[0];
 
-            expect(vi.mocked(FileAPI.archiveOnboardingRoster).mock.calls.at(-1)?.[0]).toBe(size > 50 ? upload : file);
+            const archiveCalls = vi.mocked(FileAPI.archiveOnboardingRoster).mock.calls;
+            expect(archiveCalls[archiveCalls.length - 1]?.[0]).toBe(size > 50 ? upload : file);
             expect(upload).toMatchObject({name: 'large.jpg', type: 'image/jpeg', size: jpeg.size});
             expect(period).toEqual(options);
             expect(result.current.uploadStatus).toBe('success');
