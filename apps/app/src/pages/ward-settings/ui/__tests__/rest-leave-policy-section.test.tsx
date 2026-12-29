@@ -6,9 +6,15 @@ import {loadMonthlyRestRequirement} from '@/pages/make-shift/model/monthly-rest-
 import {DEFAULT_REST_LEAVE_POLICY, restLeavePolicyQueryKey, type TRestLeavePolicyResponse} from '../../model/rest-leave-policy';
 import {RestLeavePolicySection} from '../rest-leave-policy-section';
 
-const {get, put, success, errorToast} = vi.hoisted(() => ({get: vi.fn(), put: vi.fn(), success: vi.fn(), errorToast: vi.fn()}));
+const {get, put, post, success, errorToast} = vi.hoisted(() => ({
+    get: vi.fn(),
+    put: vi.fn(),
+    post: vi.fn(),
+    success: vi.fn(),
+    errorToast: vi.fn(),
+}));
 
-vi.mock('@/shared/api/client', () => ({default: {get, put}}));
+vi.mock('@/shared/api/client', () => ({default: {get, put, post}}));
 vi.mock('react-hot-toast', () => ({default: {success, error: errorToast}}));
 vi.mock('@/shared/hook/use-typed-translation', () => ({
     useTypedTranslation: () => ({
@@ -51,6 +57,8 @@ beforeEach(() => {
         version: 1,
     };
     get.mockImplementation(async () => ({data: {...shared}}));
+    // The deployed server may not know the preview endpoint yet.
+    post.mockRejectedValue({code: 404});
     put.mockImplementation(async (_url: string, body: TRestLeavePolicyResponse) => {
         shared = {...body, wardId: 1, persisted: true, version: body.version + 1};
 
@@ -131,6 +139,31 @@ describe('shared rest leave policy editor', () => {
 
             fireEvent.click(next);
         }
+    });
+
+    it('shows the server target for the saved policy and for unsaved edits', async () => {
+        const today = new Date();
+        const target = (targetDays: number) => [{year: today.getFullYear(), month: today.getMonth() + 1, targetDays, holidayDays: 3}];
+
+        shared = {...shared, holidayCountry: 'KR', holidayRegion: null, monthlyTargets: target(17)};
+        post.mockImplementation(async (_url: string, body: TRestLeavePolicyResponse) => ({
+            data: {...body, monthlyTargets: target(20 + body.weeklyOffDays)},
+        }));
+        mount();
+
+        const preview = await screen.findByRole('status', {name: key('previewLabel')});
+
+        await waitFor(() => expect(preview).toHaveTextContent('17'));
+        expect(post).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', {name: `${key('target.weekly.stepperLabel')} +1`}));
+        await waitFor(() => expect(preview).toHaveTextContent('23'));
+        expect(post).toHaveBeenCalledWith(
+            '/wards/1/rest-leave-policy/preview',
+            expect.objectContaining({weeklyOffDays: 3, monthlyTargets: undefined}),
+            expect.anything(),
+        );
+        fireEvent.click(screen.getByRole('button', {name: key('save')}));
+        await waitFor(() => expect(put.mock.calls[0]?.[1]).toMatchObject({weeklyOffDays: 3, monthlyTargets: undefined}));
     });
 
     it('defaults a missing holiday country from the display language', async () => {

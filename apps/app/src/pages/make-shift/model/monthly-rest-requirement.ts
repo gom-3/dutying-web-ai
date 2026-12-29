@@ -1,7 +1,7 @@
 import type {TMonthlyRestRequirement} from '@dutying/api/ward';
 import type {TShift} from '@/entities';
 import {
-    calculateRestTargetForPolicy,
+    getMonthlyRestTarget,
     normalizeRestLeavePolicy,
     resolveCountedRestShiftTypeIds,
     type TRestLeavePolicy,
@@ -19,7 +19,7 @@ export function monthlyRestRequirement(
 ): TMonthlyRestRequirement | undefined {
     if (!policy.enabled) return undefined;
 
-    const target = calculateRestTargetForPolicy(policy, year, month) + adjustmentDays;
+    const target = getMonthlyRestTarget(policy, year, month).targetDays + adjustmentDays;
 
     return {
         minimumDaysByShiftNurseId: Object.fromEntries(

@@ -9,18 +9,15 @@ import {Switch} from '@/shared/ui/primitives/switch';
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/shared/ui/primitives/tooltip';
 import {HOLIDAY_COUNTRIES, getHolidayRegions, getHolidayCountryName, type THolidayCountry} from '../model/holiday-location';
 import {
-    calculateBaseRestTarget,
-    calculateRestTargetFromDays,
-    countPublicHolidaysForRestTarget,
-    DEFAULT_REST_LEAVE_POLICY,
-    getPublicHolidayDaysForPolicy,
     loadLegacyRestLeavePolicy,
     normalizeRestLeavePolicy,
+    getMonthlyRestTarget,
     getRestShiftTypes,
     resolveCountedRestShiftTypeIds,
     type TRestLeavePolicy,
     type TRestTargetMode,
     useRestLeavePolicy,
+    useRestLeavePolicyPreview,
 } from '../model/rest-leave-policy';
 import {type TWardSettingsShiftType} from '../model/ward-settings-hook';
 
@@ -256,22 +253,19 @@ export function RestLeavePolicySection({wardId, shiftTypes, onDirtyChange}: TRes
             return {year: date.getFullYear(), month: date.getMonth() + 1};
         });
     };
-    const publicHolidayDays = useMemo(() => getPublicHolidayDaysForPolicy(year, month, draft), [draft, month, year]);
     const holidayRegions = draft.holidayCountry ? getHolidayRegions(draft.holidayCountry) : {};
     const locationMissing =
         draft.enabled && draft.includeHolidays && (!draft.holidayCountry || (draft.holidayCountry === 'GB' && !draft.holidayRegion));
-    const baseTarget = calculateBaseRestTarget(draft, year, month);
-    const previewTarget = calculateRestTargetFromDays(draft, year, month, publicHolidayDays);
-    const holidayCount = countPublicHolidaysForRestTarget(
-        year,
-        month,
-        publicHolidayDays,
-        draft.targetMode === 'weekly' ? draft.weeklyOffDays : DEFAULT_REST_LEAVE_POLICY.weeklyOffDays,
-    );
     const restShiftTypes = useMemo(() => getRestShiftTypes(shiftTypes), [shiftTypes]);
     const countedRestShiftTypeIds = useMemo(() => resolveCountedRestShiftTypeIds(draft, shiftTypes), [draft, shiftTypes]);
     const countedRestShiftTypeIdSet = useMemo(() => new Set(countedRestShiftTypeIds), [countedRestShiftTypeIds]);
     const hasChanges = JSON.stringify(draft) !== JSON.stringify(draftBase);
+    const previewedTargets = useRestLeavePolicyPreview(wardId, draft, hasChanges && draft.enabled && !locationMissing);
+    const {targetDays: previewTarget, holidayDays: holidayCount} = getMonthlyRestTarget(
+        hasChanges ? {...draft, monthlyTargets: previewedTargets} : draft,
+        year,
+        month,
+    );
 
     dirtyRef.current = hasChanges;
 
@@ -279,11 +273,11 @@ export function RestLeavePolicySection({wardId, shiftTypes, onDirtyChange}: TRes
         draft.targetMode === 'weekly'
             ? t('page.makeShift.workers.restPolicy.weeklyTarget', {
                   days: draft.weeklyOffDays,
-                  count: baseTarget,
+                  count: previewTarget - holidayCount,
               })
             : t('page.makeShift.workers.restPolicy.fixedTarget', {count: draft.fixedMonthlyOffDays});
     const holidaySummary =
-        draft.includeHolidays && holidayCount > 0
+        holidayCount > 0
             ? `${t('page.wardSettings.restLeavePolicy.holiday.include.title')} +${holidayCount}${t(
                   'page.makeShift.workers.restPolicy.dayUnit',
               )}`

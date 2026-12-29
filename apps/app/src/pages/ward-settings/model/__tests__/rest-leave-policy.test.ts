@@ -3,14 +3,9 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {TWardShiftType} from '@/entities';
 import i18n from '@/i18n';
 import {
-    calculateBaseRestTarget,
-    calculateRestTargetFromDays,
-    calculateRestTargetForPolicy,
-    calculateRestTarget,
-    countPublicHolidaysForRestTarget,
-    countWeeklyRestDaysInMonth,
     DEFAULT_REST_LEAVE_POLICY,
     getDefaultCountedRestShiftTypeIds,
+    getMonthlyRestTarget,
     getPublicHolidayDaysForPolicy,
     normalizeRestLeavePolicy,
     resolveCountedRestShiftTypeIds,
@@ -78,69 +73,38 @@ describe('rest leave policy', () => {
         const getHolidays = vi.spyOn(Holidays.prototype, 'getHolidays');
 
         try {
-            expect(calculateRestTargetForPolicy({...DEFAULT_REST_LEAVE_POLICY, enabled: false}, 2040, 1)).toBe(0);
-            expect(calculateRestTargetForPolicy({...DEFAULT_REST_LEAVE_POLICY, includeHolidays: false}, 2040, 1)).toBe(
-                countWeeklyRestDaysInMonth(2040, 1, 2),
-            );
+            expect(getMonthlyRestTarget({...DEFAULT_REST_LEAVE_POLICY, enabled: false}, 2040, 1).targetDays).toBe(0);
+            expect(getMonthlyRestTarget({...DEFAULT_REST_LEAVE_POLICY, includeHolidays: false}, 2040, 1).targetDays).toBe(9);
             expect(getHolidays).not.toHaveBeenCalled();
         } finally {
             getHolidays.mockRestore();
         }
     });
 
-    it('주 단위 기준을 실제 달력에 적용해 월 목표 휴무일을 계산한다', () => {
-        const policy = {...DEFAULT_REST_LEAVE_POLICY, targetMode: 'weekly' as const, weeklyOffDays: 2};
+    it('서버가 보낸 목표를 계산하지 않고 그대로 쓴다', () => {
+        const getHolidays = vi.spyOn(Holidays.prototype, 'getHolidays');
 
-        expect(countWeeklyRestDaysInMonth(2026, 6, 2)).toBe(8);
-        expect(calculateBaseRestTarget(policy, 2026, 6)).toBe(8);
-        expect(calculateRestTarget(policy, 2026, 6, 1)).toBe(9);
+        try {
+            const sent = {year: 2041, month: 2, targetDays: 17, holidayDays: 3};
+            const policy = normalizeRestLeavePolicy({holidayCountry: 'KR', monthlyTargets: [sent]});
+
+            expect(getMonthlyRestTarget(policy, 2041, 2)).toEqual(sent);
+            expect(getMonthlyRestTarget({...policy, enabled: false}, 2041, 2).targetDays).toBe(0);
+            expect(getHolidays).not.toHaveBeenCalled();
+        } finally {
+            getHolidays.mockRestore();
+        }
     });
 
-    it('같은 5주 상당의 달이어도 실제 주말 개수를 따로 센다', () => {
-        expect(countWeeklyRestDaysInMonth(2026, 6, 2)).toBe(8);
-        expect(countWeeklyRestDaysInMonth(2026, 8, 2)).toBe(10);
-    });
-
-    it('주간 휴무일 수가 다르면 일요일부터 거꾸로 실제 날짜를 센다', () => {
-        expect(countWeeklyRestDaysInMonth(2026, 8, 1)).toBe(5);
-        expect(countWeeklyRestDaysInMonth(2026, 8, 3)).toBe(14);
-    });
-
-    it('월 고정 기준은 공휴일 포함 여부와 분리해 계산한다', () => {
-        const policy = {...DEFAULT_REST_LEAVE_POLICY, targetMode: 'fixed' as const, fixedMonthlyOffDays: 6};
-
-        expect(calculateBaseRestTarget(policy, 2026, 6)).toBe(6);
-        expect(calculateRestTarget(policy, 2026, 6, 2)).toBe(8);
-        expect(calculateRestTarget({...policy, includeHolidays: false}, 2026, 6, 2)).toBe(6);
-    });
-
-    it('목표 휴무일에 평일 공휴일만 추가한다', () => {
-        const days = [
-            {day: 15, dayType: 'holiday' as const},
-            {day: 17, dayType: 'holiday' as const},
-        ];
-        const policy = {...DEFAULT_REST_LEAVE_POLICY, targetMode: 'weekly' as const, weeklyOffDays: 2};
-
-        expect(countPublicHolidaysForRestTarget(2026, 8, days)).toBe(1);
-        expect(calculateRestTargetFromDays(policy, 2026, 8, days)).toBe(11);
-    });
-
-    it('이미 주간 휴무일에 포함된 공휴일은 중복해서 더하지 않는다', () => {
-        const days = [
-            {day: 14, dayType: 'holiday' as const},
-            {day: 20, dayType: 'holiday' as const},
-        ];
-        const policy = {...DEFAULT_REST_LEAVE_POLICY, targetMode: 'weekly' as const, weeklyOffDays: 3};
-
-        expect(countPublicHolidaysForRestTarget(2026, 8, days, policy.weeklyOffDays)).toBe(1);
-        expect(calculateRestTargetFromDays(policy, 2026, 8, days)).toBe(15);
-    });
-
-    it('휴무일 계산을 끄면 기준일을 계산하지 않는다', () => {
-        const policy = {...DEFAULT_REST_LEAVE_POLICY, enabled: false};
-
-        expect(calculateBaseRestTarget(policy, 2026, 6)).toBe(0);
-        expect(calculateRestTarget(policy, 2026, 6, 2)).toBe(0);
+    it.each([
+        ['주 2일', 2026, 6, {weeklyOffDays: 2, includeHolidays: false}, 8, 0],
+        ['같은 5주 상당이어도 실제 주말 수', 2026, 8, {weeklyOffDays: 2, includeHolidays: false}, 10, 0],
+        ['주 1일은 일요일', 2026, 8, {weeklyOffDays: 1, includeHolidays: false}, 5, 0],
+        ['주 3일은 금~일요일', 2026, 8, {weeklyOffDays: 3, includeHolidays: false}, 14, 0],
+        ['평일 공휴일만 더함', 2026, 8, {weeklyOffDays: 2, holidayCountry: 'KR'}, 11, 1],
+        ['월 고정', 2026, 9, {targetMode: 'fixed', fixedMonthlyOffDays: 6, holidayCountry: 'KR'}, 8, 2],
+    ] as const)('서버 값이 없으면 웹이 센다: %s', (_name, year, month, patch, targetDays, holidayDays) => {
+        expect(getMonthlyRestTarget({...DEFAULT_REST_LEAVE_POLICY, ...patch}, year, month)).toEqual({targetDays, holidayDays});
     });
 
     it('기본값은 휴무 계열 근무유형을 모두 휴무일로 계산한다', () => {
@@ -172,16 +136,13 @@ describe('rest leave policy', () => {
     it('국가별 공휴일 중 실제 주말과 겹치지 않는 날만 목표 휴무일에 더한다', () => {
         const policy = {...DEFAULT_REST_LEAVE_POLICY, targetMode: 'weekly' as const, weeklyOffDays: 2};
 
-        expect(
-            countPublicHolidaysForRestTarget(2026, 9, getPublicHolidayDaysForPolicy(2026, 9, {holidayCountry: 'KR', holidayRegion: null})),
-        ).toBe(2);
-        expect(calculateRestTargetForPolicy({...policy, holidayCountry: 'KR'}, 2026, 9)).toBe(10);
-        expect(calculateRestTargetForPolicy({...policy, holidayCountry: 'JP'}, 2026, 9)).toBe(11);
-        expect(calculateRestTargetForPolicy({...policy, holidayCountry: 'US'}, 2026, 9)).toBe(9);
-        expect(calculateRestTargetForPolicy({...policy, holidayCountry: 'CN'}, 2026, 9)).toBe(9);
-        expect(calculateRestTargetForPolicy({...policy, holidayCountry: 'TH'}, 2026, 9)).toBe(8);
-        expect(calculateRestTargetForPolicy({...policy, holidayCountry: 'VN'}, 2026, 9)).toBe(9);
-        expect(calculateRestTargetForPolicy({...policy, includeHolidays: false}, 2026, 9)).toBe(8);
+        expect(getMonthlyRestTarget({...policy, holidayCountry: 'KR'}, 2026, 9).targetDays).toBe(10);
+        expect(getMonthlyRestTarget({...policy, holidayCountry: 'JP'}, 2026, 9).targetDays).toBe(11);
+        expect(getMonthlyRestTarget({...policy, holidayCountry: 'US'}, 2026, 9).targetDays).toBe(9);
+        expect(getMonthlyRestTarget({...policy, holidayCountry: 'CN'}, 2026, 9).targetDays).toBe(9);
+        expect(getMonthlyRestTarget({...policy, holidayCountry: 'TH'}, 2026, 9).targetDays).toBe(8);
+        expect(getMonthlyRestTarget({...policy, holidayCountry: 'VN'}, 2026, 9).targetDays).toBe(9);
+        expect(getMonthlyRestTarget({...policy, includeHolidays: false}, 2026, 9).targetDays).toBe(8);
     });
 
     it('알 수 없는 저장값은 단순 기본 정책으로 정규화한다', () => {
