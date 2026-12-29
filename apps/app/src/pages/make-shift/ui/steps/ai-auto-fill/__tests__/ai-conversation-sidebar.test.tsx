@@ -323,7 +323,7 @@ const sidebarElement = (overrides: Partial<ComponentProps<typeof AiConversationS
         }
         adjustEnabled
         generationRequest={0}
-        rebuildRequest={0}
+        onPrepareGeneration={vi.fn()}
         onApplied={vi.fn()}
         {...overrides}
     />
@@ -392,6 +392,7 @@ beforeEach(() => {
         workerMeta: {'1': {name: '김 간호사', nurseId: 1}},
         fixedCells: {},
         requestCells: {},
+        aiCells: {'1|2026-11-01': true},
     });
     mocks.list.mockResolvedValue([current.conversation]);
     mocks.detail.mockImplementation(async () => current);
@@ -1036,7 +1037,6 @@ describe('persistent schedule sidebar', () => {
 
         const props = {
             onPrepareGeneration: prepare,
-            generationFillPolicy: 'REBUILD_UNLOCKED' as const,
             resultActions: {canConfirm: true, onConfirm: confirm},
         };
         const sidebar = renderSidebar(props);
@@ -1296,26 +1296,18 @@ describe('persistent schedule sidebar', () => {
         expect(mocks.execute).not.toHaveBeenCalled();
     });
 
-    it('fills only empty cells for the preserved-wanted request in one submission', async () => {
+    it('interprets a blank-fill sentence instead of deciding its scope from the wording', async () => {
         const original = '원티드 한거 그대로 두고 빈칸을 채워줘';
-        const {unmount} = renderSidebar();
+
+        mocks.sync.mockImplementation(async () => current);
+        mocks.interpret.mockResolvedValueOnce({interpretationId: 'request:latest'});
+        renderSidebar();
 
         await userEvent.type(await screen.findByRole('textbox'), original);
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
-        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
-        expect(mocks.execute.mock.calls[0]![1]).toMatchObject({
-            operationType: 'GENERATE',
-            fillPolicy: 'EMPTY_ONLY',
-            rebuildConfirmed: false,
-            clientContext: {typedText: original},
-        });
-        expect(screen.getAllByText(original)).toHaveLength(1);
-        expect(mocks.interpret).not.toHaveBeenCalled();
-
-        unmount();
-        renderSidebar();
-        expect(await screen.findByText(original)).toBeVisible();
-        expect(mocks.execute).toHaveBeenCalledOnce();
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.interpret.mock.calls[0]![1]).toMatchObject({text: original});
+        expect(mocks.execute).not.toHaveBeenCalled();
     });
 
     it('routes a standalone autofill command directly to the existing preparation without model work', async () => {
@@ -2519,7 +2511,6 @@ describe('persistent schedule sidebar', () => {
             shift: {days: [], wardShiftTypes: [], divisionShiftNurses: []} as unknown as TShift,
             adjustEnabled: true,
             generationRequest: 0,
-            rebuildRequest: 0,
             onApplied: vi.fn(),
             onPrepareGeneration: vi.fn(),
         };
@@ -2575,11 +2566,10 @@ describe('persistent schedule sidebar', () => {
             shift: {} as TShift,
             adjustEnabled: true,
             generationRequest: 1,
-            rebuildRequest: 0,
-            generationFillPolicy: 'REBUILD_UNLOCKED' as const,
             onApplied: vi.fn(),
+            onPrepareGeneration: vi.fn(),
         };
-        const view = render(<AiConversationSidebar {...props} preparation={<p>Choose fixed shifts</p>} />);
+        const view = render(<AiConversationSidebar {...props} preparation={<p>Start or edit</p>} />);
 
         await waitFor(() =>
             expect(screen.getByRole('complementary', {name: i18n.t('aiAdjust.title')})).toHaveAttribute('data-loading', 'false'),
@@ -4629,7 +4619,7 @@ describe('persistent schedule sidebar', () => {
             expect(mocks.interpret).not.toHaveBeenCalled();
 
             if (state === 'LOCKED_CONFLICT') {
-                expect(await screen.findByText('요청한 내용이 고정한 근무와 맞지 않아요')).toBeVisible();
+                expect(await screen.findByText('요청한 내용이 직접 넣었거나 고정한 근무와 맞지 않아요')).toBeVisible();
                 expect(mocks.confirmPlan).not.toHaveBeenCalled();
                 expect(mocks.execute).not.toHaveBeenCalled();
             } else {
@@ -5656,15 +5646,7 @@ describe('intent-first sidebar integration', () => {
         };
     };
 
-    it.each([
-        [
-            '고정한 것만 남기고 다시 짜줘',
-            'REBUILD_UNLOCKED',
-            '근무표를 다시 채울까요?',
-            '고정한 근무는 유지하고 나머지 근무를 다시 채워요.',
-        ],
-        ['빈칸만 채워줘', 'EMPTY_ONLY', '빈칸만 채울까요?', '이미 입력한 근무는 그대로 두고 빈칸만 채워요.'],
-    ])('routes %s through existing preparation and confirmed GENERATE, once', async (quote, policy, title, description) => {
+    it.each(['고정한 것만 남기고 다시 짜줘', '빈칸만 채워줘'])('sends %s as the same confirmed GENERATE, once', async (quote) => {
         enable();
 
         const turn = autoTurn();
@@ -5692,8 +5674,8 @@ describe('intent-first sidebar integration', () => {
             return confirmed;
         });
         renderSidebar({onPrepareAdjustment: prepare, chatAdjustmentAllowed: false});
-        expect(await screen.findByText(title)).toBeVisible();
-        expect(screen.getByText(description)).toBeVisible();
+        expect(await screen.findByText('근무표를 채울까요?')).toBeVisible();
+        expect(screen.getByText('직접 넣은 근무와 고정·신청 근무는 그대로 두고 나머지를 채워요.')).toBeVisible();
         expect(mocks.execute).not.toHaveBeenCalled();
         await userEvent.dblClick(screen.getByRole('button', {name: 'AI 채우기'}));
         await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
@@ -5701,8 +5683,8 @@ describe('intent-first sidebar integration', () => {
         expect(mocks.confirmPlan).toHaveBeenCalledOnce();
         expect(mocks.execute.mock.calls[0]?.[1]).toMatchObject({
             operationType: 'GENERATE',
-            fillPolicy: policy,
-            rebuildConfirmed: policy === 'REBUILD_UNLOCKED',
+            fillPolicy: 'REBUILD_UNLOCKED',
+            rebuildConfirmed: true,
             interpretationId: 'rewrite:confirmed',
             planHash: 'plan-hash',
             sourceVersionId: source.versionId,
@@ -5728,7 +5710,7 @@ describe('intent-first sidebar integration', () => {
         expect(mocks.execute).not.toHaveBeenCalled();
         expect(mocks.confirmPlan).not.toHaveBeenCalled();
         expect(useShiftEditorStore.getState().doc).toEqual(before);
-        expect(screen.getByText('근무표를 다시 채울까요?')).toBeVisible();
+        expect(screen.getByText('근무표를 채울까요?')).toBeVisible();
     });
 
     it('syncs only manually protected cells before interpreting a current-table request', async () => {
@@ -5744,7 +5726,8 @@ describe('intent-first sidebar integration', () => {
         });
         mocks.interpret.mockResolvedValueOnce({interpretationId: 'request:latest'});
         mocks.sync.mockResolvedValue(current);
-        renderSidebar({getProtectedCellKeys: () => ['1:2026-11-01']});
+        mocks.draftFixed = true;
+        renderSidebar();
         await selectScheduleChanges();
         await userEvent.type(screen.getByRole('textbox'), '김 선생님 나이트를 줄여줘');
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
@@ -5880,7 +5863,11 @@ describe('intent-first sidebar integration', () => {
         await userEvent.click(retry);
         await act(async () => fresh(current));
         await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
-        expect(mocks.execute.mock.calls[0]![1]).toMatchObject({operationType: 'GENERATE', expectedRevision: 4, fillPolicy: 'EMPTY_ONLY'});
+        expect(mocks.execute.mock.calls[0]![1]).toMatchObject({
+            operationType: 'GENERATE',
+            expectedRevision: 4,
+            fillPolicy: 'REBUILD_UNLOCKED',
+        });
         expect(mocks.execute.mock.calls[0]![1]).not.toHaveProperty('conflictReviewToken');
         expect(mocks.execute.mock.calls[0]![1]).not.toHaveProperty('candidateDigest');
         expect(mocks.applyAdjustedDoc).not.toHaveBeenCalled();
@@ -5944,29 +5931,6 @@ describe('intent-first sidebar integration', () => {
         expect(screen.queryByRole('button', {name: '현재 표로 다시 AI 채우기'})).not.toBeInTheDocument();
         await userEvent.click(await screen.findByRole('button', {name: '현재 표에서 수정하기'}));
         expect(screen.getByRole('textbox')).toHaveFocus();
-        expect(mocks.execute).not.toHaveBeenCalled();
-    });
-
-    it('does not replace an unsent rebuild with an empty-only generation retry', async () => {
-        enable();
-        current = {...current, operations: []};
-
-        const {loadMonthlyRestRequirement} = await import('../../../../model/monthly-rest-requirement');
-
-        let complete!: () => void;
-
-        vi.mocked(loadMonthlyRestRequirement).mockImplementationOnce(
-            () =>
-                new Promise((resolve) => {
-                    complete = () => resolve(undefined);
-                }),
-        );
-        renderSidebar({generationRequest: 1, generationFillPolicy: 'REBUILD_UNLOCKED'});
-        await waitFor(() => expect(complete).toBeTypeOf('function'));
-        mocks.draftFixed = true;
-        await act(async () => complete());
-        expect(await screen.findByRole('button', {name: '요청 수정하기'})).toBeEnabled();
-        expect(screen.queryByRole('button', {name: '현재 표로 다시 AI 채우기'})).not.toBeInTheDocument();
         expect(mocks.execute).not.toHaveBeenCalled();
     });
 
@@ -6413,7 +6377,7 @@ describe('intent-first sidebar integration', () => {
         useShiftEditorStore.getState().setDoc({...doc, fixedCells: {'1|2026-11-01': true}});
         mocks.version.mockResolvedValue({...source, versionId: 'result:1', cells: [{...cell, wardShiftTypeId: 1, shiftCode: 'D'}]});
         mocks.sync.mockResolvedValue(current);
-        renderSidebar({getProtectedCellKeys: () => ['1:2026-11-01']});
+        renderSidebar();
 
         const reapply = i18n.t('aiConversationSidebar.authoring.reapply');
 
@@ -6831,13 +6795,8 @@ describe('intent-first sidebar integration', () => {
 
         await userEvent.type(reply, '기존 배정은 유지하고 이번 달 전체의 빈 칸을 채워 줘');
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiAdjust.send')}));
-        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
-        expect(mocks.execute.mock.calls[0]![1]).toMatchObject({
-            operationType: 'GENERATE',
-            fillPolicy: 'EMPTY_ONLY',
-            rebuildConfirmed: false,
-        });
-        expect(mocks.interpret).not.toHaveBeenCalled();
+        await waitFor(() => expect(mocks.interpret).toHaveBeenCalledOnce());
+        expect(mocks.execute).not.toHaveBeenCalled();
     });
 });
 

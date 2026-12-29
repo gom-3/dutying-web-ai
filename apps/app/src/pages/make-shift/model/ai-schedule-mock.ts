@@ -1,15 +1,15 @@
 import type {TAutofillResponse} from '@dutying/api/ward';
 import type {TDutyDoc} from '@/features/shift-editor';
+import {getLockedCells} from '@/features/shift-editor/model/cell-origin';
 import type {TAiScheduleProvider} from './ai-schedule-contract';
 
 function buildMockAutofillResponse(doc: TDutyDoc, draftRevision: number, rulesHash: string): TAutofillResponse {
     const patterns = ['D', 'D', 'E', 'E', 'N', 'N', 'O', 'O'];
+    const lockedCells = getLockedCells(doc);
     const changedCells = doc.rows.flatMap((row, rowIdx) =>
         doc.columns
             .map((date, colIdx) => {
-                const key = `${row.workerId}|${date}`;
-
-                if (doc.fixedCells[key] === true || doc.requestCells[key] === true) return null;
+                if (lockedCells.has(`${row.workerId}|${date}`)) return null;
 
                 const shiftCode = patterns[(colIdx + rowIdx) % patterns.length]!;
 

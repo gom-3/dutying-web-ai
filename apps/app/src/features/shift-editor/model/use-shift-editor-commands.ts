@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import type {TShift} from '@/entities';
 import {type TWardConstraint} from '@/entities';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
+import {isAiCellAfterAiWrite, isHandWrittenChange} from './cell-origin';
 import {copySelection, pastePayload} from './clipboard';
 import {useShiftEditorDraftStatusStore} from './draft-status-store';
 import {applyBoardToWardConstraint, buildInitialDutyRuleBoard, buildRuleLevelByKeyFromBoard} from './duty-constraints';
@@ -56,6 +57,25 @@ function invertOps(ops: TOperation[]): TOperation[] {
 
 function applyOps(doc: TDutyDoc, ops: TOperation[]): TDutyDoc {
     return ops.reduce(applyOperation, doc);
+}
+
+/** 칸을 쓰는 순간 누가 채웠는지 한 번만 적는다. 값이 가는 곳(되돌리기·저장·전송)마다 이 기록이 따라간다. */
+function withCellOrigin(op: TOperation, doc: TDutyDoc, source: TTxSource): TOperation {
+    if (op.kind !== 'setCells') return op;
+
+    return {
+        ...op,
+        cells: op.cells.map((cell) => {
+            const key = getDutyCellLockKey(doc, cell.row, cell.col);
+            const prevAi = key !== null && doc.aiCells?.[key] === true;
+
+            return {
+                ...cell,
+                prevAi,
+                nextAi: cell.nextAi ?? (source === 'ai' && isAiCellAfterAiWrite(cell.prev, prevAi, cell.next)),
+            };
+        }),
+    };
 }
 
 function pushHistory(history: THistoryState, entry: THistoryEntry): THistoryState {
@@ -144,8 +164,10 @@ export function useShiftEditorCommands() {
     const notifyFixedLocked = () => toast.error(t('page.makeShift.fixedShifts.lockedToast'));
     const notifyRequestLocked = () => toast.error(t('page.makeShift.requests.lockedToast'));
     /** 변경 한 건을 적용하고 되돌리기 기록과 함께 저장한다. */
-    const record = (ops: TOperation[], source: TTxSource, nextDoc = applyOps(getState().doc, ops), persist = persistDoc) => {
-        const {history, selection} = getState();
+    const record = (writes: TOperation[], source: TTxSource, replacement?: TDutyDoc, persist = persistDoc) => {
+        const {doc, history, selection} = getState();
+        const ops = writes.map((op) => withCellOrigin(op, doc, source));
+        const nextDoc = replacement ?? applyOps(doc, ops);
         const nextHistory = pushHistory(history, {
             tx: {ops, source, timestamp: Date.now()},
             inverseOps: invertOps(ops),
@@ -207,7 +229,7 @@ export function useShiftEditorCommands() {
                 continue;
             }
 
-            const cellChanged = prev !== value;
+            const cellChanged = isHandWrittenChange(doc, key, prev, value);
             const nextFixed = key !== null && editorMode === 'fixed' ? value !== null : prevFixed;
             const fixedChanged = prevFixed !== nextFixed;
 
@@ -455,8 +477,9 @@ export function useShiftEditorCommands() {
                     const key = `${row.workerId}|${date}`;
                     const prev = row.cells[col] ?? null;
                     const next = nextRow.cells[nextDoc.columns.indexOf(date)] ?? null;
+                    const nextAi = nextDoc.aiCells?.[key] === true;
 
-                    if (prev !== next) changed.push({row: rowIndex, col, prev, next});
+                    if (prev !== next || (doc.aiCells?.[key] === true) !== nextAi) changed.push({row: rowIndex, col, prev, next, nextAi});
 
                     if (Boolean(doc.fixedCells[key]) !== Boolean(nextDoc.fixedCells[key]))
                         fixedDelta.push({key, prev: Boolean(doc.fixedCells[key]), next: Boolean(nextDoc.fixedCells[key])});

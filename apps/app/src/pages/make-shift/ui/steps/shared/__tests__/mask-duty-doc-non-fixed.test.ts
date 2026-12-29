@@ -41,22 +41,23 @@ describe('maskDutyDocFixedCells', () => {
         expect(masked.requestCells).toEqual({});
     });
 
-    it('hides only editable assignments while keeping fixed and requested shifts visible', () => {
+    it('hides only the shifts autofill made while keeping fixed, requested and entered shifts visible', () => {
         const doc: TDutyDoc = {
-            columns: ['2026-07-01', '2026-07-02', '2026-07-03'],
+            columns: ['2026-07-01', '2026-07-02', '2026-07-03', '2026-07-04'],
             rows: [
                 {
                     workerId: '10',
-                    cells: ['D', 'E', 'N'],
+                    cells: ['D', 'E', 'N', 'N'],
                 },
             ],
             workerMeta: {'10': {name: 'Kim'}},
             fixedCells: {'10|2026-07-01': true},
             requestCells: {'10|2026-07-02': true},
+            aiCells: {'10|2026-07-01': true, '10|2026-07-04': true},
         };
-        const masked = maskDutyDocCells(doc, {hideUnlocked: true});
+        const masked = maskDutyDocCells(doc, {hideFillable: true});
 
-        expect(masked.rows[0]?.cells).toEqual(['D', 'E', null]);
+        expect(masked.rows[0]?.cells).toEqual(['D', 'E', 'N', null]);
         expect(masked.fixedCells).toEqual(doc.fixedCells);
         expect(masked.requestCells).toEqual(doc.requestCells);
     });

@@ -61,11 +61,8 @@ describe('local UI review', () => {
             expect(chat().queryByText(/근무표가 완성되었어요!/)).not.toBeInTheDocument();
             expect(useShiftEditorStore.getState().doc).toEqual(before);
             await userEvent.click(chat().getByRole('button', {name: '다시 계산하기'}));
-            const retryQuestion = chat().getByText('근무표를 다시 채울까요?');
-            expect(failure.compareDocumentPosition(retryQuestion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-            expect(chat().queryByRole('button', {name: '다시 계산하기'})).not.toBeInTheDocument();
-            await userEvent.click(chat().getByRole('button', {name: '다시 AI 채우기'}));
             expect((await chat().findByText(/^근무표가 완성되었어요!$/)).parentElement).not.toHaveTextContent('회차');
+            expect(chat().queryByRole('button', {name: '다시 계산하기'})).not.toBeInTheDocument();
             expect(chat().getByRole('alert')).toHaveTextContent(outcome);
             expect(chat().getByRole('alert')).toHaveTextContent(reason);
             expect(chat().getByRole('alert')).not.toHaveTextContent('회차');

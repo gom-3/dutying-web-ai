@@ -118,8 +118,8 @@ describe('fixed shift conflict recovery', () => {
     it.each(['HARD', 'SOFT'] as const)('shows the request once without exclusion or selection UI: %s', (modality) => {
         renderReview({plan: {...conflictPlan, conditions: [{...conflictPlan.conditions[0], modality}]}});
 
-        expect(screen.getByRole('img', {name: '고정한 근무와 맞지 않음'})).toBeVisible();
-        expect(screen.getByText('요청한 내용이 고정한 근무와 맞지 않아요')).toBeVisible();
+        expect(screen.getByRole('img', {name: '그대로 둘 근무와 맞지 않음'})).toBeVisible();
+        expect(screen.getByText('요청한 내용이 직접 넣었거나 고정한 근무와 맞지 않아요')).toBeVisible();
 
         const requests = screen.getByRole('list', {name: '확인할 요청'});
 
@@ -186,7 +186,7 @@ describe('fixed shift conflict recovery', () => {
     it('keeps historical conflicts readable without exposing actions', () => {
         renderReview({current: false, stale: true});
 
-        expect(screen.getByRole('img', {name: '고정한 근무와 맞지 않음'})).toBeVisible();
+        expect(screen.getByRole('img', {name: '그대로 둘 근무와 맞지 않음'})).toBeVisible();
         expect(screen.getByRole('list', {name: '확인할 요청'})).toHaveTextContent('E 근무 제외');
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
         expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -195,7 +195,7 @@ describe('fixed shift conflict recovery', () => {
     it('does not invent a conflicting target or allow execution when details are missing', () => {
         renderReview({plan: {...conflictPlan, conditions: []}});
 
-        expect(screen.getByText('요청한 내용이 고정한 근무와 맞지 않아요')).toBeVisible();
+        expect(screen.getByText('요청한 내용이 직접 넣었거나 고정한 근무와 맞지 않아요')).toBeVisible();
         expect(screen.queryByRole('list', {name: '확인할 요청'})).not.toBeInTheDocument();
         expect(screen.queryByText(/검증간호사|11월|E 근무/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', {name: '이대로 수정하기'})).not.toBeInTheDocument();

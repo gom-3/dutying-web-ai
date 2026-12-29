@@ -41,6 +41,8 @@ export type TDutyDoc = {
     workerMeta: Record<string, {name: string; nurseId?: number; priority?: number; divisionNum?: number; divisionName?: string | null}>;
     fixedCells: Record<string /* `${workerId}|${date}` */, true>;
     requestCells: Record<string /* `${workerId}|${date}` */, true>;
+    /** AI가 채운 칸. 사람이 고치면 빠진다. 여기 없는 근무는 사람이 넣었거나 출처를 모르는 근무다. */
+    aiCells?: Record<string /* `${workerId}|${date}` */, true>;
 };
 
 export type TPersisted = {
@@ -68,6 +70,9 @@ export type TSetCellsOp = {
         col: number;
         prev: TCellValue;
         next: TCellValue;
+        /** 바꾸기 전과 후의 값이 AI가 채운 것인지. 되돌리면 값과 함께 출처도 돌아간다. */
+        prevAi?: boolean;
+        nextAi?: boolean;
     }>;
     fixedDelta?: Array<{
         key: string; // `${workerId}|${date}`

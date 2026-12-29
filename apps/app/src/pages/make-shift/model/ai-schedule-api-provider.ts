@@ -25,7 +25,6 @@ export const apiAiScheduleProvider: TAiScheduleProvider = {
         conflictConfirmed,
         idempotencyKey,
         adjust,
-        lockedCellKeys,
         signal,
     }) => {
         const dto = {
@@ -44,7 +43,6 @@ export const apiAiScheduleProvider: TAiScheduleProvider = {
                 prompt,
                 idempotencyKey,
                 adjust,
-                lockedCellKeys,
             }),
             monthlyRestRequirement: await loadMonthlyRestRequirement(wardId, shiftTeamId, originalShift, year, month),
         };

@@ -1,9 +1,11 @@
 import type {TDutyDoc} from '@/features/shift-editor/model';
+import {getFillableCells} from '@/features/shift-editor/model/cell-origin';
 
 type TMaskDutyDocOptions = {
     hideFixed?: boolean;
     hideRequests?: boolean;
-    hideUnlocked?: boolean;
+    /** 자동채우기가 새로 채울 칸을 비운다. */
+    hideFillable?: boolean;
 };
 
 export function maskDutyDocFixedCells(doc: TDutyDoc): TDutyDoc {
@@ -12,8 +14,10 @@ export function maskDutyDocFixedCells(doc: TDutyDoc): TDutyDoc {
 
 export function maskDutyDocCells(
     doc: TDutyDoc,
-    {hideFixed = false, hideRequests = false, hideUnlocked = false}: TMaskDutyDocOptions,
+    {hideFixed = false, hideRequests = false, hideFillable = false}: TMaskDutyDocOptions,
 ): TDutyDoc {
+    const fillableCells = hideFillable ? getFillableCells(doc) : null;
+
     return {
         ...doc,
         fixedCells: hideFixed ? {} : doc.fixedCells,
@@ -31,7 +35,7 @@ export function maskDutyDocCells(
 
                 if (hideRequests && doc.requestCells[key] === true) return null;
 
-                if (hideUnlocked && doc.fixedCells[key] !== true && doc.requestCells[key] !== true) return null;
+                if (fillableCells?.has(key)) return null;
 
                 return cell;
             }),

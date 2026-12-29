@@ -18,7 +18,7 @@ function cellValueFromSnapshotCell(
 
 /**
  * 저장된 스냅샷 상세를 편집기 draft로 복원한다.
- * 고정·신청근무 잠금은 현재 화면 값을 유지한다.
+ * 고정·신청근무 잠금은 현재 화면 값을 유지하고, 누가 채운 칸인지는 저장된 `source`를 따른다.
  *
  * 그래서 값이 이 버전의 것이고 잠금이 지금 화면의 것인, 서로 어긋난 doc 이 나올 수 있다.
  * 그 어긋남(고정인데 빈 칸)은 store 로 들어가는 길목에서 `pruneEmptyFixedCells` 가 정리한다.
@@ -40,6 +40,7 @@ export function snapshotDetailToDoc(
     const baseRowIds = base.rows.map((row) => row.workerId);
     const rowIds = [...new Set([...orderedRowIds, ...baseRowIds])];
     const fixedCells: TDutyDoc['fixedCells'] = {...locks.fixedCells};
+    const aiCells: NonNullable<TDutyDoc['aiCells']> = {};
     const carryOverByWorkerId = new Map<string, TSnapshotCellDTO[]>();
     const previousMonthLastDay = new Date(year, month - 1, 0).getDate();
 
@@ -52,9 +53,12 @@ export function snapshotDetailToDoc(
     }
 
     for (const cell of detail.cells) {
-        if (cell.fixed) {
-            fixedCells[`${cell.shiftNurseId}|${cell.date}`] = true;
-        }
+        const key = `${cell.shiftNurseId}|${cell.date}`;
+
+        // 사람이 넣은 근무(DRAFT)는 AI에게 보낼 때만 잠근다. 사용자가 찍지 않은 고정 표시를 만들지 않는다.
+        if (cell.fixed && cell.source !== 'DRAFT') fixedCells[key] = true;
+
+        if (cell.source === 'AI' && cell.wardShiftTypeId != null) aiCells[key] = true;
     }
 
     const workerMeta: TDutyDoc['workerMeta'] = {...base.workerMeta};
@@ -117,5 +121,6 @@ export function snapshotDetailToDoc(
         workerMeta,
         fixedCells,
         requestCells: {...locks.requestCells},
+        aiCells,
     };
 }

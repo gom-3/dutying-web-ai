@@ -1,4 +1,5 @@
 import type {TAutofillResponse} from '@dutying/api/ward';
+import {getFillableCells} from '@/features/shift-editor/model/cell-origin';
 import type {TDutyDoc} from '@/features/shift-editor/model/types';
 
 export type CommercialBatchResult = {
@@ -17,7 +18,7 @@ export function batchCellsForReview(batch: CommercialBatchResult, teamId: number
     const dates = new Set(doc.columns);
     if (!Array.isArray(response.changedCells) || response.changedCells.some((c) => !rows.has(String(c.shiftNurseId)) || !dates.has(c.date)))
         throw Error('BATCH_ROSTER_CHANGED');
-    return response.changedCells.filter(
-        (c) => !doc.fixedCells[`${c.shiftNurseId}|${c.date}`] && !doc.requestCells[`${c.shiftNurseId}|${c.date}`],
-    );
+    const fillable = getFillableCells(doc);
+
+    return response.changedCells.filter((c) => fillable.has(`${c.shiftNurseId}|${c.date}`));
 }

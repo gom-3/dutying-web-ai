@@ -1,4 +1,5 @@
-import {isDutyCellPositionInBounds, isConfirmedPreviousCell, readDutyCell} from './duty-doc-cells';
+import {isHandWrittenChange} from './cell-origin';
+import {getDutyCellLockKey, isDutyCellPositionInBounds, isConfirmedPreviousCell, readDutyCell} from './duty-doc-cells';
 import {normalizeSelection} from './selection';
 import type {TClipboardPayload, TDutyDoc, TSelection, TSetCellsOp} from './types';
 
@@ -47,7 +48,7 @@ export function pastePayload(payload: TClipboardPayload, selection: TSelection, 
             const prev = readDutyCell(docRow, col);
             const next = payload.cells[r]?.[c] ?? null;
 
-            if (prev !== next) {
+            if (isHandWrittenChange(doc, getDutyCellLockKey(doc, row, col), prev, next)) {
                 cells.push({row, col, prev, next});
             }
         }
