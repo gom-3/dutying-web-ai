@@ -1,6 +1,8 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import type {TShift} from '@/entities';
+import {loadMonthlyRestRequirement} from '@/pages/make-shift/model/monthly-rest-requirement';
 import {DEFAULT_REST_LEAVE_POLICY, restLeavePolicyQueryKey, type TRestLeavePolicyResponse} from '../../model/rest-leave-policy';
 import {RestLeavePolicySection} from '../rest-leave-policy-section';
 
@@ -99,6 +101,36 @@ describe('shared rest leave policy editor', () => {
         expect(screen.getByRole('status', {name: key('previewLabel')})).toHaveTextContent('9');
         expect(screen.getByRole('button', {name: key('save')})).toBeDisabled();
         expect(put).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['an unconfigured ward', {persisted: false, version: 0, enabled: false}],
+        ['a ward without a country', {persisted: true, version: 1, enabled: true}],
+    ])('shows the same target that autofill sends for %s in every month', async (_name, saved) => {
+        vi.useFakeTimers({toFake: ['Date']});
+        vi.setSystemTime(new Date(2027, 0, 15, 12));
+        shared = {...shared, ...saved, holidayCountry: null, holidayRegion: null};
+        mount();
+
+        const next = await screen.findByRole('button', {name: 'page.duty.nextMonth'});
+        const shift = {
+            wardShiftTypes: [],
+            divisionShiftNurses: [[{shiftNurse: {shiftNurseId: 11, isWorker: true, carried: 0}}]],
+        } as unknown as TShift;
+
+        for (let month = 1; month <= 12; month += 1) {
+            const requirement = await loadMonthlyRestRequirement(1, 2, shift, 2027, month);
+
+            await waitFor(() =>
+                expect(screen.getByRole('status', {name: key('previewLabel')}).textContent).toContain(
+                    `${requirement?.minimumDaysByShiftNurseId[11]}${key('unit.day')}`,
+                ),
+            );
+
+            if (month === 2) expect(requirement?.minimumDaysByShiftNurseId[11]).toBe(10);
+
+            fireEvent.click(next);
+        }
     });
 
     it('defaults a missing holiday country from the display language', async () => {

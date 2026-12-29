@@ -21,7 +21,6 @@ import {
     type TRestLeavePolicy,
     type TRestTargetMode,
     useRestLeavePolicy,
-    withDefaultHolidayCountry,
 } from '../model/rest-leave-policy';
 import {type TWardSettingsShiftType} from '../model/ward-settings-hook';
 
@@ -242,18 +241,13 @@ export function RestLeavePolicySection({wardId, shiftTypes, onDirtyChange}: TRes
     const {t} = useTypedTranslation();
     const {policy, setPolicy, version, persisted, isLoading, isError, isSaving, refetch} = useRestLeavePolicy(wardId);
     const language = i18n.resolvedLanguage ?? i18n.language;
-    const localizedPolicy = useMemo(() => withDefaultHolidayCountry(policy, language), [language, policy]);
     const [draftVersion, setDraftVersion] = useState(version);
     const [saveError, setSaveError] = useState<'failed' | 'conflict' | null>(null);
     const dirtyRef = useRef(false);
     const draftWardRef = useRef(wardId);
-    const legacyPolicy = useMemo(() => {
-        const loaded = loadLegacyRestLeavePolicy(wardId);
-
-        return loaded ? withDefaultHolidayCountry(loaded, language) : null;
-    }, [language, wardId]);
-    const [draft, setDraft] = useState<TRestLeavePolicy>(localizedPolicy);
-    const [draftBase, setDraftBase] = useState<TRestLeavePolicy>(localizedPolicy);
+    const legacyPolicy = useMemo(() => loadLegacyRestLeavePolicy(wardId), [wardId]);
+    const [draft, setDraft] = useState<TRestLeavePolicy>(policy);
+    const [draftBase, setDraftBase] = useState<TRestLeavePolicy>(policy);
     const [{year, month}, setPreviewMonth] = useState(getCurrentYearMonth);
     const movePreviewMonth = (offset: number) => {
         setPreviewMonth((current) => {
@@ -297,13 +291,13 @@ export function RestLeavePolicySection({wardId, shiftTypes, onDirtyChange}: TRes
 
     useEffect(() => {
         if (draftWardRef.current !== wardId || !dirtyRef.current) {
-            setDraft(localizedPolicy);
-            setDraftBase(localizedPolicy);
+            setDraft(policy);
+            setDraftBase(policy);
             setDraftVersion(version);
             setSaveError(null);
             draftWardRef.current = wardId;
         }
-    }, [localizedPolicy, version, wardId]);
+    }, [policy, version, wardId]);
 
     useEffect(() => {
         onDirtyChange?.(hasChanges);
@@ -361,7 +355,7 @@ export function RestLeavePolicySection({wardId, shiftTypes, onDirtyChange}: TRes
         const result = await refetch();
 
         if (result.data && !result.isError) {
-            const reloaded = withDefaultHolidayCountry(normalizeRestLeavePolicy(result.data), language);
+            const reloaded = normalizeRestLeavePolicy(result.data);
 
             setDraft(reloaded);
             setDraftBase(reloaded);
@@ -481,11 +475,7 @@ export function RestLeavePolicySection({wardId, shiftTypes, onDirtyChange}: TRes
                                             title={t('page.wardSettings.restLeavePolicy.holiday.include.title')}
                                             description={t('page.wardSettings.restLeavePolicy.holiday.include.description')}
                                             selected={draft.includeHolidays}
-                                            onClick={() =>
-                                                setDraft((current) =>
-                                                    withDefaultHolidayCountry({...current, includeHolidays: true}, language),
-                                                )
-                                            }
+                                            onClick={() => patchDraft({includeHolidays: true})}
                                         />
                                         <ChoiceCard
                                             title={t('page.wardSettings.restLeavePolicy.holiday.exclude.title')}

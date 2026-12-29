@@ -1,8 +1,7 @@
 import {SlidersHorizontal} from 'lucide-react';
 import {useEffect, useId, useRef, useState, type ReactNode} from 'react';
 import toast from 'react-hot-toast';
-import i18n from '@/i18n';
-import {withDefaultHolidayCountry, type useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
+import type {useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {dropdownItemClassName, dropdownSurfaceClassName} from '@/shared/ui/dropdown-styles';
 import type {useScheduleDisplay} from '../../../model/use-schedule-display';
@@ -40,8 +39,7 @@ export function ScheduleDisplayMenu({
     const toggleRestPolicy = async () => {
         if (restDisabled || restSavePending.current) return;
 
-        const next = {...restPolicy.policy, enabled: !restPolicy.policy.enabled};
-        const policy = next.enabled ? withDefaultHolidayCountry(next, i18n.resolvedLanguage ?? i18n.language) : next;
+        const policy = {...restPolicy.policy, enabled: !restPolicy.policy.enabled};
 
         restSavePending.current = true;
 

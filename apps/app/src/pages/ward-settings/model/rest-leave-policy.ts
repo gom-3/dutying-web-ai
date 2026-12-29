@@ -2,6 +2,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import Holidays from 'date-holidays';
 import {useMemo} from 'react';
 import type {TDay, TWardShiftType} from '@/entities';
+import i18n from '@/i18n';
 import axiosInstance from '@/shared/api/client';
 import {HOLIDAY_COUNTRIES, getHolidayRegions, type THolidayCountry} from './holiday-location';
 export type {THolidayCountry} from './holiday-location';
@@ -55,10 +56,8 @@ const DEFAULT_HOLIDAY_COUNTRY_BY_LANGUAGE: Record<string, THolidayCountry> = {
     en: 'US',
 };
 
-export function withDefaultHolidayCountry(policy: TRestLeavePolicy, language: string): TRestLeavePolicy {
-    if (!policy.includeHolidays || policy.holidayCountry) return policy;
-
-    return {...policy, holidayCountry: DEFAULT_HOLIDAY_COUNTRY_BY_LANGUAGE[language.split('-')[0]] ?? 'US'};
+function getDefaultHolidayCountry(): THolidayCountry {
+    return DEFAULT_HOLIDAY_COUNTRY_BY_LANGUAGE[(i18n.resolvedLanguage ?? i18n.language).split('-')[0]] ?? 'US';
 }
 
 function getStorageKey(wardId: number) {
@@ -87,9 +86,8 @@ export function normalizeRestLeavePolicy(value: unknown): TRestLeavePolicy {
     const raw = value && typeof value === 'object' ? (value as Partial<TRestLeavePolicyResponse>) : {};
     const holidayCountry = HOLIDAY_COUNTRIES.includes(raw.holidayCountry as THolidayCountry)
         ? (raw.holidayCountry as THolidayCountry)
-        : null;
-    const holidayRegion =
-        holidayCountry && raw.holidayRegion && getHolidayRegions(holidayCountry)[raw.holidayRegion] ? raw.holidayRegion : null;
+        : getDefaultHolidayCountry();
+    const holidayRegion = raw.holidayRegion && getHolidayRegions(holidayCountry)[raw.holidayRegion] ? raw.holidayRegion : null;
 
     return {
         holidayCountry,

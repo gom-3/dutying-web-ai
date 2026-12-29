@@ -1,6 +1,7 @@
 import Holidays from 'date-holidays';
-import {describe, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {TWardShiftType} from '@/entities';
+import i18n from '@/i18n';
 import {
     calculateBaseRestTarget,
     calculateRestTargetFromDays,
@@ -53,6 +54,8 @@ const shiftTypes: TWardShiftType[] = [
         classification: 'DAY',
     },
 ];
+
+beforeEach(() => i18n.changeLanguage('ko'));
 
 describe('rest leave policy', () => {
     it('reuses annual holiday calculations across months and retains previous-year holidays in January', () => {
@@ -182,7 +185,10 @@ describe('rest leave policy', () => {
     });
 
     it('알 수 없는 저장값은 단순 기본 정책으로 정규화한다', () => {
-        expect(normalizeRestLeavePolicy({targetMode: 'manual', leaveCountMode: 'custom'})).toEqual(DEFAULT_REST_LEAVE_POLICY);
+        expect(normalizeRestLeavePolicy({targetMode: 'manual', leaveCountMode: 'custom'})).toEqual({
+            ...DEFAULT_REST_LEAVE_POLICY,
+            holidayCountry: 'KR',
+        });
     });
 
     it('휴무일 계산 사용 여부를 저장값에서 정규화한다', () => {
@@ -205,10 +211,18 @@ describe('explicit holiday locations', () => {
         expect(getPublicHolidayDaysForPolicy(2026, 1, {holidayCountry: 'DE', holidayRegion: 'BW'}).map((d) => d.day)).toContain(6);
         expect(getPublicHolidayDaysForPolicy(2026, 1, {holidayCountry: 'DE', holidayRegion: 'BE'}).map((d) => d.day)).not.toContain(6);
     });
-    it('does not infer a country when the ward has not selected one', () => {
+    it('fills a missing or unknown country from the display language', async () => {
+        expect(normalizeRestLeavePolicy({holidayCountry: 'XX'}).holidayCountry).toBe('KR');
+        await i18n.changeLanguage('ja');
+        expect(normalizeRestLeavePolicy({holidayCountry: null}).holidayCountry).toBe('JP');
+        expect(normalizeRestLeavePolicy({holidayCountry: 'GB', holidayRegion: 'SCT'})).toMatchObject({
+            holidayCountry: 'GB',
+            holidayRegion: 'SCT',
+        });
+    });
+    it('does not count holidays without a usable location', () => {
         expect(getPublicHolidayDaysForPolicy(2026, 9, DEFAULT_REST_LEAVE_POLICY)).toEqual([]);
         expect(getPublicHolidayDaysForPolicy(2026, 1, {holidayCountry: 'GB', holidayRegion: null})).toEqual([]);
         expect(normalizeRestLeavePolicy({holidayCountry: 'KR', holidayRegion: 'SCT'}).holidayRegion).toBeNull();
-        expect(normalizeRestLeavePolicy({holidayCountry: 'XX'}).holidayCountry).toBeNull();
     });
 });

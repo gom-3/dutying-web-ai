@@ -85,7 +85,7 @@ describe('schedule display settings', () => {
         expect(put).toHaveBeenNthCalledWith(
             1,
             '/wards/1/rest-leave-policy',
-            expect.objectContaining({enabled: false, version: 0, weeklyOffDays: 2, holidayCountry: null}),
+            expect.objectContaining({enabled: false, version: 0, weeklyOffDays: 2, holidayCountry: 'KR'}),
             expect.anything(),
         );
 
