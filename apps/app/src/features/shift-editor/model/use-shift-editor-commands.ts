@@ -31,7 +31,6 @@ import type {
     TOperation,
     TPersisted,
     TSetCellsOp,
-    TTransaction,
     TTxSource,
     TViolation,
 } from './types';
@@ -53,6 +52,10 @@ function invertOps(ops: TOperation[]): TOperation[] {
         .slice()
         .reverse()
         .map((op) => invertOperation(op));
+}
+
+function applyOps(doc: TDutyDoc, ops: TOperation[]): TDutyDoc {
+    return ops.reduce(applyOperation, doc);
 }
 
 function pushHistory(history: THistoryState, entry: THistoryEntry): THistoryState {
@@ -140,8 +143,33 @@ export function useShiftEditorCommands() {
     const getState = () => useShiftEditorStore.getState();
     const notifyFixedLocked = () => toast.error(t('page.makeShift.fixedShifts.lockedToast'));
     const notifyRequestLocked = () => toast.error(t('page.makeShift.requests.lockedToast'));
+    /** 변경 한 건을 적용하고 되돌리기 기록과 함께 저장한다. */
+    const record = (ops: TOperation[], source: TTxSource, nextDoc = applyOps(getState().doc, ops), persist = persistDoc) => {
+        const {history, selection} = getState();
+        const nextHistory = pushHistory(history, {
+            tx: {ops, source, timestamp: Date.now()},
+            inverseOps: invertOps(ops),
+            selectionBefore: selection,
+            selectionAfter: selection,
+        });
+
+        setDoc(nextDoc);
+        setHistory(nextHistory);
+        persist(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
+    };
+    /** 고정 편집 중의 입력은 되돌리기에 남기지 않고 바로 저장한다. */
+    const recordEdit = (op: TSetCellsOp, source: TTxSource) => {
+        const {doc, history, editorMode} = getState();
+
+        if (editorMode !== 'fixed') return record([op], source);
+
+        const nextDoc = applyOperation(doc, op);
+
+        setDoc(nextDoc);
+        persistDocImmediate(nextDoc, history, scheduleViolationsFromState(getState()));
+    };
     const cmdSetCells = (cells: TCellPos[], value: TCellValue, source: TTxSource = 'user') => {
-        const {doc, history, selection, editorMode} = getState();
+        const {doc, editorMode} = getState();
 
         if (cells.length === 0) return;
 
@@ -197,25 +225,7 @@ export function useShiftEditorCommands() {
 
         if (changed.length === 0 && fixedDelta.length === 0) return;
 
-        const tx: TTransaction<TOperation> = {
-            ops: [{kind: 'setCells', cells: changed, fixedDelta: fixedDelta.length > 0 ? fixedDelta : undefined}],
-            source,
-            timestamp: Date.now(),
-        };
-        const inverseOps = invertOps(tx.ops);
-        const nextDoc = tx.ops.reduce((d, op) => applyOperation(d, op), doc);
-
-        setDoc(nextDoc);
-
-        if (editorMode !== 'fixed') {
-            const entry: THistoryEntry = {tx, inverseOps, selectionBefore: selection, selectionAfter: selection};
-            const nextHistory = pushHistory(history, entry);
-
-            setHistory(nextHistory);
-            persistDoc(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
-        } else {
-            persistDocImmediate(nextDoc, history, scheduleViolationsFromState(getState()));
-        }
+        recordEdit({kind: 'setCells', cells: changed, fixedDelta: fixedDelta.length > 0 ? fixedDelta : undefined}, source);
     };
     const cmdSetSelectionValue = (value: TCellValue, source?: TTxSource) => {
         const {selection} = getState();
@@ -227,7 +237,7 @@ export function useShiftEditorCommands() {
         cmdSetCells(cells, value, source ?? 'user');
     };
     const cmdSetCellsFixed = (cells: TCellPos[], fixed: boolean, source: TTxSource = 'user'): number => {
-        const {doc, history, selection} = getState();
+        const {doc} = getState();
         const fixedDelta: TSetCellsOp['fixedDelta'] = [];
 
         let skippedByRequest = 0;
@@ -261,19 +271,7 @@ export function useShiftEditorCommands() {
 
         if (fixedDelta.length === 0) return 0;
 
-        const tx: TTransaction<TOperation> = {
-            ops: [{kind: 'setCells', cells: [], fixedDelta}],
-            source,
-            timestamp: Date.now(),
-        };
-        const inverseOps = invertOps(tx.ops);
-        const nextDoc = tx.ops.reduce((d, op) => applyOperation(d, op), doc);
-        const entry: THistoryEntry = {tx, inverseOps, selectionBefore: selection, selectionAfter: selection};
-        const nextHistory = pushHistory(history, entry);
-
-        setDoc(nextDoc);
-        setHistory(nextHistory);
-        persistDoc(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
+        record([{kind: 'setCells', cells: [], fixedDelta}], source);
 
         return fixedDelta.length;
     };
@@ -285,24 +283,11 @@ export function useShiftEditorCommands() {
         return cmdSetCellsFixed(getCellsInSelection(selection), fixed, source ?? 'user');
     };
     const cmdClearUnlockedCells = (source: TTxSource = 'user'): number => {
-        const {doc, history, selection} = getState();
-        const changed = getUnlockedFilledCellClearOps(doc);
+        const changed = getUnlockedFilledCellClearOps(getState().doc);
 
         if (changed.length === 0) return 0;
 
-        const tx: TTransaction<TOperation> = {
-            ops: [{kind: 'setCells', cells: changed}],
-            source,
-            timestamp: Date.now(),
-        };
-        const inverseOps = invertOps(tx.ops);
-        const nextDoc = tx.ops.reduce((d, op) => applyOperation(d, op), doc);
-        const entry: THistoryEntry = {tx, inverseOps, selectionBefore: selection, selectionAfter: selection};
-        const nextHistory = pushHistory(history, entry);
-
-        setDoc(nextDoc);
-        setHistory(nextHistory);
-        persistDoc(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
+        record([{kind: 'setCells', cells: changed}], source);
 
         return changed.length;
     };
@@ -455,12 +440,9 @@ export function useShiftEditorCommands() {
         setSelectionFixed: cmdSetSelectionFixed,
         clearSelectionCells: (source?: TTxSource) => cmdSetSelectionValue(null, source),
         clearUnlockedCells: cmdClearUnlockedCells,
-        resetAutofilled: (source: TTxSource = 'user') => {
-            cmdClearUnlockedCells(source);
-        },
         /** Commit accepted explicit cells and the server patch as one undoable adjustment. */
         applyAdjustedDoc: (nextDoc: TDutyDoc) => {
-            const {doc, history, selection} = getState();
+            const {doc} = getState();
             const changed: TSetCellsOp['cells'] = [];
             const fixedDelta: NonNullable<TSetCellsOp['fixedDelta']> = [];
 
@@ -484,27 +466,18 @@ export function useShiftEditorCommands() {
             if (!changed.length && !fixedDelta.length) return;
 
             // Separate operations let undo remove these pins before restoring the cells.
-            const tx: TTransaction<TOperation> = {
-                ops: [
+            record(
+                [
                     {kind: 'setCells', cells: changed},
                     {kind: 'setCells', cells: [], fixedDelta},
                 ],
-                source: 'ai',
-                timestamp: Date.now(),
-            };
-            const nextHistory = pushHistory(history, {
-                tx,
-                inverseOps: invertOps(tx.ops),
-                selectionBefore: selection,
-                selectionAfter: selection,
-            });
-
-            setDoc(nextDoc);
-            setHistory(nextHistory);
-            persistDocImmediate(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
+                'ai',
+                nextDoc,
+                persistDocImmediate,
+            );
         },
         applyChangedCells: (changedCells: TSnapshotCellDTO[], originalShift: TShift, source: TTxSource = 'ai') => {
-            const {doc, history, selection} = getState();
+            const {doc} = getState();
             const {idToType} = buildWardShiftTypeMaps(originalShift);
             const changed: TSetCellsOp['cells'] = [];
 
@@ -533,70 +506,10 @@ export function useShiftEditorCommands() {
                 changed.push({row: rowIdx, col: colIdx, prev, next: resolvedNext});
             }
 
-            if (changed.length === 0) return;
-
-            const tx: TTransaction<TOperation> = {
-                ops: [{kind: 'setCells', cells: changed}],
-                source,
-                timestamp: Date.now(),
-            };
-            const inverseOps = invertOps(tx.ops);
-            const nextDoc = tx.ops.reduce((d, op) => applyOperation(d, op), doc);
-            const entry: THistoryEntry = {tx, inverseOps, selectionBefore: selection, selectionAfter: selection};
-            const nextHistory = pushHistory(history, entry);
-
-            setDoc(nextDoc);
-            setHistory(nextHistory);
-            persistDoc(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
-        },
-        applySchedule: (schedule: Record<string, TCellValue[]>, source: TTxSource = 'ai') => {
-            const {doc, history, selection} = getState();
-            const changed: TSetCellsOp['cells'] = [];
-
-            for (let rowIdx = 0; rowIdx < doc.rows.length; rowIdx += 1) {
-                const row = doc.rows[rowIdx];
-
-                if (!row) continue;
-
-                const values = schedule[row.workerId];
-
-                if (!values) continue;
-
-                for (let col = 0; col < Math.min(values.length, doc.columns.length); col += 1) {
-                    const key = `${row.workerId}|${doc.columns[col]}`;
-
-                    if (doc.fixedCells[key] === true) continue;
-
-                    if (doc.requestCells[key] === true) continue;
-
-                    const prev = row.cells[col] ?? null;
-                    const next = values[col] ?? null;
-
-                    if (prev === next) continue;
-
-                    changed.push({row: rowIdx, col, prev, next});
-                }
-            }
-
-            if (changed.length === 0) return;
-
-            const tx: TTransaction<TOperation> = {
-                ops: [{kind: 'setCells', cells: changed}],
-                source,
-                timestamp: Date.now(),
-            };
-            const inverseOps = invertOps(tx.ops);
-            const nextDoc = tx.ops.reduce((d, op) => applyOperation(d, op), doc);
-            const entry: THistoryEntry = {tx, inverseOps, selectionBefore: selection, selectionAfter: selection};
-            const nextHistory = pushHistory(history, entry);
-
-            setDoc(nextDoc);
-            setHistory(nextHistory);
-
-            persistDoc(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
+            if (changed.length > 0) record([{kind: 'setCells', cells: changed}], source);
         },
         reorderRowsByName: (source: TTxSource = 'user') => {
-            const {doc, history, selection} = getState();
+            const {doc} = getState();
 
             if (doc.rows.length <= 1) return;
 
@@ -609,21 +522,8 @@ export function useShiftEditorCommands() {
 
             if (prevOrder.every((v, i) => v === nextOrder[i])) return;
 
-            const tx: TTransaction<TOperation> = {
-                ops: [{kind: 'reorderRows', prevOrder, nextOrder}],
-                source,
-                timestamp: Date.now(),
-            };
-            const inverseOps = invertOps(tx.ops);
-            const nextDoc = tx.ops.reduce((d, op) => applyOperation(d, op), doc);
-            const entry: THistoryEntry = {tx, inverseOps, selectionBefore: selection, selectionAfter: null};
-            const nextHistory = pushHistory(history, entry);
-
-            setDoc(nextDoc);
+            record([{kind: 'reorderRows', prevOrder, nextOrder}], source);
             setSelection(null);
-            setHistory(nextHistory);
-
-            persistDoc(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
         },
         copy: (): TClipboardPayload | null => {
             const {doc, selection} = getState();
@@ -631,7 +531,7 @@ export function useShiftEditorCommands() {
             return copySelection(doc, selection);
         },
         paste: (payload: TClipboardPayload, source: TTxSource = 'user') => {
-            const {doc, selection, history, editorMode} = getState();
+            const {doc, selection, editorMode} = getState();
 
             if (!selection) return;
 
@@ -729,26 +629,7 @@ export function useShiftEditorCommands() {
 
             if (filteredCells.length === 0 && fixedDelta.length === 0) return;
 
-            const op: TSetCellsOp = {
-                kind: 'setCells',
-                cells: filteredCells,
-                fixedDelta: fixedDelta.length > 0 ? fixedDelta : undefined,
-            };
-            const tx: TTransaction<TOperation> = {ops: [op], source, timestamp: Date.now()};
-            const inverseOps = invertOps(tx.ops);
-            const nextDoc = applyOperation(doc, op);
-
-            setDoc(nextDoc);
-
-            if (editorMode !== 'fixed') {
-                const entry: THistoryEntry = {tx, inverseOps, selectionBefore: selection, selectionAfter: selection};
-                const nextHistory = pushHistory(history, entry);
-
-                setHistory(nextHistory);
-                persistDoc(nextDoc, nextHistory, scheduleViolationsFromState(getState()));
-            } else {
-                persistDocImmediate(nextDoc, history, scheduleViolationsFromState(getState()));
-            }
+            recordEdit({kind: 'setCells', cells: filteredCells, fixedDelta: fixedDelta.length > 0 ? fixedDelta : undefined}, source);
         },
         undo: () => {
             const {doc, history, selection} = getState();
