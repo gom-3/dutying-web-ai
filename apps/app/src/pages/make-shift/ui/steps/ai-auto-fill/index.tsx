@@ -2588,8 +2588,13 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     };
     const handleOpenAutofill = () => {
         const currentDoc = useShiftEditorStore.getState().doc;
+        // Pins and requests alone are not a result: clearing the table to rebuild it leaves only those.
         const hasResultCells = currentDoc.rows.some((row) =>
-            row.cells.some((cell, column) => cell != null && !currentDoc.requestCells[`${row.workerId}|${currentDoc.columns[column]}`]),
+            row.cells.some((cell, column) => {
+                const key = `${row.workerId}|${currentDoc.columns[column]}`;
+
+                return cell != null && !currentDoc.requestCells[key] && !currentDoc.fixedCells[key];
+            }),
         );
 
         // A paused generation review from an older visit must not trap a filled
@@ -2616,8 +2621,8 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         if (
             isAiGenerating ||
             isAiLoadingOverlayFinishing ||
-            (autofillFlow?.status === 'completed' && !changedSinceGeneration) ||
-            (hasResultCells && (conversationEnabled || (hasGeneratedSchedule && !changedSinceGeneration)))
+            (hasResultCells &&
+                (conversationEnabled || ((autofillFlow?.status === 'completed' || hasGeneratedSchedule) && !changedSinceGeneration)))
         ) {
             setIsSnapshotSidebarOpen(false);
             setIsAdjustDialogOpen(true);
