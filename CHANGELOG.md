@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.76 - 2026-12-31
+
+- `@dutying/app` (patch): 근무표를 다시 채우기 전에 고정할 근무를 항상 확인합니다. 고정·신청 근무만 남은 표에서 AI 채우기를 누르면 새로 채우기로 이어지고, 월 휴무 목표는 설정 화면·근무표·자동채우기가 서버 값 하나를 함께 씁니다.
+
 ## 1.3.75 - 2026-12-24
 
 - `@dutying/app` (patch): 조절과 자동완성에서 사용 가능한 확정표를 자동으로 참고하고 고정 해제 답변을 최신 질문에 연결합니다. 취소한 검증 결과를 무시하고 용량이 큰 사진은 압축해 업로드합니다.
@@ -48,6 +52,7 @@ Entries are generated from pending `.changeset/*.md` files when `pnpm run change
 - `@dutying/app` (patch): Connect Free AI limits to verified Plus trial signup, preserve the current schedule across card registration, and translate trial and conversion guidance in all supported web languages.
 
 Limit new web billing and commercial AI restrictions to the Korean interface while preserving legacy free access in other languages and existing contract management.
+
 - `@dutying/app` (patch): Keep a translated subscription-management entry for ward owners using a non-Korean interface while preserving the free flow and hiding new paid signup.
 - `@dutying/app` (patch): 근무유형 설정에서 다른 근무유형이 보유한 약어를 검사하고, 중복이 발생하면 편집한 약어 칸으로 이동해 바로 수정할 수 있습니다.
 
@@ -97,6 +102,7 @@ Limit new web billing and commercial AI restrictions to the Korean interface whi
 필수 동의를 체크박스와 펼침 버튼이 있는 한 줄로 묶습니다. 펼치면 정기결제 이용약관·환불정책을 팝업으로 열 수 있으며, 펼침과 동의 상태는 독립적으로 동작합니다. 펼침 버튼에 마우스를 올리면 배경 없이 화살표 색만 바뀝니다.
 
 카드 등록 오류는 연한 빨간색 배경과 오류 아이콘으로 구분해 안내합니다. 사용자가 카드 등록을 취소한 경우에는 중립 색상으로 표시합니다.
+
 - `@dutying/app` (patch): Plus 결제와 구독 적용이 완료되면 단계 표시 대신 완료 안내, 결제 내역, 구독 관리 버튼을 표시합니다. 서버가 적용 완료를 확인한 주문에만 완료 화면을 제공하며, 상세 내역이 누락되어도 확인된 결제 결과를 유지합니다. 좁은 화면과 글자 확대에 맞춰 내역을 재배치하고 완료 안내로 키보드 초점을 이동합니다.
 - `@dutying/app` (patch): 근무표 생성이 막힐 때 인력 부족 조건과 가능한 조치를 표시하고, 해석 시간 초과나 월 전체 채우기 선택 이후에도 대화를 이어갈 수 있게 합니다.
 
