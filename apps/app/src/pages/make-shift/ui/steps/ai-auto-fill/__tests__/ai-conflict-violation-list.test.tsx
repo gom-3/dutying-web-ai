@@ -53,7 +53,7 @@ describe('legacy conflict evidence display', () => {
 
         for (const date of ['03', '05', '07', '15', '17', '27']) expect(screen.getByText(`2026-11-${date}`)).toBeVisible();
 
-        expect(screen.getByText('가상간호사 · 7일 연속 / 허용 최대 5일')).toBeVisible();
+        expect(screen.getByText('가상간호사 · 제안 7일 연속 / 허용 최대 5일')).toBeVisible();
         expect(screen.getByText('확인된 날짜 · 2026-11-01')).toBeVisible();
     });
     it.each(['MIN', 'MAX', 'EXACT'])('supports STAFF_COUNT_BY_SHIFT %s without shortening custom shift codes', (operator) => {
@@ -110,7 +110,7 @@ it('replays the anonymized production response without dropping dates or claimin
     );
     expect(screen.getAllByRole('table')).toHaveLength(2);
     expect(screen.getAllByText('정확히 4명')).toHaveLength(8);
-    expect(screen.getByText('간호사 9 · 7일 연속 / 허용 최대 5일')).toBeVisible();
+    expect(screen.getByText('간호사 9 · 제안 7일 연속 / 허용 최대 5일')).toBeVisible();
     expect(screen.getByText('확인된 날짜 · 2026-11-01')).toBeVisible();
     expect(screen.queryByText(/6.*→.*7/)).not.toBeInTheDocument();
     expect(screen.queryByText('간호사 1')).not.toBeInTheDocument();
@@ -140,10 +140,10 @@ it('preserves either lower-bound signal while keeping the observed run context a
 
         const minimum = magnitudeIsLowerBound === true || runLengthIsLowerBound === true;
 
-        expect(screen.getByText(`가상간호사 · ${minimum ? '최소 ' : ''}7일 연속 / 허용 최대 5일`)).toBeVisible();
+        expect(screen.getByText(`가상간호사 · 제안 ${minimum ? '최소 ' : ''}7일 연속 / 허용 최대 5일`)).toBeVisible();
         expect(screen.getByText('확인된 날짜 · 2026-10-26 – 2026-11-01')).toBeVisible();
         expect(violation.period).toEqual({dates: ['2026-11-01']});
 
-        if (minimum) expect(screen.queryByText('가상간호사 · 7일 연속 / 허용 최대 5일')).not.toBeInTheDocument();
+        if (minimum) expect(screen.queryByText('가상간호사 · 제안 7일 연속 / 허용 최대 5일')).not.toBeInTheDocument();
     }
 });
