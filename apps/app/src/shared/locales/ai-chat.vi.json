@@ -400,27 +400,7 @@
         "reviewDraft": {
             "status": "Dự án cần xem xét",
             "completed": "Kế hoạch kế hoạch của bạn đã sẵn sàng!",
-            "next": "Xem xét các quy tắc được nêu rõ và điều chỉnh các thay đổi khi cần thiết.",
-            "notice": "Dự thảo này có các quy tắc để xem xét. sửa chúng trước khi xác nhận lịch trực."
-        },
-        "resultInfo": {
-            "title": "Các mục để xem xét",
-            "baselineTitle": "Kiểm tra lịch trực ban đầu",
-            "baselineNote": "Những kiểm tra này mô tả lịch trực trước khi yêu cầu này. họ không xác định tại sao yêu cầu thất bại.",
-            "candidateTitle": "Chẩn đoán ứng cử viên chưa được áp dụng",
-            "candidateNote": "Những kiểm tra này mô tả ứng viên được tính toán. nó không được áp dụng cho lịch trực hiện tại của bạn.",
-            "hard": "Đánh giá {{count}} các quy tắc cần thiết.",
-            "soft": "{{count}} quy tắc ưu tiên vẫn không được thực hiện.",
-            "rule": "Điều kiện yêu cầu",
-            "remaining": "{{label}} · {{count}} còn lại",
-            "singleNight": "Chuyến đi một đêm: {{before}} → {{after}}",
-            "unknown": "Kết quả này vẫn chưa được so sánh.",
-            "goal": {
-                "SATISFIED": "Mục tiêu được yêu cầu đã được đáp ứng.",
-                "IMPROVED_UNMET": "Kết quả đã được cải thiện, nhưng mục tiêu không được đáp ứng đầy đủ.",
-                "NOT_IMPROVED": "Lần này mục tiêu không cải thiện.",
-                "NOT_EVALUABLE": "Không có đủ thông tin để đánh giá mục tiêu."
-            }
+            "next": "Xem xét các quy tắc được nêu rõ và điều chỉnh các thay đổi khi cần thiết."
         },
         "evidence": {
             "title": "Ngày nghỉ, nghỉ ngơi và yêu cầu",
@@ -544,18 +524,18 @@
             "dateUnavailable": "Ngày không sẵn dùng",
             "date": "Ngày",
             "shift": "Chuyển đổi",
-            "proposed": "đề nghị",
+            "proposed": "Đã phân công",
             "required": "Bắt buộc",
             "people": "{{count}} điều dưỡng",
             "staffingTable": "Độ bền theo ngày",
             "reportedDates": "Ngày xác nhận",
             "subjectUnavailable": "Y tá không sẵn dùng",
-            "staffing": "{{shift}} · đề xuất {{actual}} điều dưỡng / yêu cầu {{requirement}}",
+            "staffing": "{{shift}} · đã phân công {{actual}} điều dưỡng / yêu cầu {{requirement}}",
             "staffMinimum": "- {{count}} điều dưỡng",
             "staffMaximum": "- Hơn {{count}} điều dưỡng",
             "staffExact": "Đúng {{count}} điều dưỡng",
-            "consecutive": "{{subject}} · Đề nghị {{actual}} ngày liên tiếp / Tối đa {{expected}} ngày",
-            "consecutiveLowerBound": "{{subject}} · Ưu đãi ít nhất {{actual}} ngày liên tiếp / Tối đa {{expected}} ngày",
+            "consecutive": "{{subject}} · {{actual}} ngày liên tiếp / Tối đa {{expected}} ngày",
+            "consecutiveLowerBound": "{{subject}} · Ít nhất {{actual}} ngày liên tiếp / Tối đa {{expected}} ngày",
             "moreIssues": "Hiển thị {{count}} các vấn đề khác",
             "applyNotice": "Quy trình áp dụng kết quả này và đánh dấu các điều kiện không được đáp ứng bằng màu đỏ. cài đặt ban đầu của bạn vẫn giữ nguyên.",
             "expired": "Bản ghi đã thay đổi hoặc đánh giá này đã hết hạn. xem lại yêu cầu của bạn.",
@@ -917,7 +897,6 @@
             "searchNoImprovement": "Tìm kiếm này không tìm thấy bất kỳ điều chỉnh nào cải thiện yêu cầu của bạn. điều này không chứng minh rằng cải thiện là không thể. lịch trực của bạn không thay đổi.",
             "staffingShortage": "{{date}} {{shift}}: {{actual}} nhân viên / {{required}} yêu cầu",
             "partialCoverage": "Một số điều kiện vẫn chưa được kiểm tra vì có các ô trắng.",
-            "details": "Thêm về những thay đổi này",
             "candidateUnavailable": "Ưu đãi này không thể được xác minh và không được áp dụng. yêu cầu một lần nữa sử dụng lịch trực hiện tại.",
             "STRATEGY_ONLY": "Một hướng để xem xét đã sẵn sàng. lịch trực của bạn không thay đổi. Thêm chi tiết về mục tiêu hoặc điều kiện.",
             "selectedReview": "Thay đổi lịch trực, xem xét kết quả.",
@@ -928,13 +907,6 @@
                 "UNCHANGED": "không thay đổi",
                 "UNSATISFIED": "Không gặp",
                 "UNVERIFIED": "Cần kiểm tra"
-            },
-            "delta": {
-                "unchanged": "điều kiện không thay đổi",
-                "improved": "Tốt hơn điều kiện",
-                "resolved": "Điều kiện giải quyết",
-                "new": "Điều kiện mới để kiểm tra",
-                "worsened": "Những điều kiện cần chú ý hơn"
             },
             "SATISFIED": "- Thay đổi lịch trực theo yêu cầu",
             "IMPROVED": "Cải thiện lịch trực theo hướng được yêu cầu",
@@ -959,7 +931,6 @@
             "nurse": "Nữ điều dưỡng",
             "changes": "Thay đổi đề xuất",
             "warnings": "Vui lòng kiểm tra",
-            "concessions": "Trước đây đã được sử dụng các giao dịch được phép",
             "undo": "Trong những thay đổi này",
             "changesUndone": "Những thay đổi này đã không có.",
             "previousResult": "Kết quả lịch trực trước",

@@ -3,6 +3,7 @@ import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {isGenerateReviewDraft, pairedNightStaffingMessage} from '../../../model/ai-execution-failure';
 import {authoringExplanationKey, authoringMessageKey, authoringOutcome} from '../../../model/intent-first-authoring';
 import type {TConversationOperation} from '../../../model/schedule-conversation-api';
+import {AiConflictViolationList} from './ai-conflict-violation-list';
 import {AiRequestOutcome} from './ai-request-outcome';
 import {AiScheduleResultCard} from './ai-schedule-result-card';
 
@@ -11,7 +12,6 @@ export function AiConversationResult({
     appliedLocally = false,
     undone = false,
     dismissDetails = false,
-    preview,
     changeSummary,
     children,
     actions,
@@ -22,7 +22,6 @@ export function AiConversationResult({
     undone?: boolean;
     dismissDetails?: boolean;
     attempt: number;
-    preview?: ReactNode;
     changeSummary?: ReactNode | ((inline: boolean) => ReactNode);
     children?: ReactNode;
     actions?: ReactNode;
@@ -57,9 +56,10 @@ export function AiConversationResult({
     const compactResult = historical || (completedChanges && (appliedLocally || savedForLater));
     const qualityWarnings = authoring?.requestPriority?.userQualityWarnings ?? [];
     const showPartialCoverage = authoring?.validation.coverage === 'PARTIAL' && !result?.candidate;
+    const unmetRules = result?.validation?.violations.filter((violation) => violation.severity === 'HARD') ?? [];
     const hasUnmetConditions =
         (result?.validation?.summary.hardCount ?? 0) > 0 ||
-        result?.validation?.violations.some((violation) => violation.severity === 'HARD') === true ||
+        unmetRules.length > 0 ||
         requestState === 'PARTIAL' ||
         requestState === 'UNSATISFIED' ||
         authoring?.clauses.some((clause) => clause.status === 'UNSATISFIED') === true;
@@ -157,6 +157,10 @@ export function AiConversationResult({
                     ? new Set(result.changedCells.map((cell) => cell.shiftNurseId)).size
                     : undefined
             }
+            notice={
+                // The table leaves staffing shortages out while it is being edited, so this is where they are named.
+                !historical && appliedWithReview && unmetRules.length > 0 && <AiConflictViolationList review={{violations: unmetRules}} />
+            }
             compact={compactResult}
             historical={historical}
             dismissDetails={dismissDetails}
@@ -178,7 +182,6 @@ export function AiConversationResult({
                         ? t('aiAutofillUi.conversationResult.reviewTheHighlightedRulesAndAdjustShiftsWhereNeeded')
                         : scope
             }
-            preview={preview}
             actions={historical && undone ? undefined : actions}
             secondaryActions={secondaryActions}
         >

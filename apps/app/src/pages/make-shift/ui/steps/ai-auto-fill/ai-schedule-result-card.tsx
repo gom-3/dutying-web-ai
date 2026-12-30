@@ -15,6 +15,7 @@ export function AiScheduleResultCard({
     outcomeLabel,
     changedCount,
     changedPeople,
+    notice,
     compact = false,
     historical = false,
     dismissDetails = false,
@@ -33,6 +34,8 @@ export function AiScheduleResultCard({
     outcomeLabel?: string;
     changedCount?: number;
     changedPeople?: number;
+    /** Stays in view even when the rest of the result is folded into the details. */
+    notice?: ReactNode;
     compact?: boolean;
     historical?: boolean;
     dismissDetails?: boolean;
@@ -152,6 +155,7 @@ export function AiScheduleResultCard({
                         </Dialog.Root>
                     )}
                 </header>
+                {notice && <div className="mt-2">{notice}</div>}
                 {!compact && (
                     <>
                         {resultBody}

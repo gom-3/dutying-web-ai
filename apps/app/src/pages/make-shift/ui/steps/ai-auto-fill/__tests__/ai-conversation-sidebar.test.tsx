@@ -4160,7 +4160,6 @@ describe('persistent schedule sidebar', () => {
 
         expect(within(failure).getByRole('alert')).toHaveTextContent('현재 근무표를 유지했어요.');
         expect(within(failure).queryByTestId('conversation-result-preview')).not.toBeInTheDocument();
-        expect(within(failure).queryByText(i18n.t('aiAdjust.resultInfo.title'))).not.toBeInTheDocument();
         expect(within(failure).getByRole('button', {name: '변경 제안 보기'})).toBeVisible();
         expect(within(failure).getByRole('button', {name: '다시 계산하기'})).toBeEnabled();
         expect(within(failure).getByRole('button', {name: '요청 수정하기'})).toBeEnabled();
