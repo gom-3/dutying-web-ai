@@ -5,7 +5,7 @@ export const aiAutofillPageKo = {
     candidateUnavailable: '근무표가 바뀌었거나 이미 처리한 변경안이라 반영할 수 없어요.',
     undoUnavailable: '다른 편집 내용이 있어 이전 반영을 취소하지 않았어요. 현재 근무표를 확인해 주세요.',
     batchConfirm:
-        '계산 결과 {{count}}칸을 작성 중인 근무표에 반영할까요? 직접 수정한 내용은 바뀔 수 있어요. 고정한 근무와 신청 근무는 유지해요. 결과를 검토한 뒤 저장·확정해 주세요. 사용 횟수는 추가로 차감하지 않아요.',
+        '계산 결과 {{count}}칸을 작성 중인 근무표에 반영할까요? 직접 넣은 근무와 고정·신청 근무는 그대로 둬요. 결과를 검토한 뒤 저장·확정해 주세요. 사용 횟수는 추가로 차감하지 않아요.',
     batchInvalid:
         '현재 팀, 작성 중인 달, 간호사 명단과 계산 결과가 맞는지 확인해 주세요. 저장·확정 전에 현재 근무 조건을 다시 확인해야 해요.',
     batchReady: '여러 팀의 근무표를 만들었어요. 현재 명단과 보호할 근무를 확인한 뒤 불러와 주세요.',
@@ -19,7 +19,7 @@ export const aiAutofillPageEn: typeof aiAutofillPageKo = {
     candidateUnavailable: 'The schedule has changed or this result has already been processed, so it cannot be applied.',
     undoUnavailable: 'Other edits prevent this adjustment from being safely undone.',
     batchConfirm:
-        'Apply {{count}} generated cells to this draft? Unsaved edits may change. Fixed and requested cells stay protected. Review before saving or confirming. No additional use is charged.',
+        'Apply {{count}} generated cells to this draft? Shifts you entered, fixed or requested stay the same. Review before saving or confirming. No additional use is charged.',
     batchInvalid:
         'Check the result’s team, month, roster and validation status. Validate against current rules before saving or confirming.',
     batchReady: 'Review the batch result against the current roster and protected shifts.',
@@ -33,7 +33,7 @@ export const aiAutofillPageJa: typeof aiAutofillPageKo = {
     candidateUnavailable: '勤務表が変更されたか、この調整案がすでに処理されているため適用できません。',
     undoUnavailable: 'ほかの編集があるため、調整結果を安全に元に戻せません。',
     batchConfirm:
-        '生成した{{count}}マスを現在の下書きに適用しますか？手動で編集した内容が変わる場合があります。固定済みの勤務と希望勤務は維持されます。内容を確認してから、別途保存・確定してください。追加の利用回数は消費しません。',
+        '生成した{{count}}マスを現在の下書きに適用しますか？自分で入力した勤務と固定済み・希望勤務は維持されます。内容を確認してから、別途保存・確定してください。追加の利用回数は消費しません。',
     batchInvalid: '結果のチーム・作成月・メンバー・検証状態を確認してください。保存・確定する前に、現在のルールで再検証が必要です。',
     batchReady: '複数チームの生成結果が用意できました。現在のメンバーと保護する勤務を確認してから読み込んでください。',
     batchReview: '結果を読み込んで確認する · 追加消費なし',

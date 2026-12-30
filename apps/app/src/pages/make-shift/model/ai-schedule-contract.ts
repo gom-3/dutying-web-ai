@@ -20,8 +20,6 @@ export type TAiScheduleRequest = {
     idempotencyKey?: string;
     /** 값이 있으면 조절이다. doc 이 곧 시드이므로 재생성처럼 칸을 비우지 않고 그대로 보낸다. */
     adjust?: TAutofillAdjustDto;
-    /** 조절에서만 넘긴다. 고정·신청 셀에 더해 마지막 자동완성 이후 사용자가 고친 칸까지 포함. */
-    lockedCellKeys?: string[];
     signal?: AbortSignal;
 };
 

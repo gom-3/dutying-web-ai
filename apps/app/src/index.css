@@ -230,11 +230,6 @@
     .ai-adjust-sidebar:is([data-preparing='true'], [data-loading='true']) > header {
         height: 64px;
     }
-    /* Keep the fixed-shift preparation actions together on small screens. */
-    .ai-adjust-sidebar[data-preparing='true']:has([data-fixed-selection='true']) {
-        top: 0;
-        height: 100dvh;
-    }
     html[data-make-ai-preparing='true'] .ai-autofill-root__main {
         padding-bottom: 52dvh;
     }

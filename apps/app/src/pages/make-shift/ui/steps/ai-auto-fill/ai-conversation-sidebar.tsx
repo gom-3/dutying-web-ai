@@ -9,6 +9,7 @@ import {useKoreanBillingLanguage} from '@/features/commercial/locale-policy';
 import type {TBeforeTrialRegistration} from '@/features/commercial/trial-editor-return';
 import {wardBillingPath} from '@/features/commercial/ward-billing-path';
 import {snapshotDetailToDoc, useShiftEditorCommands, useShiftEditorStore} from '@/features/shift-editor';
+import {getFillableCells} from '@/features/shift-editor/model/cell-origin';
 import {mergePreviousShiftContext} from '@/features/shift-editor/model/previous-shift-context';
 import {buildAutofillDTO} from '@/features/shift-editor/model/schedule-authoring';
 import i18n from '@/i18n';
@@ -49,7 +50,6 @@ import {
     requestTextForTurn,
     semanticRecovery,
     unexecutedRequestForRecovery,
-    semanticFillPolicy,
 } from '../../../model/conversation-presentation';
 import {isConversationSuggestionCurrent, isFailureSuggestionAvailable} from '../../../model/conversation-suggestion';
 import {INTENT_FIRST_CONTRACT, canApplyAuthoringResult, canSelectAuthoringCandidate} from '../../../model/intent-first-authoring';
@@ -121,14 +121,11 @@ type TProps = {
     autofillFlow?: TAutofillFlow | null;
     onNewConversation?: () => void;
     spotlightSelector?: string;
-    spotlightInteractive?: boolean;
-    onPrepareGeneration?: () => void;
+    onPrepareGeneration: () => void;
     isGenerationReady?: () => boolean;
-    getProtectedCellKeys?: () => string[];
     onEditSchedule?: () => void;
     onRecoverGeneration?: () => void;
     onPrepareAdjustment?: (kind?: 'generation' | 'adjustment') => Promise<void>;
-    generationFillPolicy?: 'EMPTY_ONLY' | 'REBUILD_UNLOCKED';
     onClose: () => void;
     onOpenConstraints?: () => void;
     wardId: number;
@@ -143,7 +140,6 @@ type TProps = {
     chatQuotaExhausted?: boolean;
     beforeTrialRegister?: TBeforeTrialRegistration;
     generationRequest: number;
-    rebuildRequest: number;
     onApplied: (operation?: TConversationOperation) => void;
     onConfirmStaffingException?: (operationId: string) => void;
     canConfirmStaffingException?: boolean;
@@ -266,14 +262,11 @@ export default function AiConversationSidebar({
     autofillFlow,
     onNewConversation,
     spotlightSelector,
-    spotlightInteractive,
     onPrepareGeneration,
     isGenerationReady,
-    getProtectedCellKeys,
     onEditSchedule,
     onRecoverGeneration,
     onPrepareAdjustment,
-    generationFillPolicy = 'EMPTY_ONLY',
     onClose,
     onOpenConstraints,
     wardId,
@@ -288,7 +281,6 @@ export default function AiConversationSidebar({
     chatQuotaExhausted: configuredChatQuotaExhausted = false,
     beforeTrialRegister,
     generationRequest,
-    rebuildRequest,
     onApplied,
     onConfirmStaffingException,
     canConfirmStaffingException,
@@ -412,7 +404,6 @@ export default function AiConversationSidebar({
     const [undoneOperationIds, setUndoneOperationIds] = useState(storedTranscript?.undoneOperationIds ?? []);
     const [reapplyTarget, setReapplyTarget] = useState<TConversationOperation | null>(null);
     const [pendingBranch, setPendingBranch] = useState<TConversationDetail | null>(null);
-    const [rebuild, setRebuild] = useState(false);
     const [selectedSuggestion, setSelectedSuggestion] = useState<{op: TConversationOperation; suggestion: TFailureSuggestion}>();
     const mounted = useRef(true);
     const initialized = useRef(false);
@@ -420,7 +411,6 @@ export default function AiConversationSidebar({
     const conflictedDraft = useRef<{base: TConversationDetail; latest?: TResultVersion} | null>(null);
     const preserveGenerationComposer = useRef(false);
     const lastGeneration = useRef(0);
-    const lastRebuild = useRef(0);
     const pendingKey = `dutying.conversation:${chatOwner?.replace('ward-admin:', 'admin:') ?? 'anonymous'}:${wardId}:${teamId}:${year}:${month}`;
     const copy = (korean: string, english: string) => (i18n.language.startsWith('ko') ? korean : english);
     const install = (next: TConversationDetail) => {
@@ -546,12 +536,12 @@ export default function AiConversationSidebar({
             draftRevision: state.draftRevision,
             rulesHash: state.rulesHash ?? '',
         });
-        const protectedKeys = new Set(getProtectedCellKeys?.());
+        const lockedKeys = new Set(draft.lockedCellKeys);
 
         return {
             ...draft,
             carryOverCells: draft.carryOverCells ?? [],
-            cells: draft.cells.map((cell) => (protectedKeys.has(`${cell.shiftNurseId}:${cell.date}`) ? {...cell, fixed: true} : cell)),
+            cells: draft.cells.map((cell) => (lockedKeys.has(`${cell.shiftNurseId}:${cell.date}`) ? {...cell, fixed: true} : cell)),
         };
     };
     const localDraft = dto();
@@ -564,10 +554,18 @@ export default function AiConversationSidebar({
         Boolean(operation.resultVersionId) &&
         ['APPLIED', 'NOT_APPLIED_SOURCE_CHANGED'].includes(operation.applyStatus) &&
         Boolean(operation.result && canApplyAuthoringResult(operation.result, operation.sourceVersionId));
+    // 저장된 결과로 돌아가는 것은 사용자가 고른 일이라, 직접 고정했거나 신청한 근무만 막는다.
     const canRestoreVersion = (version: TResultVersion) => {
-        const cells = new Map(version.cells.map((cell) => [`${cell.shiftNurseId}:${cell.date}`, cell.wardShiftTypeId ?? null]));
+        const {fixedCells, requestCells} = useShiftEditorStore.getState().doc;
+        const cells = new Map(version.cells.map((cell) => [`${cell.shiftNurseId}|${cell.date}`, cell.wardShiftTypeId ?? null]));
 
-        if (dto().cells.some((cell) => cell.fixed && cells.get(`${cell.shiftNurseId}:${cell.date}`) !== (cell.wardShiftTypeId ?? null))) {
+        if (
+            dto().cells.some(({shiftNurseId, date, wardShiftTypeId}) => {
+                const key = `${shiftNurseId}|${date}`;
+
+                return (fixedCells[key] === true || requestCells[key] === true) && cells.get(key) !== (wardShiftTypeId ?? null);
+            })
+        ) {
             setNotice(t('aiConversationSidebar.authoring.protectedRestore'));
 
             return false;
@@ -938,12 +936,10 @@ export default function AiConversationSidebar({
     };
     const execute = async (
         operationType: 'GENERATE' | 'ADJUST',
-        fillPolicy?: 'EMPTY_ONLY' | 'REBUILD_UNLOCKED',
         interpretationId?: string,
         selection?: {op: TConversationOperation; suggestion: TFailureSuggestion},
         conflict?: TConversationOperation,
         refreshBeforeExecution = false,
-        submittedText?: string,
         retryAdjustment?: TConversationOperation,
     ) => {
         let retryReviewError: unknown;
@@ -959,6 +955,9 @@ export default function AiConversationSidebar({
                     throw Object.assign(new Error('Generation quota exhausted'), {serverCode: 'AI_QUOTA_EXHAUSTED'});
 
                 if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) throw new Error(t('aiAdjust.allFixed'));
+
+                if (operationType === 'GENERATE' && getFillableCells(useShiftEditorStore.getState().doc).size === 0)
+                    throw new Error(t('aiAdjust.preparation.noEditableCells'));
 
                 if (selection || conflict?.result?.candidate || refreshBeforeExecution || retryAdjustment) await refresh();
 
@@ -989,6 +988,8 @@ export default function AiConversationSidebar({
                     throw new AiConversationInputError('expiredSuggestion');
 
                 const uiRevision = useShiftEditorStore.getState().draftRevision;
+                // 지킬 칸은 이미 잠겨 있으니 나머지를 모두 채우라고 보낸다. 빈칸만 채우라는 요청은 서버가 해석한 계획을 보고 좁힌다.
+                const fillPolicy = conflict?.fillPolicy === 'EMPTY_ONLY' ? 'EMPTY_ONLY' : 'REBUILD_UNLOCKED';
                 // Preserve the exact request on response loss; retry never creates a second action.
                 const saved = readPendingExecution(sessionStorage, pendingKey);
 
@@ -999,7 +1000,6 @@ export default function AiConversationSidebar({
                         surfaceVersion: 'conversation-minimal-v1',
                         entryChoice: operationType === 'GENERATE' ? 'regenerate' : 'modify',
                         inputMode: 'request',
-                        ...(submittedText ? {typedText: submittedText} : {}),
                     },
                     ...(intentFirstEnabled ? {authoringContractVersion: INTENT_FIRST_CONTRACT} : {}),
                     monthlyRestRequirement: await loadMonthlyRestRequirement(wardId, teamId, shift, year, month),
@@ -1018,7 +1018,7 @@ export default function AiConversationSidebar({
                     ...(!conflict?.result?.candidate && conflict?.result?.conflictReview
                         ? {conflictReviewToken: conflict.result.conflictReview.token, conflictConfirmed: true}
                         : {}),
-                    ...(fillPolicy ? {fillPolicy, rebuildConfirmed: fillPolicy === 'REBUILD_UNLOCKED'} : {}),
+                    ...(operationType === 'GENERATE' ? {fillPolicy, rebuildConfirmed: fillPolicy === 'REBUILD_UNLOCKED'} : {}),
                     ...(interpretationId ? {interpretationId} : {}),
                     ...(retryAdjustment ? {retryOperationId: retryAdjustment.operationId} : {}),
                     ...(() => {
@@ -1051,14 +1051,9 @@ export default function AiConversationSidebar({
                           }
                         : {}),
                 };
-                // Only an unsent plain empty-cell fill can restart as a new generation.
-                // Rebuild, interpreted requests, failure suggestions and consent keep their review path.
-                const canRetryGeneration =
-                    operationType === 'GENERATE' &&
-                    (fillPolicy === undefined || fillPolicy === 'EMPTY_ONLY') &&
-                    !interpretationId &&
-                    !selection &&
-                    !conflict;
+                // Only an unsent plain generation can restart as a new one.
+                // Interpreted requests, failure suggestions and consent keep their review path.
+                const canRetryGeneration = operationType === 'GENERATE' && !interpretationId && !selection && !conflict;
 
                 if (request.authoringContractVersion === INTENT_FIRST_CONTRACT) {
                     const latest = detailRef.current;
@@ -1127,8 +1122,6 @@ export default function AiConversationSidebar({
                 if (selection) setSelectedSuggestion(undefined);
 
                 await applyCompleted(operation, uiRevision, request.candidateDigest);
-
-                if (submittedText) setText((value) => (value.trim() === submittedText ? '' : value));
 
                 window.dispatchEvent(new Event('dutying:commercial-usage-changed'));
             },
@@ -1324,7 +1317,7 @@ export default function AiConversationSidebar({
                 reviewedPreparation.current = null;
                 preparationReviewTurn.current = null;
 
-                await execute(plan.generationIntent ? 'GENERATE' : 'ADJUST', semanticFillPolicy(plan.generationIntent), confirmedId);
+                await execute(plan.generationIntent ? 'GENERATE' : 'ADJUST', confirmedId);
             }
         } catch (cause) {
             if (mounted.current && sidebarOpen.current) setError(aiConversationFailure(cause));
@@ -1432,11 +1425,7 @@ export default function AiConversationSidebar({
 
             if (interpretationId && mounted.current) {
                 reviewedPreparation.current = null;
-                await execute(
-                    confirmed.generationIntent ? 'GENERATE' : 'ADJUST',
-                    semanticFillPolicy(confirmed.generationIntent),
-                    interpretationId,
-                );
+                await execute(confirmed.generationIntent ? 'GENERATE' : 'ADJUST', interpretationId);
             }
         } catch (cause) {
             if (mounted.current) setError(aiConversationFailure(cause));
@@ -1604,7 +1593,6 @@ export default function AiConversationSidebar({
             } else {
                 await execute(
                     consent.operation.operationType,
-                    undefined,
                     consent.operation.interpretationId ?? undefined,
                     undefined,
                     consent.operation,
@@ -1614,7 +1602,6 @@ export default function AiConversationSidebar({
             return;
         }
 
-        const emptyOnly = isEmptyOnlyFillCommand(message);
         const hasPendingInterpretation =
             currentDetail?.conversation.latestInterpretationId &&
             !currentDetail.operations.some((operation) => operation.interpretationId === currentDetail.conversation.latestInterpretationId);
@@ -1625,7 +1612,7 @@ export default function AiConversationSidebar({
             !editingRequest &&
             !currentDetail?.conversationState?.pendingQuestion &&
             !hasPendingInterpretation &&
-            (isPlainAutofillCommand(message) || (emptyOnly && !currentDetail?.conversationState?.conditions?.length)) &&
+            isPlainAutofillCommand(message) &&
             !followup &&
             currentDetail &&
             !busy &&
@@ -1633,27 +1620,6 @@ export default function AiConversationSidebar({
             !awaitingAdjustment &&
             !preparing
         ) {
-            if (emptyOnly) {
-                if (isGenerationReady && !isGenerationReady()) return;
-
-                const id = `request:${++localSequence.current}`;
-                const createdAt = new Date().toISOString();
-                const after = Math.max(0, ...conversationEvents(currentDetail).map((event) => event.sequence));
-
-                setLocalEvents((events) => [
-                    ...events,
-                    {
-                        kind: 'local',
-                        id,
-                        sequence: Math.max(after, ...events.map((event) => event.sequence)) + 0.001,
-                        messages: [{role: 'user', text: message, createdAt}],
-                    },
-                ]);
-                await execute('GENERATE', 'EMPTY_ONLY', undefined, undefined, undefined, false, message);
-
-                return;
-            }
-
             setText('');
             chooseNextAction('regenerate', message);
 
@@ -1759,7 +1725,7 @@ export default function AiConversationSidebar({
                     if (followup && executionQuestion(current)?.id !== followup.id) throw new AiConversationInputError('staleRequest');
 
                     const linkedReply =
-                        (followup?.boundAnswer && emptyOnly) ||
+                        (followup?.boundAnswer && isEmptyOnlyFillCommand(message)) ||
                         (followup?.pinQuestion && /^고정\s*\d+칸만\s*해제(?:하고\s*다시\s*조절해\s*줘)?[.!]?$/.test(message.trim()));
                     const interpretedText = linkedReply
                         ? message
@@ -1936,7 +1902,6 @@ export default function AiConversationSidebar({
         setChange('ADD');
         setText('');
         setEditingRequest(null);
-        setRebuild(false);
         setPreview(null);
         setNotice(null);
         setError(null);
@@ -2368,7 +2333,7 @@ export default function AiConversationSidebar({
         if (automaticAttempts.current.has(key)) return;
 
         automaticAttempts.current.add(key);
-        void execute('ADJUST', undefined, turn.interpretationId);
+        void execute('ADJUST', turn.interpretationId);
     }, [
         intentFirstEnabled,
         detail,
@@ -2388,15 +2353,8 @@ export default function AiConversationSidebar({
 
         lastGeneration.current = generationRequest;
 
-        void execute('GENERATE', generationFillPolicy);
-    }, [generationRequest, detail, busy, open, preparing, generationFillPolicy]);
-
-    useEffect(() => {
-        if (rebuildRequest <= lastRebuild.current) return;
-
-        lastRebuild.current = rebuildRequest;
-        setRebuild(true);
-    }, [rebuildRequest]);
+        void execute('GENERATE');
+    }, [generationRequest, detail, busy, open, preparing]);
 
     useEffect(() => {
         onRequestBusyChange?.(operationBusy && !executing);
@@ -2413,10 +2371,9 @@ export default function AiConversationSidebar({
     }, [onBusyChange]);
 
     useEffect(() => {
-        if (autofillFlow?.kind === 'adjustment' || !preparing) return;
+        if (autofillFlow?.kind === 'adjustment' || !(preparing || autofillFlow?.status === 'running')) return;
 
         setEntryChoice(null);
-        setRebuild(false);
         setPreviousId(undefined);
 
         if (!preserveGenerationComposer.current) setText('');
@@ -2572,7 +2529,6 @@ export default function AiConversationSidebar({
         !activeTurns.length &&
         !currentOperations.length &&
         !text.trim() &&
-        !rebuild &&
         !pendingBranch &&
         !reviewingPlan;
     const composerHidden =
@@ -2808,9 +2764,8 @@ export default function AiConversationSidebar({
         if (choice === 'regenerate') {
             trackScheduleSignal('regeneration_selected');
 
-            if (regenerateWithCurrentConditions) void execute('GENERATE', 'REBUILD_UNLOCKED');
-            else if (onPrepareGeneration) onPrepareGeneration();
-            else setRebuild(true);
+            if (regenerateWithCurrentConditions) void execute('GENERATE');
+            else onPrepareGeneration();
         } else textarea.current?.focus();
     };
     const settingsHrefFor = (operation: TConversationOperation) => {
@@ -2854,7 +2809,6 @@ export default function AiConversationSidebar({
 
                         void execute(
                             operation.operationType as 'GENERATE' | 'ADJUST',
-                            operation.fillPolicy === 'REBUILD_UNLOCKED' ? 'REBUILD_UNLOCKED' : 'EMPTY_ONLY',
                             operation.interpretationId ?? undefined,
                             undefined,
                             operation,
@@ -2923,7 +2877,7 @@ export default function AiConversationSidebar({
             Date.parse(plan.planExpiresAt ?? '') > Date.now()
         ) {
             try {
-                await execute('ADJUST', undefined, turn.interpretationId ?? undefined, undefined, undefined, false, undefined, failure);
+                await execute('ADJUST', turn.interpretationId ?? undefined, undefined, undefined, false, failure);
 
                 return;
             } catch (cause) {
@@ -3175,9 +3129,7 @@ export default function AiConversationSidebar({
 
     return createPortal(
         <>
-            {open && preparing && spotlightSelector && (
-                <ConfirmationSpotlight spotlightSelector={spotlightSelector} interactive={spotlightInteractive} zIndex={1399} />
-            )}
+            {open && preparing && spotlightSelector && <ConfirmationSpotlight spotlightSelector={spotlightSelector} zIndex={1399} />}
             <aside
                 data-state={open ? 'open' : 'closed'}
                 data-preparing={preparing}
@@ -3250,8 +3202,7 @@ export default function AiConversationSidebar({
                                         onClick={() => {
                                             setNotice(null);
 
-                                            if (onPrepareGeneration) onPrepareGeneration();
-                                            else setRebuild(true);
+                                            onPrepareGeneration();
                                         }}
                                     >
                                         {t('aiConversationSidebar.retryWithUpdatedConditions')}
@@ -3482,9 +3433,6 @@ export default function AiConversationSidebar({
                                                                     onProceed={() =>
                                                                         execute(
                                                                             event.operation.operationType as 'GENERATE' | 'ADJUST',
-                                                                            event.operation.fillPolicy === 'REBUILD_UNLOCKED'
-                                                                                ? 'REBUILD_UNLOCKED'
-                                                                                : 'EMPTY_ONLY',
                                                                             event.operation.interpretationId ?? undefined,
                                                                             undefined,
                                                                             event.operation,
@@ -3559,7 +3507,6 @@ export default function AiConversationSidebar({
                                                             active={
                                                                 failureNeedsAction &&
                                                                 event.operation === latestOperation &&
-                                                                !rebuild &&
                                                                 !preparing &&
                                                                 !awaitingAdjustment &&
                                                                 !busy &&
@@ -3602,8 +3549,7 @@ export default function AiConversationSidebar({
                                                                                   return;
                                                                               }
 
-                                                                              if (onPrepareGeneration) onPrepareGeneration();
-                                                                              else setRebuild(true);
+                                                                              onPrepareGeneration();
                                                                           } else {
                                                                               const turn = detail.turns.find(
                                                                                   (turn) =>
@@ -3697,9 +3643,6 @@ export default function AiConversationSidebar({
                                                                     onProceed={() =>
                                                                         execute(
                                                                             event.operation.operationType as 'GENERATE' | 'ADJUST',
-                                                                            event.operation.fillPolicy === 'REBUILD_UNLOCKED'
-                                                                                ? 'REBUILD_UNLOCKED'
-                                                                                : 'EMPTY_ONLY',
                                                                             event.operation.interpretationId ?? undefined,
                                                                             undefined,
                                                                             event.operation,
@@ -3793,9 +3736,6 @@ export default function AiConversationSidebar({
                                                                     onProceed={() =>
                                                                         execute(
                                                                             event.operation.operationType as 'GENERATE' | 'ADJUST',
-                                                                            event.operation.fillPolicy === 'REBUILD_UNLOCKED'
-                                                                                ? 'REBUILD_UNLOCKED'
-                                                                                : 'EMPTY_ONLY',
                                                                             event.operation.interpretationId ?? undefined,
                                                                             undefined,
                                                                             event.operation,
@@ -3840,34 +3780,6 @@ export default function AiConversationSidebar({
                                         </AiConversationOperationStatus>
                                     ),
                                 )}
-                        {rebuild && (
-                            <AssistantMessage showTime>
-                                <p>{t('aiAdjust.regenerateTitle')}</p>
-                                <p className="mt-2 text-sm text-[#475467]">{t('aiAdjust.regenerateDescription')}</p>
-                                <div className="mt-3 flex gap-2">
-                                    <button
-                                        className={buttonClass}
-                                        disabled={busy || running || !detail}
-                                        onClick={() => {
-                                            setRebuild(false);
-                                            void execute('GENERATE', 'REBUILD_UNLOCKED');
-                                        }}
-                                    >
-                                        {t('aiAdjust.regenerating')}
-                                    </button>
-                                    <button
-                                        className={buttonClass}
-                                        disabled={busy || running}
-                                        onClick={() => {
-                                            setRebuild(false);
-                                            setEntryChoice(null);
-                                        }}
-                                    >
-                                        {t('aiConversationSidebar.cancel')}
-                                    </button>
-                                </div>
-                            </AssistantMessage>
-                        )}
                         {(historySaveFailed || composerSaveFailed) && (
                             <p role="status" className="text-xs text-[#667085]">
                                 {t('aiAdjust.preparation.historyUnavailable')}
@@ -3964,9 +3876,7 @@ export default function AiConversationSidebar({
                                                     type="button"
                                                     className={buttonClass}
                                                     disabled={conditionsDisabled || isAutofillBlocked}
-                                                    onClick={() =>
-                                                        void execute('GENERATE', 'EMPTY_ONLY', undefined, undefined, undefined, true)
-                                                    }
+                                                    onClick={() => void execute('GENERATE', undefined, undefined, undefined, true)}
                                                 >
                                                     {t('aiConversationSidebar.retryCurrentSchedule')}
                                                 </button>
@@ -4043,7 +3953,7 @@ export default function AiConversationSidebar({
                                 onClick={() => {
                                     const selected = selectedSuggestion;
 
-                                    void execute('ADJUST', undefined, selected.op.interpretationId ?? undefined, selected);
+                                    void execute('ADJUST', selected.op.interpretationId ?? undefined, selected);
                                 }}
                             >
                                 {t('aiConversationSidebar.applySuggestedChanges')}

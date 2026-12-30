@@ -5,7 +5,6 @@ import {
     clarificationQuestion,
     hasSemanticReviewContent,
     localizeConversationServerCopy,
-    semanticFillPolicy,
     semanticRecovery,
     semanticReviewGoals,
 } from '../../../model/conversation-presentation';
@@ -207,7 +206,6 @@ export function AiSemanticReview({
         !failed &&
         ['UNSUPPORTED', 'NEEDS_CLARIFICATION'].includes(plan.state) &&
         Boolean(plan.conditionGroups?.length);
-    const blankOnly = semanticFillPolicy(plan.generationIntent) === 'EMPTY_ONLY';
     const title = ready
         ? complete
             ? t('aiAutofillUi.semanticReview.theCalculationForTheseConditionsIsComplete')
@@ -216,7 +214,7 @@ export function AiSemanticReview({
               : plan.state === 'CONFIRMED'
                 ? t('aiAutofillUi.semanticReview.yourConfirmedConditions')
                 : plan.generationIntent
-                  ? t(blankOnly ? 'aiAdjust.fillEmptyTitle' : 'aiAdjust.regenerateTitle')
+                  ? t('aiAdjust.regenerateTitle')
                   : t('aiAutofillUi.semanticReview.shallWeAdjustItThisWay')
         : conflict
           ? t('aiAutofillUi.semanticReview.yourRequestConflictsWithFixedShifts')
@@ -258,7 +256,7 @@ export function AiSemanticReview({
                   : t('aiAutofillUi.semanticReview.moreDetailNeeded');
     const description =
         ready && plan.generationIntent && !complete
-            ? t(blankOnly ? 'aiAdjust.fillEmptyDescription' : 'aiAdjust.regenerateDescription')
+            ? t('aiAdjust.regenerateDescription')
             : ready || conflict
               ? null
               : failed

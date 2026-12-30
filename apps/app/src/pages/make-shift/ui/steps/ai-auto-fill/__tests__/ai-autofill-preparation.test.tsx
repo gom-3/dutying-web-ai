@@ -33,57 +33,43 @@ describe('interrupted request history', () => {
     });
 });
 
-describe('autofill recovery choices', () => {
-    it('shows the first autofill choices without a request input or cell summary', () => {
-        render(<AiAutofillPreparation step="fixed" fixableCount={1} onConfirm={vi.fn()} onCancel={vi.fn()} onFixAll={vi.fn()} />);
+describe('autofill start choices', () => {
+    it('asks only whether to start, without a request input or a pin question', () => {
+        render(<AiAutofillPreparation step="start" onConfirm={vi.fn()} onCancel={vi.fn()} onEditConditions={vi.fn()} />);
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-        expect(screen.queryByText(/AI 변경 대상|고정·신청 근무는 유지/)).not.toBeInTheDocument();
-        expect(screen.getByRole('button', {name: '이대로 AI 채우기'})).toBeVisible();
-        expect(screen.getByRole('button', {name: '입력한 근무 모두 고정하기'})).toBeVisible();
+        expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['AI 채우기']);
     });
+
     it.each([
-        ['ko', '다시 AI 채우기', '입력한 근무 모두 고정하기', '근무 조건 확인하기'],
-        ['en', 'Try autofill again', 'Fix all entered shifts', 'Review shift conditions'],
-        ['ja', 'もう一度自動入力', '入力済みの勤務をすべて固定', '勤務条件を確認'],
-    ])('offers explicit recovery actions in %s', async (language, retry, fixAll, conditions) => {
+        ['ko', '다시 AI 채우기', '근무 조건 확인하기'],
+        ['en', 'Try autofill again', 'Review shift conditions'],
+        ['ja', 'もう一度自動入力', '勤務条件を確認'],
+    ])('offers explicit recovery actions in %s', async (language, retry, conditions) => {
         await i18n.changeLanguage(language);
 
         const onConfirm = vi.fn();
-        const onFixAll = vi.fn();
         const onEditConditions = vi.fn();
         const user = userEvent.setup();
 
         render(
-            <AiAutofillPreparation
-                step="fixed"
-                recovery
-                fixableCount={3}
-                onConfirm={onConfirm}
-                onCancel={vi.fn()}
-                onFixAll={onFixAll}
-                onEditConditions={onEditConditions}
-            />,
+            <AiAutofillPreparation step="start" recovery onConfirm={onConfirm} onCancel={vi.fn()} onEditConditions={onEditConditions} />,
         );
-        expect(onConfirm).not.toHaveBeenCalled();
-        await user.click(screen.getByRole('button', {name: fixAll}));
-        expect(onFixAll).toHaveBeenCalledOnce();
-        expect(onConfirm).not.toHaveBeenCalled();
         await user.click(screen.getByRole('button', {name: conditions}));
         expect(onEditConditions).toHaveBeenCalledOnce();
+        expect(onConfirm).not.toHaveBeenCalled();
         await user.click(screen.getByRole('button', {name: retry}));
         expect(onConfirm).toHaveBeenCalledOnce();
     });
 
-    it('keeps the all-fixed explanation visible and waits until a shift is unprotected', async () => {
+    it('explains that nothing can be filled and waits until a shift is cleared or unfixed', async () => {
         await i18n.changeLanguage('ko');
 
         const onConfirm = vi.fn();
-        const props = {step: 'fixed' as const, recovery: true, fixableCount: 0, onConfirm, onCancel: vi.fn(), onFixAll: vi.fn()};
+        const props = {step: 'start' as const, recovery: true, onConfirm, onCancel: vi.fn()};
         const view = render(<AiAutofillPreparation {...props} canAutofill={false} />);
 
-        expect(screen.getByRole('status')).toHaveTextContent('AI가 바꿀 수 있는 칸이 없어요.');
+        expect(screen.getByRole('status')).toHaveTextContent('새로 채울 칸이 없어요.');
         expect(screen.getByRole('button', {name: '다시 AI 채우기'})).toBeDisabled();
-        expect(screen.queryByRole('button', {name: '입력한 근무 모두 고정하기'})).not.toBeInTheDocument();
         view.rerender(<AiAutofillPreparation {...props} canAutofill />);
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', {name: '다시 AI 채우기'}));

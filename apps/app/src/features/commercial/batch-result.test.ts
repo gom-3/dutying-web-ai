@@ -30,6 +30,12 @@ describe('persisted batch result review', () => {
         expect(batchCellsForReview(batch, 2, 2026, 9, doc)).toEqual([{shiftNurseId: 1, date: '2026-09-02', wardShiftTypeId: 2}]);
         expect(batchCellsForReview(batch, 2, 2026, 9, {...doc, requestCells: {'1|2026-09-02': true}})).toEqual([]);
     });
+    it('replaces a shift the AI filled but keeps one a person entered while the batch was running', () => {
+        const filled = {...doc, rows: [{workerId: '1', cells: ['D', 'E']}]};
+
+        expect(batchCellsForReview(batch, 2, 2026, 9, filled)).toEqual([]);
+        expect(batchCellsForReview(batch, 2, 2026, 9, {...filled, aiCells: {'1|2026-09-02': true}})).toHaveLength(1);
+    });
     it('rejects a different team, month, removed roster or unfinished result', () => {
         expect(() => batchCellsForReview(batch, 3, 2026, 9, doc)).toThrow('BATCH_SCOPE_CHANGED');
         expect(() => batchCellsForReview(batch, 2, 2026, 10, doc)).toThrow('BATCH_SCOPE_CHANGED');

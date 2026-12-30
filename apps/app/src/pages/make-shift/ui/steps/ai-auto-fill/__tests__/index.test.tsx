@@ -296,6 +296,7 @@ function makeDoc(): TDutyDoc {
             },
         ],
         workerMeta: {'10': {name: 'Kim'}},
+        aiCells: {'10|2026-07-03': true},
         fixedCells: {'10|2026-07-01': true},
         requestCells: {'10|2026-07-02': true},
     };
@@ -772,7 +773,7 @@ describe('AiAutofill blank preview', () => {
         );
     });
 
-    it('checks previous shifts before skipping fixed preparation for an empty table', async () => {
+    it('checks previous shifts before filling an empty table', async () => {
         mocks.previousBlank = true;
 
         const doc = makeDoc();
@@ -788,13 +789,13 @@ describe('AiAutofill blank preview', () => {
         expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
         await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.continue'}));
         await waitFor(() => expect(mocks.requestAiSchedule).toHaveBeenCalledTimes(1));
-        expect(screen.queryByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).not.toBeInTheDocument();
     });
 
-    it('checks previous shifts in chat before choosing fixed shifts and keeps the grey spotlight', async () => {
+    it('checks previous shifts in chat with the grey spotlight and fills only after the user continues', async () => {
         const signal = vi.spyOn(growthAnalytics, 'trackScheduleSignal');
 
         mocks.previousBlank = true;
+        mocks.requestAiSchedule.mockImplementation(() => new Promise(() => {}));
 
         const user = userEvent.setup();
 
@@ -822,10 +823,6 @@ describe('AiAutofill blank preview', () => {
             expect(document.querySelector('[data-spotlight-blocker]')).toHaveStyle({left: '92px', width: '76px', height: '368px'}),
         );
         expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.continue'}));
-        expect(await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).toBeVisible();
-        expect(screen.getByText('aiAdjust.preparation.continue')).toBeVisible();
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
         await user.click(screen.getByRole('button', {name: 'aiAdjust.close'}));
         expect(signal).toHaveBeenCalledWith('preparation_paused');
         expect(signal.mock.calls.filter(([event]) => event === 'preparation_paused')).toHaveLength(1);
@@ -834,8 +831,10 @@ describe('AiAutofill blank preview', () => {
         expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual(['D', 'E', 'N']);
         expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
         await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        expect(await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).toBeVisible();
+        expect(await screen.findByRole('region', {name: 'page.makeShift.aiRefill.lastShiftBlankDialog.title'})).toBeVisible();
         expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
+        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.continue'}));
+        await waitFor(() => expect(mocks.requestAiSchedule).toHaveBeenCalledOnce());
     });
 
     it('keeps the previous-month question and selected reply after preparation finishes', async () => {
@@ -848,12 +847,9 @@ describe('AiAutofill blank preview', () => {
 
         await user.click(screen.getByRole('button', {name: 'auto fill'}));
         await user.click(await screen.findByRole('button', {name: 'aiAdjust.preparation.continue'}));
-        await user.click(await screen.findByRole('button', {name: 'aiAdjust.preparation.fill'}));
         await waitFor(() => expect(mocks.requestAiSchedule).toHaveBeenCalledOnce());
         await screen.findByRole('alert');
-        expect(screen.getByRole('log').textContent).toMatch(
-            /aiAdjust.preparation.previous[\s\S]*aiAdjust.preparation.continue[\s\S]*aiAdjust.preparation.fixed[\s\S]*aiAdjust.preparation.fill/,
-        );
+        expect(screen.getByRole('log').textContent).toMatch(/aiAdjust.preparation.previous[\s\S]*aiAdjust.preparation.continue/);
         expect(screen.getByText('aiAdjust.preparation.continue')).toBeVisible();
         expect(screen.queryByRole('button', {name: 'aiAdjust.preparation.continue'})).not.toBeInTheDocument();
     });
@@ -902,10 +898,6 @@ describe('AiAutofill blank preview', () => {
             render(<AiAutofill />);
             await user.click(screen.getByRole('button', {name: 'auto fill'}));
 
-            if (screen.queryByRole('button', {name: 'aiAdjust.preparation.fill'})) {
-                await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.fill'}));
-            }
-
             const sidebar = await screen.findByRole('dialog', {name: 'aiAdjust.title'});
 
             expect(useShiftEditorStore.getState().autofillAdjustEnabled).toBe(adjustEnabled);
@@ -940,24 +932,6 @@ describe('AiAutofill blank preview', () => {
         },
     );
 
-    it('shows every shift cell in the preparation chat before autofill starts', async () => {
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-
-        expect(screen.getByTestId('cell-0')).toHaveTextContent('D');
-        expect(screen.getByTestId('cell-1')).toHaveTextContent('E');
-        expect(screen.getByTestId('cell-2')).toHaveTextContent('N');
-
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-
-        expect(await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).toBeInTheDocument();
-        expect(screen.getByTestId('cell-0')).toHaveTextContent('D');
-        expect(screen.getByTestId('cell-1')).toHaveTextContent('E');
-        expect(screen.getByTestId('cell-2')).toHaveTextContent('N');
-        expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual(['D', 'E', 'N']);
-    });
-
     it('sends the negotiated authoring contract on the normal generation request without confirming a review candidate', async () => {
         useShiftEditorStore.getState().setIntentFirstAuthoringEnabled(true);
         mocks.requestAiSchedule.mockResolvedValue({
@@ -971,7 +945,6 @@ describe('AiAutofill blank preview', () => {
         render(<AiAutofill />);
 
         await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await user.click(await screen.findByRole('button', {name: 'aiAdjust.preparation.fill'}));
         await waitFor(() => expect(mocks.requestAiSchedule).toHaveBeenCalledTimes(1));
 
         expect(mocks.requestAiSchedule.mock.calls[0]?.[0]).toMatchObject({authoringContractVersion: 'intent-first-v1'});
@@ -1024,7 +997,6 @@ describe('AiAutofill blank preview', () => {
 
         render(<AiAutofill />);
         await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await user.click(await screen.findByRole('button', {name: 'aiAdjust.preparation.fill'}));
 
         const proceed = await screen.findByRole('button', {name: 'aiAutofillUi.conflictReview.proceed'});
 
@@ -1063,184 +1035,7 @@ describe('AiAutofill blank preview', () => {
         await waitFor(() => expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual(['D', 'E', 'O']));
     });
 
-    it('toggles a non-empty preparation cell between fixed and unfixed', async () => {
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'});
-
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-03']).toBeUndefined();
-
-        await user.click(screen.getByTestId('cell-2'));
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-03']).toBe(true);
-
-        await user.click(screen.getByTestId('cell-2'));
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-03']).toBeUndefined();
-    });
-
-    it.each([false, true])('allows reviewing protection but only generates when editable cells remain (blank: %s)', async (hasBlank) => {
-        const doc = makeDoc();
-
-        seedEditor({
-            ...doc,
-            fixedCells: {...doc.fixedCells, '10|2026-07-03': true},
-            rows: doc.rows.map((row) => ({...row, cells: hasBlank ? ['D', 'E', null] : row.cells})),
-        });
-
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-
-        const entry = screen.getByRole('button', {name: 'auto fill'});
-
-        if (hasBlank) {
-            expect(entry).toBeEnabled();
-            await user.click(entry);
-            expect(await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).toBeVisible();
-            expect(screen.getByRole('button', {name: 'aiAdjust.autofill'})).toBeEnabled();
-        } else {
-            expect(entry).toBeEnabled();
-            await user.click(entry);
-            expect(await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).toBeVisible();
-            expect(screen.getByRole('button', {name: 'aiAdjust.autofill'})).toBeDisabled();
-        }
-
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-    });
-
-    it('fixes every editable filled shift from the preparation chat at once', async () => {
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'});
-
-        expect(screen.queryByRole('button', {name: 'aiAdjust.undo'})).not.toBeInTheDocument();
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.fixAll'}));
-
-        expect(useShiftEditorStore.getState().doc.fixedCells).toEqual({
-            '10|2026-07-01': true,
-            '10|2026-07-03': true,
-        });
-        expect(useShiftEditorStore.getState().doc.requestCells).toEqual({'10|2026-07-02': true});
-        expect(screen.queryByRole('button', {name: 'aiAdjust.preparation.fixAll'})).not.toBeInTheDocument();
-        expect(screen.getByRole('button', {name: 'aiAdjust.autofill'})).toBeDisabled();
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.autofill'}));
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-        expect(screen.queryByText('aiAdjust.preparation.fixAll')).not.toBeInTheDocument();
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-
-        const undo = screen.getByRole('button', {name: 'aiAdjust.undo'});
-
-        expect(undo).toHaveClass('bg-transparent');
-        expect(undo.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-        await user.click(undo);
-        expect(useShiftEditorStore.getState().doc.fixedCells).toEqual({'10|2026-07-01': true});
-        expect(useShiftEditorStore.getState().doc.requestCells).toEqual({'10|2026-07-02': true});
-        expect(screen.queryByRole('button', {name: 'aiAdjust.undo'})).not.toBeInTheDocument();
-        expect(screen.getByRole('button', {name: 'aiAdjust.preparation.fill'})).toBeEnabled();
-        expect(screen.getByRole('button', {name: 'aiAdjust.preparation.fixAll'})).toBeEnabled();
-        await user.click(screen.getByRole('button', {name: 'redo'}));
-        expect(screen.getByRole('button', {name: 'aiAdjust.undo'})).toBeEnabled();
-        expect(screen.getByRole('button', {name: 'aiAdjust.autofill'})).toBeDisabled();
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.autofill'}));
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-        await user.click(screen.getByTestId('cell-2'));
-        expect(screen.queryByRole('button', {name: 'aiAdjust.undo'})).not.toBeInTheDocument();
-        expect(screen.getByRole('button', {name: 'aiAdjust.preparation.fill'})).toBeEnabled();
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-    });
-
-    it('opens the toolbar and calendar in the fixed-shift spotlight', async () => {
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-        vi.spyOn(screen.getByTestId('preparation-tools'), 'getBoundingClientRect').mockReturnValue(new DOMRect(80, 40, 600, 84));
-        vi.spyOn(document.querySelector('.ai-autofill-preparation-calendar')!, 'getBoundingClientRect').mockReturnValue(
-            new DOMRect(80, 160, 600, 350),
-        );
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await waitFor(() =>
-            expect(document.querySelector('[data-spotlight-blocker]')).toHaveStyle({
-                top: '32px',
-                left: '72px',
-                height: '486px',
-                width: '616px',
-            }),
-        );
-        expect(document.querySelector('[data-spotlight-blocker]')).not.toHaveClass('pointer-events-auto');
-    });
-
-    it('restores bulk-fixed shifts when the preparation chat is canceled', async () => {
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'});
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.fixAll'}));
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.close'}));
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.cancelSelection'}));
-
-        await waitFor(() =>
-            expect(screen.queryByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).not.toBeInTheDocument(),
-        );
-        expect(useShiftEditorStore.getState().doc.fixedCells).toEqual({'10|2026-07-01': true});
-    });
-
-    it('keeps deliberate fixed choices when leaving the page', async () => {
-        const user = userEvent.setup();
-        const view = render(<AiAutofill />);
-
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.fixAll'}));
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-03']).toBe(true);
-        view.unmount();
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-03']).toBe(true);
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-    });
-
-    it('does not change a requested shift when it is clicked in the preparation chat', async () => {
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'});
-
-        await user.click(screen.getByTestId('cell-1'));
-
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-02']).toBeUndefined();
-        expect(useShiftEditorStore.getState().doc.requestCells['10|2026-07-02']).toBe(true);
-    });
-
-    it('returns to editing without requesting AI when the initial decision is canceled', async () => {
-        const user = userEvent.setup();
-
-        render(<AiAutofill />);
-
-        await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'});
-
-        await user.click(screen.getByTestId('cell-2'));
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-03']).toBe(true);
-
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.close'}));
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.cancelSelection'}));
-
-        await waitFor(() =>
-            expect(screen.queryByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'})).not.toBeInTheDocument(),
-        );
-        expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
-        expect(screen.getByTestId('cell-2')).toHaveTextContent('N');
-        expect(useShiftEditorStore.getState().doc.rows[0]?.cells).toEqual(['D', 'E', 'N']);
-        expect(useShiftEditorStore.getState().doc.fixedCells['10|2026-07-03']).toBeUndefined();
-    });
-
-    it('keeps the editable cells visually blank while AI generation is running after the dialog action', async () => {
+    it('blanks only the shifts AI may refill while generation is running', async () => {
         const user = userEvent.setup();
 
         let resolveRequest: ((value: unknown) => void) | undefined;
@@ -1255,10 +1050,6 @@ describe('AiAutofill blank preview', () => {
         render(<AiAutofill />);
 
         await user.click(screen.getByRole('button', {name: 'auto fill'}));
-        await screen.findByRole('region', {name: 'page.makeShift.aiRefill.prefillDecision.title'});
-
-        await user.click(screen.getByRole('button', {name: 'aiAdjust.preparation.fill'}));
-
         await waitFor(() => expect(mocks.requestAiSchedule).toHaveBeenCalledTimes(1));
         expect(screen.getByTestId('ai-loading-overlay')).toBeInTheDocument();
         expect(screen.getByTestId('cell-0')).toHaveTextContent('D');

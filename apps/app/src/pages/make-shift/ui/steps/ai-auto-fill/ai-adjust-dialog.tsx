@@ -24,7 +24,6 @@ type TProps = {
     historyKey?: string | null;
     onNewConversation?: () => void;
     spotlightSelector?: string;
-    spotlightInteractive?: boolean;
     onClose: () => void;
     onRequestBusyChange?: (busy: boolean) => void;
     onOpenConstraints?: () => void;
@@ -78,7 +77,6 @@ export default function AiAdjustDialog({
     historyKey,
     onNewConversation,
     spotlightSelector,
-    spotlightInteractive,
     onClose,
     onRequestBusyChange,
     wardId,
@@ -191,9 +189,7 @@ export default function AiAdjustDialog({
     // Keep the sheet above notification and ward-chat layers, outside page stacking contexts.
     return createPortal(
         <div className="pointer-events-none fixed inset-0 z-[1400] overflow-hidden">
-            {open && preparation && spotlightSelector && (
-                <ConfirmationSpotlight spotlightSelector={spotlightSelector} interactive={spotlightInteractive} zIndex={1399} />
-            )}
+            {open && preparation && spotlightSelector && <ConfirmationSpotlight spotlightSelector={spotlightSelector} zIndex={1399} />}
             <aside
                 ref={panel}
                 data-state={open ? 'open' : 'closed'}
