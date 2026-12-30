@@ -1,14 +1,7 @@
 import {Minus, Plus, Settings} from 'lucide-react';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import i18n from '@/i18n';
-import {
-    calculateBaseRestTarget,
-    calculateRestTargetForPolicy,
-    countPublicHolidaysForRestTarget,
-    getPublicHolidayDaysForPolicy,
-    DEFAULT_REST_LEAVE_POLICY,
-    useRestLeavePolicy,
-} from '@/pages/ward-settings/model/rest-leave-policy';
+import {getMonthlyRestTarget, useRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import {getLocaleForLanguage} from '@/shared/i18n/locale';
 import {useRestTargetAdjustment} from '../../model/rest-target-adjustment';
@@ -44,18 +37,8 @@ function useRestLeavePolicySummary({wardId, shiftTeamId, year, month}: TRestLeav
     const {t} = useTypedTranslation();
     const {policy} = useRestLeavePolicy(wardId);
     const {adjustmentDays, setAdjustmentDays} = useRestTargetAdjustment({wardId, shiftTeamId, year, month});
-    const baseTarget = useMemo(() => calculateBaseRestTarget(policy, year, month), [month, policy, year]);
-    const holidayCount = useMemo(
-        () =>
-            countPublicHolidaysForRestTarget(
-                year,
-                month,
-                getPublicHolidayDaysForPolicy(year, month, policy),
-                policy.targetMode === 'weekly' ? policy.weeklyOffDays : DEFAULT_REST_LEAVE_POLICY.weeklyOffDays,
-            ),
-        [month, policy, year],
-    );
-    const targetWithHolidays = useMemo(() => calculateRestTargetForPolicy(policy, year, month), [month, policy, year]);
+    const {targetDays: targetWithHolidays, holidayDays: holidayCount} = getMonthlyRestTarget(policy, year, month);
+    const baseTarget = targetWithHolidays - holidayCount;
     const adjustedTarget = Math.max(0, targetWithHolidays + adjustmentDays);
     const baseTargetLabel =
         policy.targetMode === 'weekly'
@@ -65,7 +48,7 @@ function useRestLeavePolicySummary({wardId, shiftTeamId, year, month}: TRestLeav
               })
             : t('page.makeShift.workers.restPolicy.fixedTarget', {count: baseTarget});
     const holidayTargetLabel =
-        policy.includeHolidays && holidayCount > 0
+        holidayCount > 0
             ? `${t('page.wardSettings.restLeavePolicy.holiday.include.title')} +${holidayCount}${t(
                   'page.makeShift.workers.restPolicy.dayUnit',
               )}`

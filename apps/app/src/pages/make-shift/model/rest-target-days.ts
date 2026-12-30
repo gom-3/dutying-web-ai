@@ -1,11 +1,7 @@
 import type {TAnnualLeaveDay} from '@dutying/api/ward';
 import type {TShift} from '@/entities';
 import type {TDutyDoc} from '@/features/shift-editor/model';
-import {
-    calculateRestTargetForPolicy,
-    resolveCountedRestShiftTypeIds,
-    type TRestLeavePolicy,
-} from '@/pages/ward-settings/model/rest-leave-policy';
+import {getMonthlyRestTarget, resolveCountedRestShiftTypeIds, type TRestLeavePolicy} from '@/pages/ward-settings/model/rest-leave-policy';
 
 export type TRestCheckSummary = {
     targetDays: number;
@@ -29,7 +25,7 @@ export function calculateRestCheckByShiftNurse(params: {
 
     if (!policy.enabled) return undefined;
 
-    const monthlyTarget = calculateRestTargetForPolicy(policy, year, month) + adjustmentDays;
+    const monthlyTarget = getMonthlyRestTarget(policy, year, month).targetDays + adjustmentDays;
     const countedRestShiftTypeIds = new Set(resolveCountedRestShiftTypeIds(policy, shift.wardShiftTypes));
     const shiftTypeByShortName = new Map(shift.wardShiftTypes.map((shiftType) => [shiftType.shortName, shiftType]));
     const restCheckByShiftNurseId: Record<number, TRestCheckSummary> = {};

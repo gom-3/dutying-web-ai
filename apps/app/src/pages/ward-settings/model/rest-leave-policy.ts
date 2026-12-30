@@ -2,6 +2,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import Holidays from 'date-holidays';
 import {useMemo} from 'react';
 import type {TDay, TWardShiftType} from '@/entities';
+import i18n from '@/i18n';
 import axiosInstance from '@/shared/api/client';
 import {HOLIDAY_COUNTRIES, getHolidayRegions, type THolidayCountry} from './holiday-location';
 export type {THolidayCountry} from './holiday-location';
@@ -20,7 +21,11 @@ export type TRestLeavePolicy = {
     carryOverEnabled: boolean;
     holidayCountry: THolidayCountry | null;
     holidayRegion: string | null;
+    /** 서버가 계산한 달별 목표. 서버에 그 국가의 공휴일 자료가 없으면 비어 있다. */
+    monthlyTargets?: TMonthlyRestTarget[] | null;
 };
+
+export type TMonthlyRestTarget = {year: number; month: number; targetDays: number; holidayDays: number};
 
 export type TRestLeavePolicyResponse = TRestLeavePolicy & {wardId: number; persisted: boolean; version: number};
 export const restLeavePolicyQueryKey = (wardId: number | null | undefined) => ['ward', 'restLeavePolicy', wardId];
@@ -55,10 +60,8 @@ const DEFAULT_HOLIDAY_COUNTRY_BY_LANGUAGE: Record<string, THolidayCountry> = {
     en: 'US',
 };
 
-export function withDefaultHolidayCountry(policy: TRestLeavePolicy, language: string): TRestLeavePolicy {
-    if (!policy.includeHolidays || policy.holidayCountry) return policy;
-
-    return {...policy, holidayCountry: DEFAULT_HOLIDAY_COUNTRY_BY_LANGUAGE[language.split('-')[0]] ?? 'US'};
+function getDefaultHolidayCountry(): THolidayCountry {
+    return DEFAULT_HOLIDAY_COUNTRY_BY_LANGUAGE[(i18n.resolvedLanguage ?? i18n.language).split('-')[0]] ?? 'US';
 }
 
 function getStorageKey(wardId: number) {
@@ -87,9 +90,8 @@ export function normalizeRestLeavePolicy(value: unknown): TRestLeavePolicy {
     const raw = value && typeof value === 'object' ? (value as Partial<TRestLeavePolicyResponse>) : {};
     const holidayCountry = HOLIDAY_COUNTRIES.includes(raw.holidayCountry as THolidayCountry)
         ? (raw.holidayCountry as THolidayCountry)
-        : null;
-    const holidayRegion =
-        holidayCountry && raw.holidayRegion && getHolidayRegions(holidayCountry)[raw.holidayRegion] ? raw.holidayRegion : null;
+        : getDefaultHolidayCountry();
+    const holidayRegion = raw.holidayRegion && getHolidayRegions(holidayCountry)[raw.holidayRegion] ? raw.holidayRegion : null;
 
     return {
         holidayCountry,
@@ -106,6 +108,7 @@ export function normalizeRestLeavePolicy(value: unknown): TRestLeavePolicy {
             'offOnly',
         ]),
         carryOverEnabled: Boolean(raw.carryOverEnabled),
+        ...(raw.monthlyTargets ? {monthlyTargets: raw.monthlyTargets} : {}),
     };
 }
 
@@ -120,6 +123,30 @@ export function loadLegacyRestLeavePolicy(wardId: number | null | undefined): TR
     } catch {
         return null;
     }
+}
+
+function toPolicyRequest(policy: TRestLeavePolicy) {
+    return {...policy, monthlyTargets: undefined};
+}
+
+/** 저장하지 않은 정책의 달별 목표를 서버에서 받는다. 받기 전이나 받지 못하면 undefined다. */
+export function useRestLeavePolicyPreview(wardId: number | null | undefined, policy: TRestLeavePolicy, enabled: boolean) {
+    const request = toPolicyRequest(policy);
+    const {data} = useQuery({
+        queryKey: ['ward', 'restLeavePolicyPreview', wardId, request],
+        enabled: Boolean(wardId) && enabled,
+        queryFn: async ({signal}) =>
+            (
+                await axiosInstance.post<TRestLeavePolicyResponse>(
+                    `/wards/${wardId}/rest-leave-policy/preview`,
+                    {...request, version: 0},
+                    {suppressErrorToast: true, signal},
+                )
+            ).data,
+        retry: false,
+    });
+
+    return data?.monthlyTargets;
 }
 
 export function useRestLeavePolicy(wardId: number | null | undefined) {
@@ -156,7 +183,7 @@ export function useRestLeavePolicy(wardId: number | null | undefined) {
                 await axiosInstance.put<TRestLeavePolicyResponse>(
                     `/wards/${targetWardId}/rest-leave-policy`,
                     {
-                        ...policy,
+                        ...toPolicyRequest(policy),
                         version,
                     },
                     {suppressErrorToast: true},
@@ -192,29 +219,12 @@ export function useRestLeavePolicy(wardId: number | null | undefined) {
     };
 }
 
-export function getDaysInMonth(year: number, month: number) {
-    return new Date(year, month, 0).getDate();
-}
-
 function isWeeklyRestDate(year: number, month: number, day: number, weeklyOffDays: number) {
     const dayOfWeek = new Date(year, month - 1, day).getDay();
     const mondayBasedDayOfWeek = dayOfWeek === 0 ? 7 : dayOfWeek;
 
     // 1일은 일요일, 2일은 토·일요일처럼 주말에서 거꾸로 주간 휴무일을 적용한다.
     return mondayBasedDayOfWeek > 7 - weeklyOffDays;
-}
-
-export function countWeeklyRestDaysInMonth(year: number, month: number, weeklyOffDays: number) {
-    const normalizedWeeklyOffDays = clampDayCount(weeklyOffDays, DEFAULT_REST_LEAVE_POLICY.weeklyOffDays, 1, 7);
-    const daysInMonth = getDaysInMonth(year, month);
-
-    let count = 0;
-
-    for (let day = 1; day <= daysInMonth; day += 1) {
-        if (isWeeklyRestDate(year, month, day, normalizedWeeklyOffDays)) count += 1;
-    }
-
-    return count;
 }
 
 function getPublicHolidaysForYear(country: THolidayCountry, region: string | null, year: number) {
@@ -296,52 +306,27 @@ export function getPublicHolidayDaysForPolicy(
     return days;
 }
 
-export function calculateBaseRestTarget(policy: TRestLeavePolicy, year: number, month: number) {
-    if (!policy.enabled) return 0;
+/**
+ * 그 달에 쉬어야 하는 날 수. 서버가 보낸 값을 그대로 쓰고, 서버에 값이 없을 때만 웹의 공휴일 자료로 계산한다
+ * (한국 밖의 공휴일, 이 값을 아직 보내지 않는 서버, 서버가 보내는 기간 밖의 달).
+ */
+export function getMonthlyRestTarget(policy: TRestLeavePolicy, year: number, month: number) {
+    if (!policy.enabled) return {targetDays: 0, holidayDays: 0};
 
-    if (policy.targetMode === 'fixed') return policy.fixedMonthlyOffDays;
+    const target = policy.monthlyTargets?.find((item) => item.year === year && item.month === month);
 
-    return countWeeklyRestDaysInMonth(year, month, policy.weeklyOffDays);
-}
+    if (target) return target;
 
-export function calculateRestTarget(policy: TRestLeavePolicy, year: number, month: number, holidayCount = 0) {
-    if (!policy.enabled) return 0;
+    const isWeekly = policy.targetMode === 'weekly';
+    const weeklyOffDays = isWeekly ? policy.weeklyOffDays : DEFAULT_REST_LEAVE_POLICY.weeklyOffDays;
+    const isWorkday = (day: number) => !isWeeklyRestDate(year, month, day, weeklyOffDays);
+    const days = Array.from({length: new Date(year, month, 0).getDate()}, (_, index) => index + 1);
+    const baseDays = isWeekly ? days.filter((day) => !isWorkday(day)).length : policy.fixedMonthlyOffDays;
+    const holidayDays = policy.includeHolidays
+        ? getPublicHolidayDaysForPolicy(year, month, policy).filter(({day}) => isWorkday(day)).length
+        : 0;
 
-    return calculateBaseRestTarget(policy, year, month) + (policy.includeHolidays ? holidayCount : 0);
-}
-
-function normalizeDayType(dayType: TDay['dayType'] | string) {
-    return String(dayType)
-        .trim()
-        .replace(/[\s_-]/g, '')
-        .toLowerCase();
-}
-
-export function countPublicHolidaysForRestTarget(
-    year: number,
-    month: number,
-    days: Array<TDay | {day: number; dayType: string}> = [],
-    weeklyOffDays = DEFAULT_REST_LEAVE_POLICY.weeklyOffDays,
-) {
-    const normalizedWeeklyOffDays = clampDayCount(weeklyOffDays, DEFAULT_REST_LEAVE_POLICY.weeklyOffDays, 1, 7);
-
-    return days.filter(
-        (day) => normalizeDayType(day.dayType).includes('holiday') && !isWeeklyRestDate(year, month, day.day, normalizedWeeklyOffDays),
-    ).length;
-}
-
-export function calculateRestTargetFromDays(policy: TRestLeavePolicy, year: number, month: number, days: TDay[] = []) {
-    if (!policy.enabled || !policy.includeHolidays) return calculateBaseRestTarget(policy, year, month);
-
-    const weeklyOffDays = policy.targetMode === 'weekly' ? policy.weeklyOffDays : DEFAULT_REST_LEAVE_POLICY.weeklyOffDays;
-
-    return calculateRestTarget(policy, year, month, countPublicHolidaysForRestTarget(year, month, days, weeklyOffDays));
-}
-
-export function calculateRestTargetForPolicy(policy: TRestLeavePolicy, year: number, month: number) {
-    if (!policy.enabled || !policy.includeHolidays) return calculateBaseRestTarget(policy, year, month);
-
-    return calculateRestTargetFromDays(policy, year, month, getPublicHolidayDaysForPolicy(year, month, policy));
+    return {targetDays: baseDays + holidayDays, holidayDays};
 }
 
 export function getRestShiftTypes(shiftTypes: TWardShiftType[]) {
