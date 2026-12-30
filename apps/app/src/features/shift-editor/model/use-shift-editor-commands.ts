@@ -144,8 +144,10 @@ export function useShiftEditorCommands() {
     const notifyFixedLocked = () => toast.error(t('page.makeShift.fixedShifts.lockedToast'));
     const notifyRequestLocked = () => toast.error(t('page.makeShift.requests.lockedToast'));
     /** 변경 한 건을 적용하고 되돌리기 기록과 함께 저장한다. */
-    const record = (ops: TOperation[], source: TTxSource, nextDoc = applyOps(getState().doc, ops), persist = persistDoc) => {
-        const {history, selection} = getState();
+    const record = (ops: TOperation[], source: TTxSource, replacement?: TDutyDoc, persist = persistDoc) => {
+        const {doc, history, selection} = getState();
+        // Calling a function in a default parameter makes React Compiler skip this hook, and `commands` then changes on every render.
+        const nextDoc = replacement ?? applyOps(doc, ops);
         const nextHistory = pushHistory(history, {
             tx: {ops, source, timestamp: Date.now()},
             inverseOps: invertOps(ops),
