@@ -74,6 +74,18 @@ describe('legacy conflict evidence display', () => {
         expect(screen.getByText('날짜 정보 없음')).toBeVisible();
         expect(screen.getByText('Repeated staffing message')).toBeVisible();
     });
+    it('does not report a missing date for a monthly days-off shortage', () => {
+        renderList([
+            {
+                ...staffing('2026-11-01', 'D'),
+                templateCode: 'MONTHLY_REST_MINIMUM',
+                period: undefined,
+                messageArgs: {actual: 7, expected: 9},
+            },
+        ]);
+        expect(screen.queryByText('날짜 정보 없음')).not.toBeInTheDocument();
+        expect(screen.getByText('Repeated staffing message')).toBeVisible();
+    });
     it('keeps same-text rows from separate rules and every hidden dated row', () => {
         const issues = Array.from({length: 7}, (_, index) => staffing(`2026-11-0${index + 1}`, 'D'));
 
