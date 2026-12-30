@@ -91,7 +91,7 @@ describe('apiAiScheduleProvider', () => {
                     expect.objectContaining({shiftNurseId: 501, displayOrder: 1, nurseId: 301}),
                     expect.objectContaining({shiftNurseId: 502, displayOrder: 2, nurseId: 302}),
                 ],
-                lockedCellKeys: ['501:2026-06-01', '502:2026-06-01', '502:2026-06-02'],
+                lockedCellKeys: [],
                 cells: [
                     expect.objectContaining({
                         cellKey: '501:2026-06-01',

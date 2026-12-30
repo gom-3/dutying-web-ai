@@ -1,3 +1,4 @@
+import {Undo2} from 'lucide-react';
 import {useEffect, useRef} from 'react';
 import {useTypedTranslation} from '@/shared/hook/use-typed-translation';
 import type {TConversationOperation} from '../../../model/schedule-conversation-api';
@@ -6,7 +7,7 @@ import {AiInfoTip} from './ai-conversation-entry';
 import {AiConversationTimestamp} from './ai-conversation-timestamp';
 import {AiInterruptedRequestNotice, isInterruptedRequestNotice} from './ai-interrupted-request-notice';
 
-export type TAutofillPreparationStep = 'carryOver' | 'previous' | 'start';
+export type TAutofillPreparationStep = 'carryOver' | 'previous' | 'fixed';
 export type TAutofillMessage = {role: 'assistant' | 'user'; text: string; help?: string; createdAt?: string};
 export type TAutofillExecution = {
     conversationId: number;
@@ -27,8 +28,6 @@ export type TAutofillFlow = {
 /** Display-only history: past replies cannot trigger another generation. */
 export function AiAutofillMessages({messages}: {messages: TAutofillMessage[]}) {
     const {t} = useTypedTranslation();
-
-    if (messages.length === 0) return null;
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
@@ -56,23 +55,35 @@ export function AiAutofillMessages({messages}: {messages: TAutofillMessage[]}) {
 
 export function AiAutofillPreparation({
     step,
+    kind = 'generation',
     recovery = false,
+    fixableCount,
+    hasFilledCells = true,
     previousHasBlanks = true,
     disabled = false,
     canAutofill = true,
     onConfirm,
     onCancel,
+    onFixAll,
+    onUndoFixAll,
     onEditConditions,
+    onEditSchedule,
     active = true,
 }: {
     step: Exclude<TAutofillPreparationStep, 'carryOver'>;
+    kind?: 'generation' | 'adjustment';
     recovery?: boolean;
+    fixableCount: number;
+    hasFilledCells?: boolean;
     previousHasBlanks?: boolean;
     disabled?: boolean;
     canAutofill?: boolean;
     onConfirm: () => void;
     onCancel: () => void;
+    onFixAll: () => void;
+    onUndoFixAll?: () => void;
     onEditConditions?: () => void;
+    onEditSchedule?: () => void;
     active?: boolean;
 }) {
     const {t} = useTypedTranslation();
@@ -82,7 +93,8 @@ export function AiAutofillPreparation({
         if (active) sectionRef.current?.focus();
     }, [active, step]);
 
-    const nothingToFill = step === 'start' && !canAutofill;
+    const title =
+        step === 'previous' ? 'page.makeShift.aiRefill.lastShiftBlankDialog.title' : 'page.makeShift.aiRefill.prefillDecision.title';
     const replyClass =
         'min-h-11 rounded-xl bg-main-light px-4 py-3 text-left text-[13.5px] font-medium text-[#5931B9] hover:bg-main-1 hover:text-white focus-visible:bg-main-1 focus-visible:text-white focus-visible:outline-none disabled:opacity-40';
 
@@ -91,16 +103,49 @@ export function AiAutofillPreparation({
             ref={sectionRef}
             tabIndex={-1}
             role="region"
-            aria-label={t(step === 'previous' ? 'page.makeShift.aiRefill.lastShiftBlankDialog.title' : 'aiAdjust.autofill')}
+            aria-label={t(title)}
+            data-fixed-selection={step === 'fixed' || undefined}
             className="flex flex-col gap-5 outline-none"
         >
+            {step === 'fixed' && onUndoFixAll && (
+                <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                        onUndoFixAll();
+                        sectionRef.current?.focus();
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1.5 self-start bg-transparent py-2 text-left text-[13px] text-[#6B7684] hover:text-main-1 focus-visible:bg-main-light focus-visible:text-main-1 focus-visible:outline-none disabled:opacity-40"
+                >
+                    <Undo2 aria-hidden="true" className="size-4 shrink-0" />
+                    {t('aiAdjust.undo')}
+                </button>
+            )}
             <div className="ml-auto flex max-w-full flex-col gap-2">
-                {nothingToFill && (
+                {step === 'fixed' && !canAutofill && (
                     <p role="status" className="text-[13px] leading-5 text-[#667085]">
                         {t('aiAdjust.preparation.noEditableCells')}
                     </p>
                 )}
-                {step === 'start' && recovery && onEditConditions && (
+                {step === 'fixed' && hasFilledCells && onEditSchedule && (
+                    <button type="button" className={replyClass} disabled={disabled} onClick={onEditSchedule}>
+                        {t('aiAdjust.preparation.editSchedule')}
+                    </button>
+                )}
+                {step === 'fixed' && hasFilledCells && fixableCount > 0 && (
+                    <button
+                        type="button"
+                        className={replyClass}
+                        disabled={disabled}
+                        onClick={() => {
+                            onFixAll();
+                            sectionRef.current?.focus();
+                        }}
+                    >
+                        {t('aiAdjust.preparation.fixAll')}
+                    </button>
+                )}
+                {step === 'fixed' && recovery && onEditConditions && (
                     <button type="button" className={replyClass} disabled={disabled} onClick={onEditConditions}>
                         {t('aiAdjust.preparation.editConditions')}
                     </button>
@@ -113,18 +158,58 @@ export function AiAutofillPreparation({
                 <button
                     type="button"
                     className="min-h-11 rounded-xl bg-main-1 px-4 py-3 text-left text-[13.5px] font-medium text-white hover:bg-[#5931B9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main-1 disabled:opacity-40"
-                    disabled={disabled || nothingToFill}
+                    disabled={disabled || (step === 'fixed' && !canAutofill)}
+                    title={step === 'fixed' && !canAutofill ? t('aiAdjust.preparation.noEditableCells') : undefined}
                     onClick={onConfirm}
                 >
                     {t(
-                        step === 'start'
-                            ? recovery
+                        step === 'previous'
+                            ? previousHasBlanks
+                                ? 'aiAdjust.preparation.continue'
+                                : 'aiAdjust.preparation.next'
+                            : kind === 'adjustment'
+                              ? 'aiAdjust.preparation.next'
+                              : recovery
                                 ? 'aiAdjust.preparation.retryFill'
-                                : 'aiAdjust.autofill'
-                            : previousHasBlanks
-                              ? 'aiAdjust.preparation.continue'
-                              : 'aiAdjust.preparation.next',
+                                : fixableCount === 0
+                                  ? 'aiAdjust.autofill'
+                                  : 'aiAdjust.preparation.fill',
                     )}
+                </button>
+            </div>
+        </section>
+    );
+}
+
+export function AiAutofillFixedSelectionBar({onContinue, onCancel}: {onContinue: () => void; onCancel: () => void}) {
+    const {t} = useTypedTranslation();
+    const sectionRef = useRef<HTMLElement>(null);
+
+    useEffect(() => sectionRef.current?.focus(), []);
+
+    return (
+        <section
+            ref={sectionRef}
+            tabIndex={-1}
+            role="region"
+            aria-label={t('aiAdjust.preparation.editSchedule')}
+            className="sticky top-0 z-[100] flex flex-col items-stretch gap-3 rounded-xl border border-purple-100 bg-white p-3 shadow-sm outline-none sm:flex-row sm:items-center"
+        >
+            <p className="min-w-0 flex-1 text-sm font-semibold text-[#344054]">{t('aiAdjust.preparation.editingFixed')}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    className="min-h-11 rounded-lg px-3 text-sm text-[#475467] hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-main-1"
+                >
+                    {t('aiAdjust.preparation.cancelSelection')}
+                </button>
+                <button
+                    type="button"
+                    onClick={onContinue}
+                    className="min-h-11 rounded-lg bg-main-1 px-4 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main-1"
+                >
+                    {t('aiAdjust.preparation.finishSelection')}
                 </button>
             </div>
         </section>

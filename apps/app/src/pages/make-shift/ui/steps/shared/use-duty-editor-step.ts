@@ -236,16 +236,16 @@ function deriveRequestCells(
     return result;
 }
 
-function excludeRequestCells(cells: Record<string, true>, requestCells: Record<string, true>): Record<string, true> {
-    const nextCells: Record<string, true> = {};
+function excludeRequestCellsFromFixedCells(fixedCells: Record<string, true>, requestCells: Record<string, true>): Record<string, true> {
+    const nextFixedCells: Record<string, true> = {};
 
-    for (const key of Object.keys(cells)) {
+    for (const key of Object.keys(fixedCells)) {
         if (requestCells[key] === true) continue;
 
-        nextCells[key] = true;
+        nextFixedCells[key] = true;
     }
 
-    return nextCells;
+    return nextFixedCells;
 }
 
 type TUseDutyEditorStepOptions = {
@@ -459,7 +459,7 @@ export function useDutyEditorStep({
             }
         }
 
-        const workspaceFixedCells = excludeRequestCells(
+        const workspaceFixedCells = excludeRequestCellsFromFixedCells(
             workspaceQuery.data ? workspaceCellsToFixedCells(workspaceQuery.data.wardShiftBase) : {},
             requestCells,
         );
@@ -510,9 +510,8 @@ export function useDutyEditorStep({
                     ...persisted.doc,
                     rows: mergedRows,
                     shiftTypeRefs: baseDoc.shiftTypeRefs,
-                    fixedCells: excludeRequestCells(persisted.doc.fixedCells ?? {}, requestCells),
+                    fixedCells: excludeRequestCellsFromFixedCells(persisted.doc.fixedCells ?? {}, requestCells),
                     requestCells,
-                    aiCells: excludeRequestCells(persisted.doc.aiCells ?? {}, requestCells),
                 },
             });
 

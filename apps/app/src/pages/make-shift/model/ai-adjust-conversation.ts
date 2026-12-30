@@ -1,6 +1,5 @@
 import type {TAutofillResponse, TSnapshotCellDTO} from '@dutying/api/ward';
 import type {TDutyDoc} from '@/features/shift-editor';
-import {isAiCellAfterAiWrite} from '@/features/shift-editor/model/cell-origin';
 import type {TInterpretCell} from './schedule-month-requests';
 
 export type TAdjustChange = {name: string; date: string; before: string | null; after: string | null};
@@ -13,12 +12,7 @@ export type TAdjustApplyResult = {
 
 /** Stage explicit cell assignments without changing the editor or its undo history. */
 export function prepareAdjustDoc(doc: TDutyDoc, cells: TInterpretCell[], shiftCodes: string[]): TDutyDoc {
-    const next = {
-        ...doc,
-        rows: doc.rows.map((row) => ({...row, cells: [...row.cells]})),
-        fixedCells: {...doc.fixedCells},
-        aiCells: {...doc.aiCells},
-    };
+    const next = {...doc, rows: doc.rows.map((row) => ({...row, cells: [...row.cells]})), fixedCells: {...doc.fixedCells}};
 
     for (const {nurseId, date, shiftCode} of cells) {
         const row = next.rows.find((entry) => doc.workerMeta[entry.workerId]?.nurseId === nurseId);
@@ -31,7 +25,6 @@ export function prepareAdjustDoc(doc: TDutyDoc, cells: TInterpretCell[], shiftCo
         if ((doc.fixedCells[key] || doc.requestCells[key]) && row.cells[col] !== shiftCode) throw new Error('LOCKED_CELL');
 
         row.cells[col] = shiftCode;
-        delete next.aiCells[key];
 
         if (!doc.requestCells[key]) next.fixedCells[key] = true;
     }
@@ -40,7 +33,7 @@ export function prepareAdjustDoc(doc: TDutyDoc, cells: TInterpretCell[], shiftCo
 }
 
 export function mergeAdjustPatch(doc: TDutyDoc, cells: TSnapshotCellDTO[], shiftCodes: Map<number, string>): TDutyDoc {
-    const next = {...doc, rows: doc.rows.map((row) => ({...row, cells: [...row.cells]})), aiCells: {...doc.aiCells}};
+    const next = {...doc, rows: doc.rows.map((row) => ({...row, cells: [...row.cells]}))};
 
     for (const cell of cells) {
         const row = next.rows.find((entry) => entry.workerId === String(cell.shiftNurseId));
@@ -49,12 +42,7 @@ export function mergeAdjustPatch(doc: TDutyDoc, cells: TSnapshotCellDTO[], shift
 
         if (!row || col < 0 || next.fixedCells[key] || next.requestCells[key]) continue;
 
-        const value = (cell.wardShiftTypeId != null ? shiftCodes.get(cell.wardShiftTypeId) : undefined) ?? cell.shiftCode ?? null;
-
-        if (isAiCellAfterAiWrite(row.cells[col] ?? null, next.aiCells[key] === true, value)) next.aiCells[key] = true;
-        else delete next.aiCells[key];
-
-        row.cells[col] = value;
+        row.cells[col] = (cell.wardShiftTypeId != null ? shiftCodes.get(cell.wardShiftTypeId) : undefined) ?? cell.shiftCode ?? null;
     }
 
     return next;

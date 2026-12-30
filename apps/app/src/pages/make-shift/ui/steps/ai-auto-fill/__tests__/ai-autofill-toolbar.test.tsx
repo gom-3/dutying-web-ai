@@ -8,6 +8,7 @@ vi.mock('@/shared/hook/use-typed-translation', () => ({
         t: (key: string) =>
             ({
                 'aiAdjust.autofill': '자동채우기',
+                'aiAdjust.regenerating': '다시 자동채우기',
                 'aiAdjust.title': 'AI 수정하기',
                 'page.makeShift.aiRefill.action': 'Refill',
                 'page.makeShift.aiRefill.confirm': 'Confirm',

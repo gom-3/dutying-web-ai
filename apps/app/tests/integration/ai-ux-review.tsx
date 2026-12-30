@@ -64,7 +64,6 @@ const source: TResultVersion = {
             date: `2026-11-${String(d + 1).padStart(2, '0')}`,
             wardShiftTypeId: ((Math.floor(d / 2) + i) % 4) + 1,
             shiftCode: codes[(Math.floor(d / 2) + i) % 4],
-            source: 'AI',
             fixed: false,
         })),
     ),
@@ -494,7 +493,6 @@ client.defaults.adapter = adapter;
 
 export function Review() {
     const [open, setOpen] = useState(true);
-    const [generation, setGeneration] = useState(0);
     // Match the production parent connection: operation busy also opens the existing overlay.
     const [executionBusy, setExecutionBusy] = useState(false);
     const [reviewStartedAt] = useState(() => Date.now() - 45000);
@@ -543,8 +541,8 @@ export function Review() {
                 month={11}
                 shift={shift}
                 adjustEnabled
-                generationRequest={generation}
-                onPrepareGeneration={() => setGeneration((request) => request + 1)}
+                generationRequest={0}
+                rebuildRequest={0}
                 onApplied={() => {}}
                 onBusyChange={reviewParentLoading ? handleBusyChange : undefined}
             />

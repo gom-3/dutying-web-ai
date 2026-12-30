@@ -34,8 +34,8 @@ import {
     type TCellPos,
     type TDutyDoc,
 } from '@/features/shift-editor';
-import {getFillableCells} from '@/features/shift-editor/model/cell-origin';
-import {getDutyCellLockKey} from '@/features/shift-editor/model/duty-doc-cells';
+import {getDocCellKey, getEditedFilledCellsSinceBaseline} from '@/features/shift-editor/model/doc-diff';
+import {adjustLockedCellKeys} from '@/features/shift-editor/model/schedule-authoring';
 import {localizeScheduleValidationMessage} from '@/features/shift-editor/model/schedule-violations/format-validation-message';
 import {getCellsInSelection} from '@/features/shift-editor/model/selection';
 import {docToSnapshotCellsDTO} from '@/features/shift-editor/model/shift-adapter';
@@ -107,7 +107,7 @@ import AiAdjustDialog from './ai-adjust-dialog';
 import AiAdjustResultNote from './ai-adjust-result-note';
 import type {TAdjustTextInputHandle} from './ai-adjust-text-input';
 import {AiAutofillLoadingOverlay} from './ai-autofill-loading-overlay';
-import {AiAutofillPreparation, type TAutofillFlow, type TAutofillMessage} from './ai-autofill-preparation';
+import {AiAutofillFixedSelectionBar, AiAutofillPreparation, type TAutofillFlow, type TAutofillMessage} from './ai-autofill-preparation';
 import {AiAutofillToolbar} from './ai-autofill-toolbar';
 import AiCarryOverCard from './ai-carry-over-card';
 import {ConstraintConflictReview} from './ai-constraint-conflict-review';
@@ -124,6 +124,7 @@ const AI_SNAPSHOT_SIDEBAR_WIDTH = 304;
 const AI_CALENDAR_EFFECT_SETTLE_MS = 900;
 
 type TLastShiftBlankWarningIntent = 'aiFill' | 'confirm';
+type TAiFillDecisionContext = {cellCount: number};
 
 type TSelectionFixedStats = {
     fixableFilledCount: number;
@@ -235,7 +236,7 @@ function getUnprotectedFilledCells(doc: TDutyDoc): TCellPos[] {
         if (!dutyRow) continue;
 
         for (let col = 0; col < doc.columns.length; col += 1) {
-            const key = getDutyCellLockKey(doc, row, col);
+            const key = getDocCellKey(doc, row, col);
 
             if (key === null) continue;
 
@@ -255,7 +256,7 @@ function getSelectionFixedStats(doc: TDutyDoc, selectionCells: TCellPos[]): TSel
     let fixedCount = 0;
 
     for (const {row, col} of selectionCells) {
-        const key = getDutyCellLockKey(doc, row, col);
+        const key = getDocCellKey(doc, row, col);
         const dutyRow = doc.rows[row];
 
         if (key === null || !dutyRow) continue;
@@ -510,11 +511,14 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     const promoteRequestIdsRef = useRef<number[]>([]);
     const [lastShiftBlankWarningIntent, setLastShiftBlankWarningIntent] = useState<TLastShiftBlankWarningIntent | null>(null);
     const [lastShiftBlankWarningAcknowledgedKey, setLastShiftBlankWarningAcknowledgedKey] = useState<string | null>(null);
-    const [isStartPending, setIsStartPending] = useState(false);
+    const [aiFillDecisionContext, setAiFillDecisionContext] = useState<TAiFillDecisionContext | null>(null);
     const [isAdjustDialogOpen, setIsAdjustDialogOpen] = useState(false);
     const [goalCandidateReview, setGoalCandidateReview] = useState<TGoalCandidateReview | null>(null);
     const [pendingGoalCandidateApplyEventId, setPendingGoalCandidateApplyEventId] = useState<string | null>(null);
     const restoringGoalCandidateKeyRef = useRef<string | null>(null);
+    const aiFillDecisionFixedCellsRef = useRef<TDutyDoc['fixedCells'] | null>(null);
+    const aiFillDecisionCellKeysRef = useRef<Set<string> | null>(null);
+    const [bulkFixEntry, setBulkFixEntry] = useState<(typeof history.past)[number] | null>(null);
     const collapseNavigationBar = useNavigationBarFoldStore((s) => s.collapse);
     const invalidateSnapshots = useInvalidateScheduleSnapshots();
     const snapshotsQuery = useScheduleSnapshots({
@@ -880,7 +884,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         setPublishConfirmOpen(false);
         setLastShiftBlankWarningIntent(null);
         setLastShiftBlankWarningAcknowledgedKey(null);
-        setIsStartPending(false);
+        setAiFillDecisionContext(null);
+        aiFillDecisionFixedCellsRef.current = null;
+        aiFillDecisionCellKeysRef.current = null;
         markLastAiGeneratedDoc(null);
         aiAbortControllerRef.current?.abort();
         aiAbortControllerRef.current = null;
@@ -929,7 +935,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
     const isCalendarReadonly = isRequestBusy || isWorking || isAiGenerating || isAiLoadingOverlayFinishing;
     const visibleCalendarDoc = useMemo(
-        () => (isAiBlankPreviewVisible && !isAiExecutionDismissed ? maskDutyDocCells(hydratedDoc, {hideFillable: true}) : hydratedDoc),
+        () => (isAiBlankPreviewVisible && !isAiExecutionDismissed ? maskDutyDocCells(hydratedDoc, {hideUnlocked: true}) : hydratedDoc),
         [hydratedDoc, isAiBlankPreviewVisible, isAiExecutionDismissed],
     );
     const annualLeave = useAnnualLeaveSchedule(wardId, currentShiftTeamId, year, month, orderedShift, editorDoc);
@@ -965,9 +971,13 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         canConfirmAiAutofill(aiStatus);
     const selectedCells = useMemo(() => (selection ? getCellsInSelection(selection) : []), [selection]);
     const selectionFixedStats = useMemo(() => getSelectionFixedStats(editorDoc, selectedCells), [editorDoc, selectedCells]);
-    const clearableUnlockedCellCount = useMemo(() => getUnprotectedFilledCells(editorDoc).length, [editorDoc]);
+    const unprotectedFilledCells = useMemo(() => getUnprotectedFilledCells(editorDoc), [editorDoc]);
     const isAutofillBlocked = isScheduleFullyProtected(editorDoc);
     const isAdjustAvailable = isAdjustEnabled || conversationEnabled;
+    const clearableUnlockedCellCount = unprotectedFilledCells.length;
+    const aiFillDecisionFixableCells = unprotectedFilledCells;
+    const hasFilledPreparationCells = editorDoc.rows.some((row) => row.cells.some((cell) => cell != null));
+    const isAiFillDecisionPreviewOpen = aiFillDecisionContext !== null;
     const hasUnsavedEditableChanges = useMemo(
         () => hasAiGeneratedUnsavedChanges || hasEditableDutyDocChanges(editorDoc, savedEditableDocRef.current),
         [editorDoc, hasAiGeneratedUnsavedChanges, savedEditableDocVersion],
@@ -1075,10 +1085,10 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     useEffect(() => {
         if (!isAiBlankPreviewVisible) return;
 
-        if (isAiGenerating || lastShiftBlankWarningIntent === 'aiFill') return;
+        if (isAiGenerating || aiFillDecisionContext !== null || lastShiftBlankWarningIntent === 'aiFill') return;
 
         setIsAiBlankPreviewVisible(false);
-    }, [isAiBlankPreviewVisible, isAiGenerating, lastShiftBlankWarningIntent]);
+    }, [aiFillDecisionContext, isAiBlankPreviewVisible, isAiGenerating, lastShiftBlankWarningIntent]);
 
     const saveSnapshotFromList = async (snapshots: TSnapshotSummaryDto[], docToSave: TDutyDoc) => {
         if (!isCurrentShiftTeamReady || !wardId || !currentShiftTeamId || !orderedShift) return;
@@ -1570,21 +1580,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             return;
         }
 
-        const {doc: visibleDoc} = useShiftEditorStore.getState();
-        const refusal = isScheduleFullyProtected(visibleDoc)
-            ? t('aiAdjust.allFixed')
-            : !adjust && getFillableCells(visibleDoc).size === 0
-              ? t('aiAdjust.preparation.noEditableCells')
-              : null;
-
-        if (refusal) {
-            if (!adjust) {
-                setGenerationFailure({message: refusal, blocked: false});
-                setIsAdjustDialogOpen(true);
-            }
-
-            return {error: refusal};
-        }
+        if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) return {error: t('aiAdjust.allFixed')};
 
         const requestSeq = aiRequestSeqRef.current + 1;
         const requestContext = {wardId: readyContext.wardId, shiftTeamId: readyContext.shiftTeamId, year, month};
@@ -1620,6 +1616,10 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
             const stateBeforeRequest = useShiftEditorStore.getState();
             const requestDoc = action?.doc ?? stateBeforeRequest.doc;
+            // 조절은 고정·신청 근무와 자동완성 이후의 수동 편집을 보호한다.
+            const adjustLocked = adjust
+                ? adjustLockedCellKeys(requestDoc, getEditedFilledCellsSinceBaseline(stateBeforeRequest.doc, lastAiGeneratedDocRef.current))
+                : undefined;
 
             if (action?.idempotencyKey) submittedAiActions.current.set(actionScope, actionPayload);
 
@@ -1641,6 +1641,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 rulesHash: readyContext.rulesHash,
                 prompt,
                 adjust,
+                lockedCellKeys: adjustLocked,
                 signal: abortController.signal,
             });
 
@@ -1795,9 +1796,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 return {error: t('aiAdjust.reviewCandidate')};
             }
 
-            if (adjust) {
+            if (adjust || action) {
                 const nextDoc = mergeAdjustPatch(
-                    requestDoc,
+                    adjust ? requestDoc : stateBeforeRequest.doc,
                     result.response.changedCells,
                     new Map(readyContext.originalShift.wardShiftTypes.map((type) => [type.wardShiftTypeId, type.shortName])),
                 );
@@ -2293,9 +2294,64 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
         commands.undo();
     };
+    const openAiFillDecision = (context: TAiFillDecisionContext) => {
+        const doc = useShiftEditorStore.getState().doc;
+
+        if (aiFillDecisionFixedCellsRef.current === null) {
+            setBulkFixEntry(null);
+            aiFillDecisionFixedCellsRef.current = {...doc.fixedCells};
+            aiFillDecisionCellKeysRef.current = new Set(
+                doc.rows.flatMap((row) => doc.columns.map((column) => `${row.workerId}|${column}`)),
+            );
+
+            // Review only the user's filled edits as protected; unchanged AI output stays editable.
+            // The snapshot above lets cancellation undo these tentative pins.
+            const edited = getEditedFilledCellsSinceBaseline(doc, lastAiGeneratedDocRef.current);
+
+            if (edited.length) commands.setCellsFixed(edited, true);
+        }
+
+        setAiFillDecisionContext(context);
+    };
+    const restoreAiFillDecisionFixedCells = () => {
+        const snapshot = aiFillDecisionFixedCellsRef.current;
+        const cellKeys = aiFillDecisionCellKeysRef.current;
+
+        aiFillDecisionFixedCellsRef.current = null;
+        aiFillDecisionCellKeysRef.current = null;
+
+        if (!snapshot || !cellKeys) return;
+
+        const currentDoc = useShiftEditorStore.getState().doc;
+        const cellsToFix: TCellPos[] = [];
+        const cellsToUnfix: TCellPos[] = [];
+
+        for (let row = 0; row < currentDoc.rows.length; row += 1) {
+            for (let col = 0; col < currentDoc.columns.length; col += 1) {
+                const key = getDocCellKey(currentDoc, row, col);
+
+                if (key === null || !cellKeys.has(key)) continue;
+
+                const wasFixed = snapshot[key] === true;
+                const isFixed = currentDoc.fixedCells[key] === true;
+
+                if (wasFixed === isFixed) continue;
+
+                if (wasFixed) {
+                    cellsToFix.push({row, col});
+                } else {
+                    cellsToUnfix.push({row, col});
+                }
+            }
+        }
+
+        if (cellsToFix.length > 0) commands.setCellsFixed(cellsToFix, true);
+
+        if (cellsToUnfix.length > 0) commands.setCellsFixed(cellsToUnfix, false);
+    };
     const resetAutofillConversation = () => {
         // Invalidate asynchronous work before returning to the entry choices. Keep the
-        // current schedule and saved requests.
+        // current schedule and saved requests; only unconfirmed preparation is undone.
         legacyGenerationPrompt.current = null;
         conversationSequence.current += 1;
         autofillSequence.current += 1;
@@ -2306,8 +2362,10 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         aiAbortControllerRef.current?.abort();
         aiAbortControllerRef.current = null;
         cancelPendingAdjustmentPreparation();
+        restoreAiFillDecisionFixedCells();
         preparationPaused.current = false;
-        setIsStartPending(false);
+        setBulkFixEntry(null);
+        setAiFillDecisionContext(null);
         setLastShiftBlankWarningIntent((intent) => (intent === 'aiFill' ? null : intent));
         setAutofillFlow(null);
         setIsReviewingCarryOver(false);
@@ -2337,6 +2395,8 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
     }, []);
 
     const startPreparedFill = () => {
+        if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) return;
+
         const readyContext = getAiFillReadyContext();
 
         if (!readyContext) return;
@@ -2344,7 +2404,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         setAutofillFlow((flow) => (flow ? {...flow, status: 'running'} : flow));
 
         // Consume the attempt before dispatch so a second click cannot run it twice.
-        setIsStartPending(false);
+        aiFillDecisionFixedCellsRef.current = null;
+        aiFillDecisionCellKeysRef.current = null;
+        setAiFillDecisionContext(null);
 
         if (pendingAdjustmentPreparation.current) {
             const pending = pendingAdjustmentPreparation.current;
@@ -2360,7 +2422,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 undefined,
                 legacyGenerationPrompt.current?.context === currentContextKey ? legacyGenerationPrompt.current.text : undefined,
                 {
-                    doc: maskDutyDocCells(useShiftEditorStore.getState().doc, {hideFillable: true}),
+                    doc: maskDutyDocCells(useShiftEditorStore.getState().doc, {hideUnlocked: true}),
                     idempotencyKey: crypto.randomUUID(),
                 },
             );
@@ -2376,13 +2438,30 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         });
         setLastShiftBlankWarningIntent('aiFill');
     };
-    /** 아직 아무도 시작을 고르지 않았거나 실패한 뒤에는, 새로 누를 때까지 기다린다. */
-    const askToStart = (recovery = false) => {
+    const showFixedPreparation = (skipWhenEmpty = true, recovery = autofillFlow?.recovery === true) => {
+        const doc = useShiftEditorStore.getState().doc;
+        const hasFilledCells = doc.rows.some((row) => row.cells.some((cell) => cell != null));
+
+        if (!hasFilledCells && skipWhenEmpty) {
+            startPreparedFill();
+
+            return;
+        }
+
         appendAutofillPrompt({
             role: 'assistant',
-            text: t(recovery ? 'aiAdjust.preparation.recovery' : 'aiAdjust.preparation.start'),
+            text: t(
+                recovery
+                    ? hasFilledCells
+                        ? 'aiAdjust.preparation.recoveryFixed'
+                        : 'aiAdjust.preparation.recoveryEmpty'
+                    : hasFilledCells
+                      ? 'aiAdjust.preparation.fixed'
+                      : 'aiAdjust.preparation.empty',
+            ),
+            ...(hasFilledCells ? {help: t('aiAdjust.preparation.fixedHelp')} : {}),
         });
-        setIsStartPending(true);
+        openAiFillDecision({cellCount: getUnprotectedFilledCells(doc).length});
     };
     const continueAfterCarryOver = () => {
         setIsReviewingCarryOver(false);
@@ -2391,9 +2470,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         const previous = getBlankLastShiftCellsWarningKey(useShiftEditorStore.getState().doc) !== null;
 
         if (preparationPaused.current) {
-            setAutofillFlow((flow) => (flow ? {...flow, status: 'paused', resumeStep: previous ? 'previous' : 'start'} : flow));
+            setAutofillFlow((flow) => (flow ? {...flow, status: 'paused', resumeStep: previous ? 'previous' : 'fixed'} : flow));
         } else if (previous) showPreviousPreparation();
-        else startPreparedFill();
+        else showFixedPreparation();
     };
     const confirmCarryOver = async () => {
         if (carryingOver.current || !isReviewingCarryOver || wardId == null || currentShiftTeamId == null) return;
@@ -2484,10 +2563,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         carryOptions,
     ]);
 
-    const beginAutofillPreparation = (
-        kind: 'generation' | 'adjustment',
-        {recovery = false, askFirst = false, awaitingExecution = false} = {},
-    ) => {
+    const beginAutofillPreparation = (kind: 'generation' | 'adjustment', recovery = false, awaitingExecution = false) => {
         if (!getAiFillReadyContext()) return;
 
         if (carryingOver.current) return;
@@ -2500,7 +2576,8 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
         // Explicitly starting another generation creates a new attempt using the current draft.
         // An acknowledgement from a previous attempt must never skip this one.
-        setIsStartPending(false);
+        restoreAiFillDecisionFixedCells();
+        setAiFillDecisionContext(null);
         setLastShiftBlankWarningIntent(null);
         setHasGenerationNotice(false);
         setGenerationReviewMessage(null);
@@ -2516,15 +2593,13 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         if (recovery) {
             // A failure opens review only. Even an empty table must wait for a
             // fresh click, or this transition could loop into automatic retries.
-            askToStart(true);
+            showFixedPreparation(false, true);
         } else if (carryOver.needsReview) {
             setIsReviewingCarryOver(true);
         } else if (getBlankLastShiftCellsWarningKey(useShiftEditorStore.getState().doc) !== null) {
             showPreviousPreparation();
-        } else if (askFirst) {
-            askToStart();
         } else {
-            startPreparedFill();
+            showFixedPreparation(!conversationEnabled);
         }
     };
     const handleAiFill = (requestText?: string) => {
@@ -2560,7 +2635,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             cancelPendingAdjustmentPreparation();
             pendingAdjustmentPreparation.current = {resolve, reject};
             // A conversation generation awaits the same review promise; it must not dispatch a plain fill.
-            beginAutofillPreparation(kind, {awaitingExecution: true});
+            beginAutofillPreparation(kind, false, true);
         });
     const resumeAutofillPreparation = () => {
         if (autofillContext.current !== currentContextKey || autofillFlow?.status !== 'paused') return false;
@@ -2579,22 +2654,17 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
 
         if (autofillFlow.resumeStep === 'carryOver') setIsReviewingCarryOver(true);
         else if (needsPreviousReview) showPreviousPreparation();
-        // An approved request, or autofill pressed again after completing previous-month entry, continues.
-        else if (pendingAdjustmentPreparation.current || autofillFlow.resumeStep === 'previous') startPreparedFill();
+        // Pressing autofill after completing previous-month entry continues to the next step.
+        else if (autofillFlow.resumeStep === 'previous') showFixedPreparation();
         // Other paused steps still require confirmation before generating.
-        else askToStart(autofillFlow.recovery);
+        else if (!aiFillDecisionContext) showFixedPreparation(false);
 
         return true;
     };
     const handleOpenAutofill = () => {
         const currentDoc = useShiftEditorStore.getState().doc;
-        // Pins and requests alone are not a result: clearing the table to rebuild it leaves only those.
         const hasResultCells = currentDoc.rows.some((row) =>
-            row.cells.some((cell, column) => {
-                const key = `${row.workerId}|${currentDoc.columns[column]}`;
-
-                return cell != null && !currentDoc.requestCells[key] && !currentDoc.fixedCells[key];
-            }),
+            row.cells.some((cell, column) => cell != null && !currentDoc.requestCells[`${row.workerId}|${currentDoc.columns[column]}`]),
         );
 
         // A paused generation review from an older visit must not trap a filled
@@ -2617,21 +2687,38 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     JSON.stringify(currentDoc.requestCells) !== JSON.stringify(baseline.requestCells))) ||
             (lastAiRulesHashRef.current !== null && lastAiRulesHashRef.current !== rulesHash);
 
-        // A filled roster opens the natural edit entry even without this browser's completion marker.
-        if (
-            isAiGenerating ||
-            isAiLoadingOverlayFinishing ||
-            (hasResultCells &&
-                (conversationEnabled || ((autofillFlow?.status === 'completed' || hasGeneratedSchedule) && !changedSinceGeneration)))
-        ) {
+        if (isAiGenerating || isAiLoadingOverlayFinishing || (autofillFlow?.status === 'completed' && !changedSinceGeneration)) {
             setIsSnapshotSidebarOpen(false);
             setIsAdjustDialogOpen(true);
 
             return;
         }
 
-        legacyGenerationPrompt.current = null;
-        beginAutofillPreparation('generation', {askFirst: conversationEnabled});
+        if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) {
+            beginAutofillPreparation('generation');
+
+            return;
+        }
+
+        if (hasGeneratedSchedule && hasResultCells && !changedSinceGeneration) {
+            setIsSnapshotSidebarOpen(false);
+            setIsAdjustDialogOpen(true);
+
+            return;
+        }
+
+        // A saved or manually filled roster can lack this browser's completion
+        // marker and a conversation history. It still needs a natural edit entry.
+        if (conversationEnabled && hasResultCells) {
+            markLastAiGeneratedDoc(currentDoc);
+            rememberGeneratedSchedule();
+            setIsSnapshotSidebarOpen(false);
+            setIsAdjustDialogOpen(true);
+
+            return;
+        }
+
+        handleAiFill();
     };
     const handleRequestRegenerate = (requestText?: string) => {
         const text = typeof requestText === 'string' ? requestText.trim() : '';
@@ -2641,13 +2728,78 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         beginAutofillPreparation('generation');
     };
     const handleEditSchedule = () => {
+        // A restored completed roster can lack the in-memory AI baseline. Capture it
+        // before editing rather than treating all existing AI assignments as manual.
+        if (!lastAiGeneratedDocRef.current) markLastAiGeneratedDoc(useShiftEditorStore.getState().doc);
+
         setIsAiBlankPreviewVisible(false);
         setIsAdjustDialogOpen(false);
         requestAnimationFrame(focusEditor);
     };
-    const handleConfirmStart = () => {
-        appendAutofillMessage({role: 'user', text: t(autofillFlow?.recovery ? 'aiAdjust.preparation.retryFill' : 'aiAdjust.autofill')});
+    const handleConfirmAiFillDecision = () => {
+        if (isScheduleFullyProtected(useShiftEditorStore.getState().doc)) return;
+
+        if (!aiFillDecisionContext || aiFillDecisionFixedCellsRef.current === null) return;
+
+        appendAutofillMessage({
+            role: 'user',
+            text: t(
+                autofillFlow?.kind === 'adjustment'
+                    ? 'aiAdjust.preparation.next'
+                    : autofillFlow?.recovery
+                      ? 'aiAdjust.preparation.retryFill'
+                      : aiFillDecisionFixableCells.length === 0
+                        ? 'aiAdjust.autofill'
+                        : 'aiAdjust.preparation.fill',
+            ),
+        });
         startPreparedFill();
+    };
+    const handleEditAiFillDecision = () => {
+        restoreAiFillDecisionFixedCells();
+        setAiFillDecisionContext(null);
+        setIsAiBlankPreviewVisible(false);
+        setIsAdjustDialogOpen(false);
+    };
+    const handleToggleAiFillDecisionCell = (rowIndex: number, colIndex: number) => {
+        const currentDoc = useShiftEditorStore.getState().doc;
+        const cellKey = getDocCellKey(currentDoc, rowIndex, colIndex);
+        const cellValue = currentDoc.rows[rowIndex]?.cells[colIndex];
+
+        if (cellKey === null || cellValue == null) return;
+
+        if (currentDoc.requestCells[cellKey] === true) {
+            toast.error(t('page.makeShift.aiRefill.prefillDecision.requestLocked'));
+
+            return;
+        }
+
+        const nextFixed = currentDoc.fixedCells[cellKey] !== true;
+        const changedCount = commands.setCellsFixed([{row: rowIndex, col: colIndex}], nextFixed);
+
+        if (changedCount > 0) {
+            toast.success(t(nextFixed ? 'page.makeShift.calendar.fixCellSuccess' : 'page.makeShift.calendar.unfixCellSuccess'));
+        }
+    };
+    const handleFixAllAiFillDecisionCells = () => {
+        if (!aiFillDecisionContext || aiFillDecisionFixableCells.length === 0) return;
+
+        const changedCount = commands.setCellsFixed(aiFillDecisionFixableCells, true);
+
+        if (changedCount > 0) {
+            const {past} = useShiftEditorStore.getState().history;
+
+            setBulkFixEntry(past[past.length - 1] ?? null);
+            toast.success(t('page.makeShift.aiRefill.prefillDecision.fixAllSuccess', {count: changedCount}));
+        }
+    };
+    const handleUndoFixAllAiFillDecisionCells = () => {
+        const {past} = useShiftEditorStore.getState().history;
+
+        // This action belongs to bulk fixing; never undo a later, unrelated edit.
+        if (!aiFillDecisionContext || !bulkFixEntry || past[past.length - 1] !== bulkFixEntry) return;
+
+        commands.undo();
     };
     const handleConfirmLastShiftBlankWarning = () => {
         const warningIntent = lastShiftBlankWarningIntent;
@@ -2663,7 +2815,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                         : 'aiAdjust.preparation.next',
                 ),
             });
-            startPreparedFill();
+            showFixedPreparation();
 
             return;
         }
@@ -2792,11 +2944,9 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         ? 'carryOver'
         : lastShiftBlankWarningIntent === 'aiFill'
           ? 'previous'
-          : isStartPending
-            ? 'start'
+          : aiFillDecisionContext
+            ? 'fixed'
             : null;
-    // 시작을 기다리는 동안에는 지울 근무와 풀 고정을 표에서 바로 고칠 수 있어야 한다.
-    const isPreparationReview = preparationStep !== null && preparationStep !== 'start';
     const [chatSaveFailed, setChatSaveFailed] = useState(false);
 
     useEffect(() => {
@@ -2830,7 +2980,6 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                 : flow,
         );
 
-        setIsStartPending(false);
         setLastShiftBlankWarningIntent((intent) => (intent === 'aiFill' ? null : intent));
         setIsAiBlankPreviewVisible(false);
         setIsAdjustDialogOpen(false);
@@ -2859,23 +3008,40 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
         ) : preparationStep ? (
             <AiAutofillPreparation
                 step={preparationStep}
+                kind={autofillFlow?.kind}
                 recovery={autofillFlow?.recovery}
                 active={isAdjustDialogOpen}
-                canAutofill={getFillableCells(editorDoc).size > 0}
+                fixableCount={aiFillDecisionFixableCells.length}
+                hasFilledCells={hasFilledPreparationCells}
+                canAutofill={!isAutofillBlocked}
                 previousHasBlanks={lastShiftBlankWarningKey !== null}
                 disabled={isAiGenerating || isAiLoadingOverlayFinishing}
+                onFixAll={handleFixAllAiFillDecisionCells}
+                onEditSchedule={closePreparation}
                 onEditConditions={() => {
                     closePreparation();
+                    // These are deliberate draft edits. Navigation must not undo them.
+                    aiFillDecisionFixedCellsRef.current = null;
+                    aiFillDecisionCellKeysRef.current = null;
+                    setAiFillDecisionContext(null);
+                    setBulkFixEntry(null);
 
                     if (onOpenConstraints) onOpenConstraints();
                     else useCase.goToStep(2);
                 }}
-                onCancel={handleCancelLastShiftBlankWarning}
-                onConfirm={preparationStep === 'previous' ? handleConfirmLastShiftBlankWarning : handleConfirmStart}
+                onUndoFixAll={
+                    bulkFixEntry && history.past[history.past.length - 1] === bulkFixEntry ? handleUndoFixAllAiFillDecisionCells : undefined
+                }
+                onCancel={preparationStep === 'previous' ? handleCancelLastShiftBlankWarning : closePreparation}
+                onConfirm={preparationStep === 'previous' ? handleConfirmLastShiftBlankWarning : handleConfirmAiFillDecision}
             />
         ) : undefined;
     const preparationSpotlight =
-        preparationStep === 'previous' ? '.make-shift-calendar__header-label--last, .make-shift-calendar__row-last-shifts' : undefined;
+        preparationStep === 'previous'
+            ? '.make-shift-calendar__header-label--last, .make-shift-calendar__row-last-shifts'
+            : preparationStep === 'fixed'
+              ? '.ai-autofill-toolbar, .ai-autofill-preparation-calendar'
+              : undefined;
     // Reading generation history is available independently of adjustment access.
     const isConversationOpen = isAdjustDialogOpen;
     const publishConfirmDescription =
@@ -2897,8 +3063,8 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
             <div
                 className="ai-autofill-root__main flex min-w-0 flex-1 flex-col gap-3 pt-3 outline-none"
                 ref={editorRef}
-                onKeyDown={isPreparationReview || isRequestBusy ? undefined : onKeyDown}
-                onPasteCapture={isPreparationReview || isRequestBusy ? undefined : onPasteCapture}
+                onKeyDown={preparationStep || isRequestBusy ? undefined : onKeyDown}
+                onPasteCapture={preparationStep || isRequestBusy ? undefined : onPasteCapture}
                 tabIndex={0}
             >
                 {workInput && (
@@ -2910,7 +3076,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                         onPasteCapture={onPasteCapture}
                         contextKey={`${wardId ?? 'none'}:${currentShiftTeamId ?? 'none'}:${year}:${month}`}
                         disabled={
-                            isPreparationReview ||
+                            Boolean(preparationStep) ||
                             isRequestBusy ||
                             isAiGenerating ||
                             isAiLoadingOverlayFinishing ||
@@ -2980,7 +3146,7 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     onToggleFaults={() => setShowFaults((prev) => !prev)}
                     canUndo={history.past.length > 0}
                     canRedo={history.future.length > 0}
-                    onUndo={() => void undoWithGoalCandidate()}
+                    onUndo={() => (preparationStep === 'fixed' ? commands.undo() : void undoWithGoalCandidate())}
                     onRedo={() => commands.redo()}
                     onOpenSnapshotHistory={openSnapshotSidebar}
                     onAiFill={handleOpenAutofill}
@@ -3075,38 +3241,59 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     />
                 )}
                 {!dutyQuery.isLoading && !isHydratingEditor && !hasEditorSourceError && orderedShift && (
-                    <MakeShiftCalendar
-                        linkShiftTypeSettings
-                        shift={orderedShift}
-                        doc={visibleCalendarDoc}
-                        annualLeaveDays={annualLeave.data?.days ?? annualLeave.overview.data?.days}
-                        annualLeaveColumns={annualColumns.columns}
-                        violationMap={violationMap}
-                        teamViolations={teamViolations}
-                        showFaults={showFaults}
-                        nurseNameMaxChars={5}
-                        onCellClick={isCalendarReadonly || isPreparationReview ? undefined : focusEditor}
-                        readonly={isCalendarReadonly || isPreparationReview}
-                        editableLastShifts={!isCalendarReadonly && !isPreparationReview}
-                        isShimmering={isAiEffectVisible}
-                        showCellStatusPins
-                        fixCellOnContextMenu
-                        cellAttention={cellAttention}
-                        tutorialCellId="make_fixed_shift_sample_cell"
-                        restCheckByShiftNurseId={restCheckByShiftNurseId}
-                        canReorderRows
-                        rowReorderDisabled={isCalendarReadonly || isReorderingRows || isPreparationReview}
-                        onRowDragEnd={(result) => {
-                            void moveScheduleRow(orderedShift, result, {scheduleKind: 'duty', doc: editorDoc});
-                        }}
-                        showDivisionHeaders
-                        showDivisionStatistics={
-                            orderedShift.divisionShiftNurses.filter((division) => division.some((row) => row.shiftNurse.isWorker)).length >
-                            1
-                        }
-                        divisionLabelByNum={divisionLabelByNum}
-                        stickyHeader
-                    />
+                    <div className="ai-autofill-preparation-calendar">
+                        {isAiFillDecisionPreviewOpen && !isAdjustDialogOpen && (
+                            <AiAutofillFixedSelectionBar
+                                onContinue={resumeAutofillPreparation}
+                                onCancel={() => {
+                                    handleEditAiFillDecision();
+                                    setBulkFixEntry(null);
+                                }}
+                            />
+                        )}
+                        <MakeShiftCalendar
+                            linkShiftTypeSettings
+                            shift={orderedShift}
+                            doc={isAiFillDecisionPreviewOpen ? editorDoc : visibleCalendarDoc}
+                            annualLeaveDays={annualLeave.data?.days ?? annualLeave.overview.data?.days}
+                            annualLeaveColumns={annualColumns.columns}
+                            violationMap={violationMap}
+                            teamViolations={teamViolations}
+                            showFaults={showFaults}
+                            nurseNameMaxChars={5}
+                            onCellClick={
+                                isAiFillDecisionPreviewOpen
+                                    ? handleToggleAiFillDecisionCell
+                                    : isCalendarReadonly || preparationStep
+                                      ? undefined
+                                      : focusEditor
+                            }
+                            readonly={isCalendarReadonly || Boolean(preparationStep)}
+                            editableLastShifts={!isCalendarReadonly && !preparationStep}
+                            staticPreview={isAiFillDecisionPreviewOpen}
+                            interactivePreview={isAiFillDecisionPreviewOpen}
+                            fixedCellPreview={isAiFillDecisionPreviewOpen}
+                            disableInitialSelection={isAiFillDecisionPreviewOpen}
+                            isShimmering={isAiEffectVisible}
+                            showCellStatusPins
+                            fixCellOnContextMenu
+                            cellAttention={cellAttention}
+                            tutorialCellId="make_fixed_shift_sample_cell"
+                            restCheckByShiftNurseId={restCheckByShiftNurseId}
+                            canReorderRows
+                            rowReorderDisabled={isCalendarReadonly || isReorderingRows || Boolean(preparationStep)}
+                            onRowDragEnd={(result) => {
+                                void moveScheduleRow(orderedShift, result, {scheduleKind: 'duty', doc: editorDoc});
+                            }}
+                            showDivisionHeaders
+                            showDivisionStatistics={
+                                orderedShift.divisionShiftNurses.filter((division) => division.some((row) => row.shiftNurse.isWorker))
+                                    .length > 1
+                            }
+                            divisionLabelByNum={divisionLabelByNum}
+                            stickyHeader
+                        />
+                    </div>
                 )}
                 {!dutyQuery.isLoading && !isHydratingEditor && !hasEditorSourceError && !orderedShift && (
                     <PageState tone="empty" title={t('page.makeShift.aiRefill.empty')} description={t('page.state.emptyDescription')} />
@@ -3132,15 +3319,23 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     chatQuotaExhausted={chatQuotaExhausted}
                     beforeTrialRegister={prepareTrialRegistration}
                     generationRequest={conversationGenerationRequest}
+                    rebuildRequest={0}
+                    generationFillPolicy="REBUILD_UNLOCKED"
+                    getProtectedCellKeys={() => {
+                        const doc = useShiftEditorStore.getState().doc;
+
+                        return adjustLockedCellKeys(doc, getEditedFilledCellsSinceBaseline(doc, lastAiGeneratedDocRef.current));
+                    }}
                     onPrepareGeneration={handleAiFill}
                     isGenerationReady={() => getAiFillReadyContext() !== null}
                     onEditSchedule={handleEditSchedule}
-                    onRecoverGeneration={() => beginAutofillPreparation('generation', {recovery: true})}
+                    onRecoverGeneration={() => beginAutofillPreparation('generation', true)}
                     onPrepareAdjustment={prepareAdjustment}
                     preparation={preparation}
                     autofillFlow={autofillContext.current === currentContextKey ? autofillFlow : null}
                     onNewConversation={resetAutofillConversation}
                     spotlightSelector={preparationSpotlight}
+                    spotlightInteractive={preparationStep === 'fixed'}
                     onGenerated={rememberGeneratedSchedule}
                     onBusyChange={handleConversationBusyChange}
                     onRequestBusyChange={setIsRequestBusy}
@@ -3181,10 +3376,11 @@ export function AiAutofill({onOpenConstraints}: {onOpenConstraints?: () => void}
                     autofillFlow={autofillContext.current === currentContextKey ? autofillFlow : null}
                     onNewConversation={resetAutofillConversation}
                     spotlightSelector={preparationSpotlight}
+                    spotlightInteractive={preparationStep === 'fixed'}
                     onRegenerate={handleRequestRegenerate}
                     onEditSchedule={handleEditSchedule}
                     onGenerate={handleAiFill}
-                    onRecoverGeneration={() => beginAutofillPreparation('generation', {recovery: true})}
+                    onRecoverGeneration={() => beginAutofillPreparation('generation', true)}
                     hasGeneratedSchedule={hasGeneratedSchedule}
                     generationCompleted={hasGenerationNotice && generationNoticeContext.current === currentContextKey}
                     generationCompletedMessage={generationReviewMessage ?? undefined}

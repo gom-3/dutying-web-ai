@@ -57,8 +57,9 @@ function getSpotlightRect(selector: string): TSpotlightRect | null {
 export function ConfirmationSpotlight({
     spotlightSelector,
     zIndex,
+    interactive = false,
     modal = false,
-}: Pick<IConfirmActionDialogProps, 'spotlightSelector' | 'zIndex'> & {modal?: boolean}) {
+}: Pick<IConfirmActionDialogProps, 'spotlightSelector' | 'zIndex'> & {interactive?: boolean; modal?: boolean}) {
     const Overlay = modal ? Dialog.Overlay : 'div';
     const [spotlightRect, setSpotlightRect] = useState<TSpotlightRect | null>(null);
 
@@ -113,7 +114,7 @@ export function ConfirmationSpotlight({
                 <div
                     aria-hidden="true"
                     data-spotlight-blocker="true"
-                    className="pointer-events-auto absolute z-[1] cursor-default touch-none bg-transparent"
+                    className={cn('absolute z-[1] cursor-default touch-none bg-transparent', !interactive && 'pointer-events-auto')}
                     style={{
                         top: spotlightRect.top,
                         left: spotlightRect.left,

@@ -236,8 +236,8 @@ function buildSnapshotCellKey(shiftNurseId: number, date: string): string {
     return `${shiftNurseId}:${date}`;
 }
 
-function resolveSnapshotCellSource(params: {fixed: boolean; requested: boolean; ai: boolean; cell: TCellValue}): string {
-    const {fixed, requested, ai, cell} = params;
+function resolveSnapshotCellSource(params: {fixed: boolean; requested: boolean; cell: TCellValue}): string {
+    const {fixed, requested, cell} = params;
 
     if (requested) return 'REQUEST';
 
@@ -245,7 +245,7 @@ function resolveSnapshotCellSource(params: {fixed: boolean; requested: boolean; 
 
     if (cell === null || cell === '') return 'EMPTY';
 
-    return ai ? 'AI' : 'DRAFT';
+    return 'DRAFT';
 }
 
 export function docToShift(doc: TDutyDoc, originalShift: TShift): TShift {
@@ -342,7 +342,7 @@ export function docToSnapshotCellsDTO(doc: TDutyDoc, originalShift: TShift): TSn
                 date,
                 wardShiftTypeId,
                 shiftCode: cell ?? undefined,
-                source: resolveSnapshotCellSource({fixed, requested, ai: doc.aiCells?.[lockKey] === true, cell}),
+                source: resolveSnapshotCellSource({fixed, requested, cell}),
                 fixed,
             });
         }

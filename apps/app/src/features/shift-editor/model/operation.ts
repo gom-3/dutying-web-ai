@@ -1,5 +1,5 @@
 import type {TDutyDoc, TOperation, TReorderRowsOp, TSetCellsOp} from './types';
-import {getDutyCellLockKey, writeDutyCell} from './duty-doc-cells';
+import {writeDutyCell} from './duty-doc-cells';
 
 export function invertSetCellsOp(op: TSetCellsOp): TSetCellsOp {
     return {
@@ -9,8 +9,6 @@ export function invertSetCellsOp(op: TSetCellsOp): TSetCellsOp {
             col: cell.col,
             prev: cell.next,
             next: cell.prev,
-            prevAi: cell.nextAi,
-            nextAi: cell.prevAi,
         })),
         fixedDelta: op.fixedDelta?.map((d) => ({key: d.key, prev: d.next, next: d.prev})),
     };
@@ -40,21 +38,13 @@ function applySetCellsOp(doc: TDutyDoc, op: TSetCellsOp): TDutyDoc {
     if (!hasCellChanges && !hasFixedDelta) return doc;
 
     const nextRows = doc.rows.slice();
-    const nextAiCells = {...doc.aiCells};
 
-    for (const {row, col, next, nextAi} of op.cells) {
+    for (const {row, col, next} of op.cells) {
         const r = nextRows[row];
 
         if (!r) continue;
 
         nextRows[row] = writeDutyCell(r, col, next);
-
-        const key = getDutyCellLockKey(doc, row, col);
-
-        if (key === null) continue;
-
-        if (nextAi) nextAiCells[key] = true;
-        else delete nextAiCells[key];
     }
 
     let nextFixedCells = doc.fixedCells;
@@ -68,12 +58,7 @@ function applySetCellsOp(doc: TDutyDoc, op: TSetCellsOp): TDutyDoc {
         }
     }
 
-    return {
-        ...doc,
-        rows: nextRows,
-        fixedCells: nextFixedCells,
-        aiCells: Object.keys(nextAiCells).length > 0 ? nextAiCells : undefined,
-    };
+    return {...doc, rows: nextRows, fixedCells: nextFixedCells};
 }
 
 function applyReorderRowsOp(doc: TDutyDoc, op: TReorderRowsOp): TDutyDoc {

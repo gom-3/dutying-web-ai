@@ -135,7 +135,7 @@ function Harness() {
                     shift={shift}
                     adjustEnabled
                     generationRequest={generation}
-                    onPrepareGeneration={() => setGeneration((request) => request + 1)}
+                    rebuildRequest={0}
                     onApplied={() => setStatus('실행 결과를 현재 표에 반영했어요')}
                 />
             )}
