@@ -2720,16 +2720,11 @@ describe('persistent schedule sidebar', () => {
             ),
         ).toBeVisible();
     });
-    it('rebuilds unlocked assignments once when the same-conditions option is selected', async () => {
+    it('checks which shifts to fix before rebuilding with the same conditions', async () => {
+        const onPrepareGeneration = vi.fn();
+
         current.operations = [];
-        mocks.execute.mockImplementationOnce(async () => {
-            const completed = {...operation, fillPolicy: 'REBUILD_UNLOCKED' as const};
-
-            current = {...current, operations: [completed]};
-
-            return completed;
-        });
-        renderSidebar();
+        renderSidebar({onPrepareGeneration});
 
         const choices = await screen.findByRole('group', {name: '근무표를 어떻게 할까요?'});
 
@@ -2739,13 +2734,8 @@ describe('persistent schedule sidebar', () => {
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
         expect(mocks.execute).not.toHaveBeenCalled();
         await userEvent.click(within(choices).getByRole('button', {name: '같은 조건으로 다시 만들고 싶어요'}));
-        expect(screen.getByText('같은 조건으로 다시 만들고 싶어요').closest('[data-conversation-bubble="user"]')).toBeVisible();
-        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
-        expect(mocks.execute.mock.calls[0]?.[1]).toMatchObject({
-            operationType: 'GENERATE',
-            fillPolicy: 'REBUILD_UNLOCKED',
-            rebuildConfirmed: true,
-        });
+        expect(onPrepareGeneration).toHaveBeenCalledOnce();
+        expect(mocks.execute).not.toHaveBeenCalled();
     });
     it('opens and focuses the change composer after choosing to adjust the current schedule', async () => {
         current.operations = [];
@@ -6873,8 +6863,8 @@ describe('independent Free generation and chat allowances', () => {
         expect(await screen.findByRole('note')).toHaveTextContent(i18n.t('page.plusBilling.freeSeparate.chatExhausted'));
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', {name: i18n.t('aiConversationSidebar.entry.regenerate')}));
-        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
-        expect(mocks.execute.mock.calls[0]![1].operationType).toBe('GENERATE');
+        expect(prepare).toHaveBeenCalledOnce();
+        expect(mocks.execute).not.toHaveBeenCalled();
     });
 
     it.each(['en', 'ja', 'zh', 'zh-TW', 'th', 'vi'])('ignores stale Korean split exhaustion for %s generation', async (language) => {
@@ -6891,8 +6881,8 @@ describe('independent Free generation and chat allowances', () => {
             onPrepareGeneration: prepare,
         });
         await userEvent.click(await screen.findByRole('button', {name: i18n.t('aiConversationSidebar.entry.regenerate')}));
-        await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
-        expect(mocks.execute.mock.calls[0]![1].operationType).toBe('GENERATE');
+        expect(prepare).toHaveBeenCalledOnce();
+        expect(mocks.execute).not.toHaveBeenCalled();
         expect(screen.queryByRole('note')).not.toBeInTheDocument();
     });
 

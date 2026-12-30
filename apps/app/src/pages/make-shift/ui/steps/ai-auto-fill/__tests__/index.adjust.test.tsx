@@ -60,6 +60,8 @@ const mocks = vi.hoisted(() => ({
         onBusyChange?: (busy: boolean, succeeded?: boolean) => void;
         onRequestBusyChange?: (busy: boolean) => void;
         onExecutionChange?: (execution: TConversationExecution | null) => void;
+        onPrepareGeneration: () => void;
+        onApplied: () => void;
         onRecoverGeneration?: () => void;
         generationRequest: number;
     } | null,
@@ -295,6 +297,7 @@ vi.mock('../../shared/make-shift-calendar', () => ({
 vi.mock('../ai-autofill-toolbar', () => ({
     AiAutofillToolbar: ({
         onAiFill,
+        onRequestClearUnlockedCells,
         onUndo,
         onAdjust,
         onRegenerate,
@@ -302,6 +305,7 @@ vi.mock('../ai-autofill-toolbar', () => ({
         isAdjustEnabled,
     }: {
         onAiFill: () => void;
+        onRequestClearUnlockedCells: () => void;
         onUndo: () => void;
         onAdjust?: () => void;
         onRegenerate: () => void;
@@ -311,6 +315,9 @@ vi.mock('../ai-autofill-toolbar', () => ({
         <>
             <button type="button" onClick={onAiFill}>
                 auto fill
+            </button>
+            <button type="button" onClick={onRequestClearUnlockedCells}>
+                clear unlocked
             </button>
             <button type="button" onClick={onUndo}>
                 undo
@@ -716,6 +723,29 @@ describe('AiAutofill adjust panel', () => {
         await waitFor(() => expect(mocks.conversationProps?.open).toBe(true));
         expect(mocks.requestAiSchedule).not.toHaveBeenCalled();
         expect(screen.queryByRole('region', {name: DECISION_TITLE})).not.toBeInTheDocument();
+    });
+
+    it('starts a whole new fill after the filled table is cleared, keeping only pins and requests', async () => {
+        act(() => useShiftEditorStore.getState().setConversationEnabled(true));
+
+        const user = userEvent.setup();
+
+        render(<AiAutofill />);
+        await user.click(screen.getByRole('button', {name: 'auto fill'}));
+        act(() => mocks.conversationProps?.onPrepareGeneration());
+        await user.click(await screen.findByRole('button', {name: DECISION_CONFIRM}));
+        await waitFor(() => expect(mocks.conversationProps?.generationRequest).toBe(1));
+        act(() => mocks.conversationProps?.onApplied());
+
+        await user.click(screen.getByRole('button', {name: 'clear unlocked'}));
+        await user.click(screen.getByRole('button', {name: 'page.makeShift.aiRefill.clearUnlockedCellsDialog.confirm'}));
+        expect([rowCells('10'), rowCells('11')].flat().filter(Boolean)).toHaveLength(2);
+
+        await user.click(screen.getByRole('button', {name: 'auto fill'}));
+        await user.click(
+            within(await screen.findByRole('region', {name: DECISION_TITLE})).getByRole('button', {name: 'aiAdjust.autofill'}),
+        );
+        await waitFor(() => expect(mocks.conversationProps?.generationRequest).toBe(2));
     });
 
     it('discards a paused refill review when opening a filled roster for natural editing', async () => {
