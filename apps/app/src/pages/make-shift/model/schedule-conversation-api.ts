@@ -276,12 +276,6 @@ export function conversationApi(wardId: number, teamId: number) {
                 expectedRevision,
                 items,
             }),
-        selectConditions: (id: number, planId: string, expectedRevision: number, planHash: string, selectedConditionIds: string[]) =>
-            post<TConversationTurn>(`/conversations/${id}/plans/${encodeURIComponent(planId)}/selections`, {
-                expectedRevision,
-                planHash,
-                selectedConditionIds,
-            }),
         changeModalities: (
             id: number,
             interpretationId: string,

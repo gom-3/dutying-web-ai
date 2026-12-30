@@ -59,7 +59,6 @@ const mocks = vi.hoisted(() => ({
     confirm: vi.fn(),
     confirmPlan: vi.fn(),
     refreshPlan: vi.fn(),
-    selectConditions: vi.fn(),
     changeModalities: vi.fn(),
     report: vi.fn(),
     reportClientFailure: vi.fn(),
@@ -3659,7 +3658,6 @@ describe('persistent schedule sidebar', () => {
         expect(screen.getByText('김 입사일부터 N 금지')).toBeVisible();
         expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', {name: /선택한 조건만 다시 검증|Revalidate only selected conditions/})).not.toBeInTheDocument();
-        expect(mocks.selectConditions).not.toHaveBeenCalled();
         expect(mocks.confirmPlan).not.toHaveBeenCalled();
         expect(mocks.execute).not.toHaveBeenCalled();
     });
