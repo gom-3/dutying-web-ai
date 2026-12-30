@@ -159,11 +159,16 @@ export function AiConflictViolationList({review}: {review: TReview}) {
 
         return (
             <li key={`${issue.violationId}:${index}`} className="text-sm leading-relaxed break-words">
-                <span className="text-gray-600">
-                    {consecutive ? `${t('aiAutofillUi.conflictReview.reportedDates')} · ` : ''}
-                    {dates}
-                </span>
-                <br />
+                {/* A monthly total has no single day to point at, and its message already names the month. */}
+                {!issue.templateCode.startsWith('MONTHLY_REST_') && (
+                    <>
+                        <span className="text-gray-600">
+                            {consecutive ? `${t('aiAutofillUi.conflictReview.reportedDates')} · ` : ''}
+                            {dates}
+                        </span>
+                        <br />
+                    </>
+                )}
                 {message}
             </li>
         );

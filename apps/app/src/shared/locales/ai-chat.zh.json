@@ -419,27 +419,7 @@
         "reviewDraft": {
             "status": "草案需要审查",
             "completed": "您的排班表已准备好!",
-            "next": "审查所提到的规则,并在需要时调整转换。",
-            "notice": "本草案有要审查的规则,在确认日程之前修正它们。"
-        },
-        "resultInfo": {
-            "title": "要审查的项目",
-            "baselineTitle": "原始排班表检查",
-            "baselineNote": "这些检查在此请求之前描述了排班表,他们不确定为什么请求失败。",
-            "candidateTitle": "未申请候选人检查",
-            "candidateNote": "这些检查描述了计算的候选人. 它没有适用于您的当前排班表。",
-            "hard": "第{{count}}条 要求的规则",
-            "soft": "{{count}}偏好规则仍然不适用。",
-            "rule": "要求条件",
-            "remaining": "{{label}}·{{count}}剩余",
-            "singleNight": "单夜行程:{{before}}→{{after}}",
-            "unknown": "这一结果尚未被比较。",
-            "goal": {
-                "SATISFIED": "所要求的目标已实现。",
-                "IMPROVED_UNMET": "结果改善,但目标并没有完全实现。",
-                "NOT_IMPROVED": "这一次,目标并没有改善。",
-                "NOT_EVALUABLE": "没有足够的信息来评估目标。"
-            }
+            "next": "审查所提到的规则,并在需要时调整转换。"
         },
         "evidence": {
             "title": "休假日,休息日和请求",
@@ -936,7 +916,6 @@
             "searchNoImprovement": "在此搜索中,没有发现改善您的请求的调整,这并不证明改进是不可能的,您的排班表不变。",
             "staffingShortage": "{{date}}{{shift}}:{{actual}}员工 /{{required}}需要",
             "partialCoverage": "有些条件尚未被检查,因为有白细胞。",
-            "details": "更多关于这些变化",
             "candidateUnavailable": "此提议无法验证并未被执行 请求再次使用当前排班表。",
             "STRATEGY_ONLY": "您的排班不变 添加有关目标或条件的详细信息",
             "selectedReview": "将更改应用到排班,查看结果。",
@@ -947,13 +926,6 @@
                 "UNCHANGED": "不可改变",
                 "UNSATISFIED": "未见",
                 "UNVERIFIED": "需要评论"
-            },
-            "delta": {
-                "unchanged": "未改变的条件",
-                "improved": "改善条件",
-                "resolved": "解决条件",
-                "new": "新的条件检查",
-                "worsened": "需要更多的注意力条件"
             },
             "SATISFIED": "按要求调整排班表",
             "IMPROVED": "改进日程向所需方向",
@@ -978,7 +950,6 @@
             "nurse": "护士",
             "changes": "提议的变化",
             "warnings": "请检查一下",
-            "concessions": "此前被授权的商标被使用",
             "undo": "在这些变化中",
             "changesUndone": "这些变化是无效的。",
             "previousResult": "上一条 排班表结果",

@@ -52,7 +52,9 @@ afterEach(async () => {
 describe('applied generation outcome', () => {
     it.each(['ko', 'ja'])('does not announce completion while 25 required staffing checks fail in %s', async (locale) => {
         await i18n.changeLanguage(locale);
+
         const result = validGeneration();
+
         result.approvable = false;
         result.validation!.summary = {valid: false, hardCount: 25, softCount: 0, totalCount: 25};
         // The archived response omitted the top-level review flag. Public validation must still win.
@@ -68,6 +70,7 @@ describe('applied generation outcome', () => {
 
     it('preserves an engine review requirement when the top-level review flag is absent', () => {
         const result = validGeneration();
+
         result.engineResult = {status: 'DRAFT_READY', reviewRequired: true};
 
         renderAppliedGeneration(result);
@@ -78,6 +81,7 @@ describe('applied generation outcome', () => {
 
     it.each(['CONSENT_REQUIRED', 'PREVIEW_ONLY'] as const)('does not label an unapproved %s outcome successful', (draftState) => {
         const result = validGeneration();
+
         result.authoringOutcome!.draftState = draftState;
 
         renderAppliedGeneration(result);

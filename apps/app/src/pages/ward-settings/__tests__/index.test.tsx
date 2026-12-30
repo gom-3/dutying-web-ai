@@ -15,7 +15,7 @@ const {mockUseRestLeavePolicy, mockSaveRestPolicy} = vi.hoisted(() => ({mockUseR
 vi.mock('../model/rest-leave-policy', async () => {
     const actual = await vi.importActual<typeof RestPolicyModule>('../model/rest-leave-policy');
 
-    return {...actual, useRestLeavePolicy: () => mockUseRestLeavePolicy()};
+    return {...actual, useRestLeavePolicy: () => mockUseRestLeavePolicy(), useRestLeavePolicyPreview: () => undefined};
 });
 
 const mockUseWardSettings = vi.fn();

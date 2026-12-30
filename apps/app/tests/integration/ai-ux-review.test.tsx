@@ -52,6 +52,7 @@ describe('local UI review', () => {
             const before = structuredClone(useShiftEditorStore.getState().doc);
             failNextReviewExecution('TIME_LIMIT', 'TIME_LIMIT_NO_SOLUTION');
             await userEvent.click(await chat().findByRole('button', {name: '같은 조건으로 다시 만들고 싶어요'}));
+            await userEvent.click(await chat().findByRole('button', {name: '다시 AI 채우기'}));
             const failure = await chat().findByRole('alert');
             expect(failure).toHaveTextContent(outcome);
             expect(failure).toHaveTextContent(reason);
@@ -89,6 +90,7 @@ describe('local UI review', () => {
             const chat = () => within(screen.getByLabelText('AI 채우기'));
             const originalCells = structuredClone(useShiftEditorStore.getState().doc.rows.map((row) => row.cells));
             await userEvent.click(await chat().findByRole('button', {name: '같은 조건으로 다시 만들고 싶어요'}));
+            await userEvent.click(await chat().findByRole('button', {name: '다시 AI 채우기'}));
             expect(await chat().findByText(/근무표가 완성되었어요!/)).toBeVisible();
             const generatedCells = structuredClone(useShiftEditorStore.getState().doc.rows.map((row) => row.cells));
             expect(generatedCells).not.toEqual(originalCells);
@@ -122,6 +124,7 @@ describe('local UI review', () => {
             expect(chat().queryByRole('button', {name: '요청 저장'})).not.toBeInTheDocument();
             expect(chat().queryByText(/대상·기간·조건을 모두 포함/)).not.toBeInTheDocument();
             await userEvent.click(regenerate);
+            await userEvent.click(await chat().findByRole('button', {name: '다시 AI 채우기'}));
             expect(screen.getByRole('heading', {name: '2026년 11월 근무표', level: 1})).toBeVisible();
             expect(await chat().findByText(/근무표가 완성되었어요!/)).toBeInTheDocument();
             expect(screen.getByRole('heading', {name: '2026년 11월 근무표', level: 1})).toBeVisible();

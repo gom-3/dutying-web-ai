@@ -419,27 +419,7 @@
         "reviewDraft": {
             "status": "草案需要審查",
             "completed": "您的班表已準備好!",
-            "next": "審查所提到的規則,並在需要時調整轉換。",
-            "notice": "本草案有要審查的規則,在確認日程之前修正它們。"
-        },
-        "resultInfo": {
-            "title": "要審查的專案",
-            "baselineTitle": "原始班表檢查",
-            "baselineNote": "這些檢查在此請求之前描述了班表,他們不確定為什麼請求失敗。",
-            "candidateTitle": "未申請候選人檢查",
-            "candidateNote": "這些檢查描述了計算的候選人. 它沒有適用於您的當前班表。",
-            "hard": "第{{count}}條 要求的規則",
-            "soft": "{{count}}偏好規則仍然不適用。",
-            "rule": "要求條件",
-            "remaining": "{{label}}·{{count}}剩餘",
-            "singleNight": "單夜行程:{{before}}→{{after}}",
-            "unknown": "這一結果尚未被比較。",
-            "goal": {
-                "SATISFIED": "所要求的目標已實現。",
-                "IMPROVED_UNMET": "結果改善,但目標並沒有完全實現。",
-                "NOT_IMPROVED": "這一次,目標並沒有改善。",
-                "NOT_EVALUABLE": "沒有足夠的資訊來評估目標。"
-            }
+            "next": "審查所提到的規則,並在需要時調整轉換。"
         },
         "evidence": {
             "title": "休假日,休息日和請求",
@@ -936,7 +916,6 @@
             "searchNoImprovement": "在此搜尋中,沒有發現改善您的請求的調整,這並不證明改進是不可能的,您的班表不變。",
             "staffingShortage": "{{date}}{{shift}}:{{actual}}員工 /{{required}}需要",
             "partialCoverage": "有些條件尚未被檢查,因為有白細胞。",
-            "details": "更多關於這些變化",
             "candidateUnavailable": "此提議無法驗證並未被執行 請求再次使用當前班表。",
             "STRATEGY_ONLY": "您的排班不變 新增有關目標或條件的詳細資訊",
             "selectedReview": "將更改應用到排班,檢視結果。",
@@ -947,13 +926,6 @@
                 "UNCHANGED": "不可改變",
                 "UNSATISFIED": "未見",
                 "UNVERIFIED": "需要評論"
-            },
-            "delta": {
-                "unchanged": "未改變的條件",
-                "improved": "改善條件",
-                "resolved": "解決條件",
-                "new": "新的條件檢查",
-                "worsened": "需要更多的注意力條件"
             },
             "SATISFIED": "按要求調整班表",
             "IMPROVED": "改進日程向所需方向",
@@ -978,7 +950,6 @@
             "nurse": "護理師",
             "changes": "提議的變化",
             "warnings": "請檢查一下",
-            "concessions": "此前被授權的商標被使用",
             "undo": "在這些變化中",
             "changesUndone": "這些變化是無效的。",
             "previousResult": "上一筆 班表結果",

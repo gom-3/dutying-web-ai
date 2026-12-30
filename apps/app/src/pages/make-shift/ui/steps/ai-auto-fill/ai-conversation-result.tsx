@@ -11,7 +11,6 @@ export function AiConversationResult({
     appliedLocally = false,
     undone = false,
     dismissDetails = false,
-    preview,
     changeSummary,
     children,
     actions,
@@ -22,7 +21,6 @@ export function AiConversationResult({
     undone?: boolean;
     dismissDetails?: boolean;
     attempt: number;
-    preview?: ReactNode;
     changeSummary?: ReactNode | ((inline: boolean) => ReactNode);
     children?: ReactNode;
     actions?: ReactNode;
@@ -178,7 +176,6 @@ export function AiConversationResult({
                         ? t('aiAutofillUi.conversationResult.reviewTheHighlightedRulesAndAdjustShiftsWhereNeeded')
                         : scope
             }
-            preview={preview}
             actions={historical && undone ? undefined : actions}
             secondaryActions={secondaryActions}
         >

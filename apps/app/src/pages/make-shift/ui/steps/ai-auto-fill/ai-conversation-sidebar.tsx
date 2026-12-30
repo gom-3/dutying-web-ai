@@ -2808,8 +2808,8 @@ export default function AiConversationSidebar({
         if (choice === 'regenerate') {
             trackScheduleSignal('regeneration_selected');
 
-            if (regenerateWithCurrentConditions) void execute('GENERATE', 'REBUILD_UNLOCKED');
-            else if (onPrepareGeneration) onPrepareGeneration();
+            // Whatever the user picked, a rebuild replaces every shift that is not fixed, so they check those first.
+            if (onPrepareGeneration) onPrepareGeneration();
             else setRebuild(true);
         } else textarea.current?.focus();
     };

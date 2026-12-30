@@ -5,7 +5,6 @@ import {candidate, outcome, response} from '../../../../model/__tests__/fixtures
 import {authoringMessageKey} from '../../../../model/intent-first-authoring';
 import {AiAuthoringCandidate} from '../ai-authoring-candidate';
 import {AiConversationResult} from '../ai-conversation-result';
-import {AiConversationResultDetails} from '../ai-conversation-result-details';
 
 const props = () => ({
     result: response({
@@ -208,7 +207,6 @@ describe('plain candidate copy', () => {
             };
             const {rerender, container} = render(
                 <AiConversationResult operation={operation} attempt={1} copy={(ko) => ko}>
-                    <AiConversationResultDetails result={input.result} />
                     <AiAuthoringCandidate {...input} />
                 </AiConversationResult>,
             );

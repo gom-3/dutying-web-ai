@@ -5,7 +5,6 @@ import {render, screen, within, fireEvent} from '@/shared/util/test-utils';
 import actual from '../../../../model/__tests__/fixtures/actual-http-staffing-warnings.json';
 import {candidate, outcome, response} from '../../../../model/__tests__/fixtures/intent-first';
 import {AiAuthoringCandidate} from '../ai-authoring-candidate';
-import {AiConversationResultDetails} from '../ai-conversation-result-details';
 import {AiScheduleWarningList} from '../ai-schedule-warning-list';
 
 const source = (index = 0) => structuredClone(actual.cases[index]!.violations) as unknown as TScheduleViolationDto[];
@@ -42,13 +41,6 @@ describe('concise staffing warnings', () => {
 
         expect(list).not.toHaveTextContent(/합성 간호사|간호사 1|필요한 근무에 배정된 인원이 없습니다/);
         expect(JSON.stringify(result)).toBe(before);
-    });
-    it('keeps applied result diagnostics in the table instead of duplicating them in result details', () => {
-        const result = response();
-
-        result.authoringOutcome!.violationDelta.new = source();
-        render(<AiConversationResultDetails result={result} />);
-        expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
     });
     it('keeps other warnings in their original message and nurse/date form', () => {
         const other = {
