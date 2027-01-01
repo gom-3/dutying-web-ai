@@ -1,5 +1,14 @@
 # @dutying/app
 
+## 1.3.77
+
+### Patch Changes
+
+- 조건을 많이 적은 근무표 부탁을 서버가 읽는 동안 화면이 먼저 끊지 않고 기다립니다.
+    - @dutying/api@1.3.77
+    - @dutying/domain@1.3.77
+    - @dutying/utils@1.3.77
+
 ## 1.3.76
 
 ### Patch Changes

@@ -6,6 +6,10 @@ This repository uses one shared version across all workspaces, so release notes 
 
 Entries are generated from pending `.changeset/*.md` files when `pnpm run changeset:version` or `pnpm run release:version` is executed.
 
+## 1.3.77 - 2027-01-01
+
+- `@dutying/app` (patch): 조건을 많이 적은 근무표 부탁을 서버가 읽는 동안 화면이 먼저 끊지 않고 기다립니다.
+
 ## 1.3.76 - 2026-12-31
 
 - `@dutying/app` (patch): 근무표를 다시 채우기 전에 고정할 근무를 항상 확인합니다. 고정·신청 근무만 남은 표에서 AI 채우기를 누르면 새로 채우기로 이어지고, 월 휴무 목표는 설정 화면·근무표·자동채우기가 서버 값 하나를 함께 씁니다.

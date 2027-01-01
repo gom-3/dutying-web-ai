@@ -196,7 +196,8 @@ function postTimeout(path: string, data: unknown) {
 
     if (path.endsWith('/operations') || !intentFirst) return 330000;
 
-    return path.endsWith('/interpretations') ? 45000 : 30000;
+    // 서버는 해석을 66초 안에 끝내거나 실패로 답한다. 화면이 먼저 끊으면 읽어 둔 결과를 잃는다.
+    return path.endsWith('/interpretations') ? 75000 : 30000;
 }
 
 // A failed record can still be enriched by the worker. Never reuse an incomplete history.
